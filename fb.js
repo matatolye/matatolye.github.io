@@ -87,8 +87,9 @@ export const fb = {
   liveExists: async code => (await getDoc(doc(db, "live", code))).exists(),
   createLive: async (code, live, qs, key) => {
     await setDoc(doc(db, "live", code), { ...live, createdAt: serverTimestamp() });
-    for (let i = 0; i < qs.length; i += 6) { const b = writeBatch(db); qs.slice(i, i + 6).forEach(q => b.set(doc(db, "live", code, "q", q.k), q)); await b.commit(); }
-    await setDoc(doc(db, "live", code, "key", "ans"), key);
+    const jobs = [setDoc(doc(db, "live", code, "key", "ans"), key)];
+    for (let i = 0; i < qs.length; i += 6) { const b = writeBatch(db); qs.slice(i, i + 6).forEach(q => b.set(doc(db, "live", code, "q", q.k), q)); jobs.push(b.commit()); }
+    await Promise.all(jobs);   // paketler aynı anda gönderilir
   },
   watchLive: (code, cb, err) => onSnapshot(doc(db, "live", code), s => { if (!s.exists()) return cb(null); const d = s.data({ serverTimestamps: "estimate" }); d.at = d.at?.toMillis?.() || null; cb(d); }, err),
   updateLive: (code, patch, stamp) => updateDoc(doc(db, "live", code), stamp ? { ...patch, at: serverTimestamp() } : patch),

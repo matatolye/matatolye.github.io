@@ -183,11 +183,13 @@ export async function compBuilder(ctx, id) {
     if (st.some(S => S.qs.some(q => !byId[q].answer))) return toast("Cevabı işaretlenmemiş sorular var.", "err");
     await save();
     let code; for (let t = 0; t < 8; t++) { code = String(100000 + Math.floor(Math.random() * 900000)); if (!(await fb.liveExists(code))) break; }
-    const qs = [], key = {};
+    const qs = [], key = {}, jobs = [];
+    // Görseller aynı anda (paralel) indirilir; tek tek beklemekten çok daha hızlı
     for (let s = 0; s < st.length; s++) for (let i = 0; i < st[s].qs.length; i++) {
-      const q = byId[st[s].qs[i]], img = await fb.getQuestionImg(uid, q.id) || q.thumb;
-      qs.push({ k: kOf(s, i), st: s, i, img, w: q.w, h: q.h }); key[kOf(s, i)] = q.answer;
+      const q = byId[st[s].qs[i]]; key[kOf(s, i)] = q.answer;
+      jobs.push(fb.getQuestionImg(uid, q.id).catch(() => null).then(img => qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h })));
     }
+    await Promise.all(jobs);
     const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,
       stages: st.map(S => ({ name: S.name, n: S.qs.length, pts: S.pts, time: S.time * (C.flow === "soru" ? 1000 : 60000) })),
       phase: "ready", st: 0, qi: 0, run: false, left: 0, roster: {}, res: {}, rev: 0, compId };
