@@ -5,7 +5,7 @@ const PW = 210, PH = 297, M = 12, FOOT = 10, NUMW = 7, GAP = 8;   // milimetre
 const PX_PER_MM_SRC = 2000 / 210;                                  // kesme aracının sayfa çözünürlüğü
 const FONT = '-apple-system, "Segoe UI", Arial, sans-serif';
 const pt = v => v * 0.3528;                                        // punto → mm
-const DEF = { title: "", school: "", exam: "", lesson: "", student: true, timeScore: true, duration: "", cols: 2, space: 10, scale: 100, ab: true, seed: 1, qs: [] };
+const DEF = { title: "", school: "", exam: "", lesson: "", student: true, timeScore: true, duration: "", cols: 2, space: 10, scale: 100, ab: false, seed: 1, qs: [] };
 
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 function shuffled(arr, seed) {
