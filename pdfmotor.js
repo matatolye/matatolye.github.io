@@ -46,7 +46,7 @@ export function findQuestions(items, W, H) {
     const x = it.transform[4], top = H - it.transform[5] - (it.height || 10);
     if (top > H * 0.86) low.push(top);
     const m = s.match(/^(\d{1,3})\s*[.)]$/);
-    if (m && top < H * 0.9) toks.push({ no: +m[1], x, top });
+    if (m && top < H * 0.9) toks.push({ no: +m[1], x, top, w: it.width || 10, h: it.height || 10 });
   }
   if (!toks.length) return [];
   // Sütunlar: numaraların x konumlarına göre grupla
@@ -64,7 +64,8 @@ export function findQuestions(items, W, H) {
     c.t.sort((a, b) => a.top - b.top);
     c.t.forEach((t, j) => {
       const top = t.top - 6, bot = j + 1 < c.t.length ? c.t[j + 1].top - 8 : bottom;
-      if (bot - top > 30 && r - l > 60) boxes.push({ no: t.no, x: l / W, y: top / H, w: (r - l) / W, h: (bot - top) / H });
+      if (bot - top > 30 && r - l > 60) boxes.push({ no: t.no, x: l / W, y: top / H, w: (r - l) / W, h: (bot - top) / H,
+        mask: { x: (t.x - 2) / W, y: (t.top - 2) / H, w: (t.w + 5) / W, h: (t.h + 5) / H } }); // orijinal soru numarası (testte yeniden numaralanır)
     });
   });
   return boxes.sort((a, b) => a.no - b.no);
@@ -79,6 +80,13 @@ export function cutRegion(src, sel) {
   const d = src.getContext("2d", { willReadFrequently: true }).getImageData(sx, sy, sw, sh).data;
   const ink = new Uint8Array(sw * sh);
   for (let i = 0, p = 0; i < ink.length; i++, p += 4) ink[i] = Math.min(d[p], d[p + 1], d[p + 2]) < 215 ? 1 : 0;
+  // Orijinal soru numarasını sil
+  let mk = null;
+  if (sel.mask) {
+    const mx0 = Math.round(sel.mask.x * W) - sx, my0 = Math.round(sel.mask.y * H) - sy, mx1 = mx0 + Math.round(sel.mask.w * W), my1 = my0 + Math.round(sel.mask.h * H);
+    const a = Math.max(0, mx0), b2 = Math.max(0, my0), c = Math.min(sw, mx1), e = Math.min(sh, my1);
+    if (c > a && e > b2) { mk = { x: a, y: b2, w: c - a, h: e - b2 }; for (let y = b2; y < e; y++) ink.fill(0, y * sw + a, y * sw + c); }
+  }
   let t = 0, b = sh - 1, l = 0, r = sw - 1;
   const row = y => { let n = 0; for (let x = l; x <= r; x++) n += ink[y * sw + x]; return n; };
   const col = x => { let n = 0; for (let y = t; y <= b; y++) n += ink[y * sw + x]; return n; };
@@ -103,7 +111,9 @@ export function cutRegion(src, sel) {
   }
   const pad = Math.round(W * 0.004);
   const out = white(r - l + 1 + pad * 2, b - t + 1 + pad * 2);
-  out.getContext("2d").drawImage(src, sx + l, sy + t, r - l + 1, b - t + 1, pad, pad, r - l + 1, b - t + 1);
+  const ox = out.getContext("2d");
+  ox.drawImage(src, sx + l, sy + t, r - l + 1, b - t + 1, pad, pad, r - l + 1, b - t + 1);
+  if (mk) { ox.fillStyle = "#fff"; ox.fillRect(mk.x - l + pad, mk.y - t + pad, mk.w, mk.h); }
   return out;
 }
 

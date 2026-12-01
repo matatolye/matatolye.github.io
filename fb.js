@@ -6,7 +6,7 @@ import {
   signOut, sendEmailVerification, sendPasswordResetEmail, reload
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, orderBy, writeBatch
+  getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, orderBy, writeBatch, deleteDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
@@ -42,5 +42,10 @@ export const fb = {
   getQuestionImg: async (uid, id) => (await getDoc(doc(db, "users", uid, "qimg", id))).data()?.img || null,
   updateQuestion: (uid, id, data) => updateDoc(doc(db, "users", uid, "questions", id), data),
   deleteQuestion: async (uid, id) => { const b = writeBatch(db); b.delete(doc(db, "users", uid, "questions", id)); b.delete(doc(db, "users", uid, "qimg", id)); await b.commit(); },
+  // Testler: yalnızca ayarlar ve soru sırası (görseller bankada)
+  listTests: async uid => (await getDocs(query(collection(db, "users", uid, "tests"), orderBy("updatedAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() })),
+  getTest: async (uid, id) => { const s = await getDoc(doc(db, "users", uid, "tests", id)); return s.exists() ? s.data() : null; },
+  saveTest: async (uid, id, data) => { const ref = id ? doc(db, "users", uid, "tests", id) : doc(collection(db, "users", uid, "tests")); await setDoc(ref, { ...data, updatedAt: serverTimestamp() }); return ref.id; },
+  deleteTest: (uid, id) => deleteDoc(doc(db, "users", uid, "tests", id)),
   setStatus: (uid, status) => updateDoc(doc(db, "users", uid), { status, decidedAt: serverTimestamp() })
 };

@@ -86,7 +86,7 @@ export function kesView(ctx) {
   }
 
   function pick(b) {
-    S.sel = { x: b.x, y: b.y, w: b.w, h: b.h, no: b.no }; S.answer = ""; drawOverlay(); refreshCut();
+    S.sel = { x: b.x, y: b.y, w: b.w, h: b.h, no: b.no, mask: b.mask }; S.answer = ""; drawOverlay(); refreshCut();
     const el = $("#ov .sel"), r = el?.getBoundingClientRect();
     if (r && (r.top < 0 || r.top > innerHeight * 0.45)) scrollTo({ top: scrollY + r.top - 80, behavior: "smooth" });
   }
@@ -145,7 +145,7 @@ export function kesView(ctx) {
       <div class=fl>Doğru cevap</div><div class="seg ans" id=ans>${"ABCDE".split("").map(c => `<button data-a=${c} class="${S.answer === c ? "on" : ""}">${c}</button>`).join("")}</div>
       <div class=acts2><button class="btn primary" id=save>💾 Bankaya kaydet</button><button class="btn ghost" id=cancel>Vazgeç</button></div>
       <div class=prev><img id=pimg alt="kesilen soru"></div>
-      <p class="mu sm">Kenarlar otomatik kırpıldı. Eksik kaldıysa çerçeveyi köşesinden büyüt.</p>
+      <p class="mu sm">Kenarlar otomatik kırpıldı${S.sel.mask ? ", orijinal soru numarası silindi (testte yeniden numaralanacak)" : ""}. Eksik kaldıysa çerçeveyi köşesinden büyüt.</p>
       <label>Konu<input id=topic list=topics value="${E(S.topic)}" maxlength=80 placeholder="Örn. Dış açıortay"></label>
       <datalist id=topics>${store.get("topics", []).map(t => `<option value="${E(t)}">`).join("")}</datalist>
       <div class=two><label>Sınıf<select id=grade><option value="">—</option>${[5, 6, 7, 8, 9, 10, 11, 12].map(g => `<option ${String(g) === S.grade ? "selected" : ""}>${g}</option>`).join("")}</select></label>

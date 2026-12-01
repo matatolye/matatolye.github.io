@@ -1,6 +1,7 @@
 // MatAtölye · giriş, kayıt, e-posta doğrulama, onay bekleme, yönetici paneli + araçlara yönlendirme
 import { fb } from "./fb.js";
 import { kesView, bankaView } from "./soru.js";
+import { testsView, builderView } from "./test.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
 const $ = s => document.querySelector(s);
@@ -91,7 +92,7 @@ function homeView() {
   const tools = [
     ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
     ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
-    ["📝", "Test oluşturucu", "A4 test kâğıdı ve cevap anahtarını PDF olarak hazırla."],
+    ["📝", "Test oluşturucu", "A4 test kâğıdı, A/B kitapçık ve cevap anahtarını PDF olarak hazırla.", "#/test"],
     ["🏆", "Yarışma modu", "Sınıfta QR ile katılımlı yarışma."]
   ];
   view.innerHTML = shell(`<h1>Hoş geldin, ${E(profile?.name || user.email)}</h1>
@@ -141,7 +142,7 @@ function kvkkView() {
 function nav() {
   const n = $("#nav");
   if (!user) { n.innerHTML = ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/test">Testlerim</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
   $("#logout").onclick = logout;
 }
 
@@ -160,9 +161,11 @@ async function route() {
   if (profile.status === "pending") return isAdmin() ? adminView() : statusView("Onay bekleniyor ⏳", "Kaydın alındı. Yönetici onayladıktan sonra tüm araçları kullanabileceksin. Onaylandığında bu sayfayı yenilemen yeterli.");
   if (profile.status === "rejected") return statusView("Başvuru onaylanmadı", "Kaydın şu an için onaylanmadı. Bir yanlışlık olduğunu düşünüyorsan yöneticiyle iletişime geç.");
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
-  const ctx = { view, $, E, toast, run, msg, fb, uid: user.uid };
+  const ctx = { view, $, E, toast, run, msg, fb, uid: user.uid, profile };
   if (h === "/kes") return kesView(ctx);
   if (h === "/banka") return bankaView(ctx);
+  if (h === "/test") return testsView(ctx);
+  if (h.startsWith("/test/")) return builderView(ctx, decodeURIComponent(h.slice(6)));
   return homeView();
 }
 
