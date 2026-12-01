@@ -7,7 +7,7 @@ import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 const $ = s => document.querySelector(s);
 const E = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view");
-let user = null, profile = null, busy = false;
+let user = null, profile = null, profUid = null, busy = false;
 
 const logout = async () => { await fb.signOut(); location.hash = "#/giris" };
 const isAdmin = () => !!user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
@@ -150,11 +150,14 @@ async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   if (h === "/kvkk") return kvkkView();
   user = fb.user();
-  if (!user) { profile = null; nav(); return h === "/kayit" ? registerView() : loginView() }
+  if (!user) { profile = null; profUid = null; nav(); return h === "/kayit" ? registerView() : loginView() }
   if (h === "/kayit" || h === "/giris") { location.hash = "#/"; return }
   if (!user.emailVerified) { nav(); return verifyView() }
-  try { await fb.syncToken() } catch (e) { console.error(e) }
-  try { profile = await fb.getProfile(user.uid) } catch (e) { profile = null; console.error(e) }
+  // Profil her sayfa geçişinde yeniden indirilmez: onaylı kullanıcıda oturum boyunca bellekte kalır
+  if (!(profile && profUid === user.uid && profile.status === "approved")) {
+    try { await fb.syncToken() } catch (e) { console.error(e) }
+    try { profile = await fb.getProfile(user.uid); profUid = user.uid } catch (e) { profile = null; console.error(e) }
+  }
   nav();
   if (h === "/yonetici" && isAdmin()) return adminView();
   if (!profile) return statusView("Profil bulunamadı", "Hesabına ait profil bilgisi yok. Çıkış yapıp yeniden kayıt olmayı dene ya da yöneticiye yaz.");
