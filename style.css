@@ -77,3 +77,4 @@ select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;border:
  #side{position:sticky;top:auto;bottom:0;z-index:5;max-height:46vh;overflow:auto;box-shadow:0 -6px 20px #0002;border-radius:14px 14px 0 0;padding:12px 14px}
  #side .fl{margin-top:4px}#side .prev img{max-height:16vh}#side h3{font-size:1em;margin:0}
 }
+.pgin{display:inline-flex;align-items:center;gap:6px;font-weight:700}.pgin input{width:64px;display:inline-block;margin:0;padding:6px 8px;text-align:center;font-weight:700}

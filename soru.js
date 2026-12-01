@@ -23,7 +23,7 @@ export function kesView(ctx) {
     <div id=empty class="drop mu"><b>Bir PDF seç.</b> Dosya cihazında açılır, hiçbir yere yüklenmez.<br>Soruları kestikçe sadece kestiğin parçalar bankana kaydedilir.</div>
     <div id=work hidden>
       <div class="kbar row">
-        <div class=row><button class="btn sm" id=prev>◀</button><b id=pg></b><button class="btn sm" id=next>▶</button></div>
+        <div class=row><button class="btn sm" id=prev>◀</button><span class=pgin>Sayfa <input id=pgno type=number inputmode=numeric min=1 enterkeyhint=go> / <b id=pgn></b></span><button class="btn sm" id=next>▶</button></div>
         <div class="seg" id=modes><button data-m=ciz>✏️ Çiz</button><button data-m=kaydir>✋ Kaydır</button></div>
         <span class="mu sm" id=hint></span>
       </div>
@@ -46,7 +46,7 @@ export function kesView(ctx) {
 
   async function showPage(n) {
     S.pageNo = n; S.sel = null; S.cut = null;
-    $("#pg").textContent = `Sayfa ${n} / ${S.doc.numPages}`;
+    $("#pgno").value = n; $("#pgno").max = S.doc.numPages; $("#pgn").textContent = S.doc.numPages;
     $("#prev").disabled = n <= 1; $("#next").disabled = n >= S.doc.numPages;
     stage.innerHTML = `<p class="mu pad">Sayfa hazırlanıyor…</p>`;
     if (S.canvas) { S.canvas.width = 0; S.canvas.height = 0; } // iPad belleğini boşalt
@@ -65,6 +65,15 @@ export function kesView(ctx) {
   $("#modes").onclick = e => { const m = e.target.dataset?.m; if (m) setMode(m); };
   $("#prev").onclick = () => run(null, () => showPage(S.pageNo - 1));
   $("#next").onclick = () => run(null, () => showPage(S.pageNo + 1));
+  const goTo = () => {
+    const el = $("#pgno"), n = parseInt(el.value, 10);
+    if (!S.doc) return;
+    if (!(n >= 1 && n <= S.doc.numPages)) { toast(`1 ile ${S.doc.numPages} arasında bir sayfa numarası yaz.`, "err"); el.value = S.pageNo; return; }
+    el.blur(); if (n !== S.pageNo) run(null, () => showPage(n));
+  };
+  $("#pgno").onchange = goTo;
+  $("#pgno").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); goTo(); } };
+  $("#pgno").onfocus = e => e.target.select();
 
   const pct = v => (v * 100).toFixed(3) + "%";
   const place = (el, r) => Object.assign(el.style, { left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h) });
