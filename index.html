@@ -4,11 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MatAtölye</title>
-<link rel="stylesheet" href="style.css">
+<!-- Sürüm: her güncellemede bu sayı artar, tarayıcı eski dosyaları kullanmaz -->
+<script type="importmap">
+{ "imports": {
+  "./app.js": "./app.js?v=6", "./fb.js": "./fb.js?v=6", "./config.js": "./config.js?v=6", "./firebase-config.js": "./firebase-config.js?v=6",
+  "./soru.js": "./soru.js?v=6", "./pdfmotor.js": "./pdfmotor.js?v=6", "./test.js": "./test.js?v=6", "./pdfyaz.js": "./pdfyaz.js?v=6"
+} }
+</script>
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="top"><a href="#/" class="brand">📐 MatAtölye</a><nav id="nav"></nav></header>
 <main id="view"><div class="card"><p class="mu">Yükleniyor…</p></div></main>
-<script type="module" src="app.js"></script>
+<script type="module">import "./app.js";</script>
 </body>
 </html>
