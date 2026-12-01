@@ -388,9 +388,27 @@ export async function boardView(ctx, code) {
     on("c_fin", () => { if (confirm("Yarışma şimdi bitirilsin ve sonuçlar gösterilsin mi?")) { if (L.phase === "run") endWindow(); finish(); } });
     on("c_close", () => { if (!confirm("Canlı yarışma kapatılsın mı? Telefonlar bağlantıyı kaybeder; sonuçlar 'Yarışmalarım'da kalır.")) return; run($("#c_close"), async () => { await fb.deleteLive(code); try { const c = await fb.getComp(uid, L.compId); if (c) { delete c.liveCode; await fb.saveComp(uid, L.compId, c); } } catch { } toast("Canlı yarışma kapatıldı."); location.hash = "#/yarisma"; }); });
   }
+  // proje1 tarzı grup kartı: ad + bağlantı, durum etiketi, kilit/ipucu, çark, soru değeri, puan
+  function gcard(g) {
+    const p = active().find(x => x.slot === g), c = GCOL[g % 8];
+    if (!p) return `<div class="gcard empty" style="--c:${c}"><h2>Grup ${g + 1}</h2><span class=gst>Bekleniyor…</span></div>`;
+    const ks = win(), s = L.st, pts = S().pts, nL = ks.filter(k => B.ans[p.id]?.[k] != null).length, nh = ks.filter(k => B.hint[p.id]?.[k]).length;
+    const w = p.id === spinId ? undefined : B.wheel[p.id]?.[s];
+    const st = L.phase === "ready" ? (w != null ? "Çark Çevirdi" : "Süre başlamadı") : nL === ks.length ? "Hepsi kilitli 🔒" : nL ? `${nL}/${ks.length} kilitli` : nh ? "İpucu Aldı" : w != null ? "Çark Çevirdi" : "Düşünüyor…";
+    const val = L.flow === "soru" ? pts - (nh ? (B.free[p.id]?.[s] === ks[0] ? 0 : hintCost(pts, w)) : 0) : null;
+    const tot = L.res?.[p.id]?.tot ?? 0;
+    return `<div class="gcard ${online(p) ? "" : "off"}" style="--c:${c}"><div class=gch><h2>${E(nm(p))}</h2><em class="pres ${online(p) ? "y" : "n"}">${presTxt(p)}</em></div>
+      <span class=gst>${st}</span>
+      <p>🔒 Kilitli: <b>${nL}/${ks.length}</b> · 💡 İpucu: <b>${nh}</b></p>
+      ${L.wheel ? `<p>🎡 Çark: <b>${w != null ? E(W_NAMES(pts)[w]) : "—"}</b></p>` : ""}
+      ${val != null ? `<p>Bu sorunun değeri: <b>${val}</b></p>` : ""}
+      <p class=gpts>Puan: ${tot}</p></div>`;
+  }
+  const gcards = () => `<div class="gcards ${L.groups > 4 ? "many" : ""}">${Array.from({ length: L.groups }, (_, g) => gcard(g)).join("")}</div>`;
   function rosterHTML() {
     const act = active();
-    if (L.kind === "grup") return `<div class=groster>${Array.from({ length: L.groups }, (_, g) => { const p = act.find(x => x.slot === g); return `<div class="gchip ${p ? (online(p) ? "on" : "off") : "empty"}" style="--c:${GCOL[g % 8]}"><i></i><b>${p ? E(nm(p)) : `Grup ${g + 1}`}</b><span>${p ? presTxt(p) : "bekleniyor"}</span></div>`; }).join("")}</div>`;
+    if (L.kind === "grup") return gcards();
+    if (false) return `<div class=groster>${Array.from({ length: L.groups }, (_, g) => { const p = act.find(x => x.slot === g); return `<div class="gchip ${p ? (online(p) ? "on" : "off") : "empty"}" style="--c:${GCOL[g % 8]}"><i></i><b>${p ? E(nm(p)) : `Grup ${g + 1}`}</b><span>${p ? presTxt(p) : "bekleniyor"}</span></div>`; }).join("")}</div>`;
     return `<p class=mu>${act.length} öğrenci katıldı</p><div class=groster>${act.map(p => `<div class="gchip ${online(p) ? "on" : "off"}"><i></i><b>${E(p.name)}</b><span>${online(p) ? "" : presTxt(p)}</span></div>`).join("")}</div>`;
   }
   function draw() {
@@ -404,9 +422,9 @@ export async function boardView(ctx, code) {
     } else if (L.phase === "run") {
       const k = win();
       const done = p => k.filter(x => B.ans[p.id]?.[x] != null).length;
-      m.innerHTML = `<div class=brun><div class=btime><span id=bt class="${L.run ? "" : "paused"}">${fmtT(leftMs())}</span>${L.run ? "" : "<small>⏸ duraklatıldı</small>"}</div>
-        ${L.flow === "soru" ? `<div class=bq><img src="${E(qimg[k[0]]?.img || "")}" alt=""><div class=bopts>${L5.slice(0, L.choices).split("").map(c => `<span>${c}</span>`).join("")}</div></div>` : `<h2>${E(S().name)} · ${S().n} soru</h2>`}
-        <div class=gstat>${act.map(p => `<div class="gs ${online(p) ? "" : "off"}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}><b>${E(nm(p))}</b><em class="pres ${online(p) ? "y" : "n"}">${presTxt(p)}</em><span>${done(p) === k.length ? "Hepsi kilitli 🔒" : done(p) ? `${done(p)}/${k.length} kilitli` : B.wheel[p.id]?.[L.st] != null && !done(p) ? "🎡 çevirdi" : "düşünüyor…"}</span><div class=dots>${k.map(x => `<i class="${B.ans[p.id]?.[x] != null ? "lk" : ""} ${B.hint[p.id]?.[x] ? "hn" : ""}"></i>`).join("")}</div></div>`).join("")}</div></div>`;
+      m.innerHTML = `<div class=brun><div class=btrow><div class=btime><span id=bt class="${L.run ? "" : "paused"}">${fmtT(leftMs())}</span>${L.run ? "" : "<small>⏸ duraklatıldı</small>"}</div><h2>${E(S().name)}${L.flow === "soru" ? ` · Soru ${L.qi + 1} / ${S().n}` : ` · ${S().n} soru`}</h2></div>
+        ${L.flow === "soru" ? `<div class=bq><img src="${E(qimg[k[0]]?.img || "")}" alt=""><div class=bopts>${L5.slice(0, L.choices).split("").map(c => `<span>${c}</span>`).join("")}</div></div>` : ""}
+        ${L.kind === "grup" ? gcards() : ""}<div class=gstat ${L.kind === "grup" ? "hidden" : ""}>${act.map(p => `<div class="gs ${online(p) ? "" : "off"}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}><b>${E(nm(p))}</b><em class="pres ${online(p) ? "y" : "n"}">${presTxt(p)}</em><span>${done(p) === k.length ? "Hepsi kilitli 🔒" : done(p) ? `${done(p)}/${k.length} kilitli` : B.wheel[p.id]?.[L.st] != null && !done(p) ? "🎡 çevirdi" : "düşünüyor…"}</span><div class=dots>${k.map(x => `<i class="${B.ans[p.id]?.[x] != null ? "lk" : ""} ${B.hint[p.id]?.[x] ? "hn" : ""}"></i>`).join("")}</div></div>`).join("")}</div></div>`;
     } else if (L.phase === "reveal") {
       const ks = win(), sc = computeScores(L, key, B, act);
       const rows = Math.ceil(ks.length / Math.min(ks.length, 3));

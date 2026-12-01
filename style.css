@@ -270,3 +270,23 @@ body.yz.tahta .podium{margin:2vh 0}
 .gs .pres.y{color:var(--ok,#2f9e44);border:2px solid var(--ok,#2f9e44)}.gs .pres.n{color:var(--no,#b3261e);border:2px solid var(--no,#b3261e)}
 .gchip.off span{color:var(--no,#b3261e)!important;font-weight:700}
 .gchip.on span{color:var(--ok,#2f9e44)!important;font-weight:700}
+/* proje1 tarzı grup kartları */
+.gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:8px 0}
+.gcard{border:3px solid var(--c);border-radius:22px 22px 8px 22px;background:var(--card,#fff);padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.gcard.off{opacity:.75}.gcard.empty{border-style:dashed;opacity:.55}
+.gcard .gch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gcard h2{color:var(--c);font-size:1.45em;margin:0;line-height:1.15}
+.gcard .gst{align-self:flex-start;font-weight:800;font-size:.85em;border:2px solid var(--c);border-radius:99px;padding:2px 14px;background:var(--in,#f1f3f2)}
+.gcard p{margin:2px 0;font-size:.92em}
+.gcard .gpts{font-size:1.45em;font-weight:900;margin-top:4px}
+.gcard .pres{font-style:normal;font-size:.7em;font-weight:700;border-radius:99px;padding:1px 9px}
+.gcard .pres.y{color:var(--ok,#2f9e44);border:2px solid var(--ok,#2f9e44)}.gcard .pres.n{color:var(--no,#b3261e);border:2px solid var(--no,#b3261e)}
+body.yz.tahta .gcards{grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr))}
+.btrow{display:flex;align-items:center;justify-content:center;gap:3vw;flex-wrap:wrap}.btrow h2{margin:0}
+body.yz.tahta .gcards.many{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+body.yz.tahta .gcards.many .gcard{font-size:clamp(12px,2.1vh,24px);padding:8px 10px;gap:2px}
+body.yz.tahta .gcards.many .gcard h2{font-size:1.3em}
+body.yz.tahta .gcards.many .gcard .gpts{font-size:1.3em;margin-top:0}
+@media (max-width:1100px){body.yz.tahta .gcards.many{grid-template-columns:repeat(3,minmax(0,1fr))}}
+body.yz.tahta .brun .btime{font-size:min(8vw,12vh)}
+body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
