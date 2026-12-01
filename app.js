@@ -149,6 +149,7 @@ function nav() {
 
 async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
+  document.body.classList.remove("yz", "tahta");   // yarışma teması yalnızca tahta ve telefon ekranında
   if (h === "/kvkk") return kvkkView();
   user = fb.user();
   // Öğrenciler hesapsız (misafir) katılır

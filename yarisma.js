@@ -13,7 +13,7 @@ const hintCost = (pts, w) => Math.round(pts * (w === 3 ? 0.35 : 0.25));
 const W_NAMES = pts => [`+${Math.round(pts * .25)} Bonus`, "Ücretsiz ipucu", `−${Math.round(pts * .2)} Ceza`, "İpucu cezası (%35)", "Etkisiz"];
 const W_INFO = pts => [`Bu aşamada en az bir doğru cevap verirsen +${Math.round(pts * .25)} puan.`, "Bu aşamada alacağın ilk ipucu ücretsiz.", `Bu aşamanın puanından ${Math.round(pts * .2)} düşülecek.`, `Bu aşamada her ipucu ${Math.round(pts * .35)} puan.`, "Çarkın bir etkisi yok."];
 const W_COL = ["#2f9e44", "#1c7ed6", "#e03131", "#f08c00", "#868e96"];
-const GCOL = ["#e03131", "#1c7ed6", "#2f9e44", "#f08c00", "#7048e8", "#0c8599", "#d6336c", "#5c940d"];
+const GCOL = ["#6ec1ff", "#ff9a62", "#ff8fd0", "#b79bff", "#5df2a8", "#ffd84d", "#7fe3e0", "#f7a3a3"]; // proje1 grup renkleri
 
 /* ---------------- Sesler (yalnızca tahtada; dosya yok) ---------------- */
 let AC = null, muted = (() => { try { return localStorage.getItem("mt_mute") === "1"; } catch { return false; } })();
@@ -90,7 +90,7 @@ export async function compsView(ctx) {
 }
 
 /* ====================== YARIŞMA KURULUMU ====================== */
-const DEF = () => ({ title: "", kind: "grup", flow: "asama", groups: 4, choices: 5, speed: true, penalty: 25, wheel: true, hint: true,
+const DEF = () => ({ title: "", kind: "grup", flow: "asama", groups: 4, choices: 5, speed: true, penalty: 25, wheel: true, wheelBy: "tahta", hint: true,
   stages: [{ name: "1. Aşama", pts: 100, time: 8, qs: [] }, { name: "2. Aşama", pts: 200, time: 10, qs: [] }, { name: "3. Aşama", pts: 500, time: 8, qs: [] }] });
 
 export async function compBuilder(ctx, id) {
@@ -122,7 +122,8 @@ export async function compBuilder(ctx, id) {
       <p class="mu sm">${C.flow === "soru" ? "Soru soru: tahtada tek soru, herkes aynı anda çözer; süre her soruya ayrı verilir." : "Aşama aşama: bir aşamanın soruları birlikte açılır; gruplar kendi hızlarında çözer, süre aşamanın tamamı içindir."}</p>
       <div class=ygrid>
         <label class=check><input type=checkbox id=f_speed ${C.speed ? "checked" : ""}> <span>⚡ Hız bonusu (en hızlı 3 doğruya +15 / +10 / +5)</span></label>
-        <label class=check><input type=checkbox id=f_wheel ${C.wheel ? "checked" : ""}> <span>🎡 Şans çarkı (aşama başına 1 çevirme)</span></label>
+        <div><label class=check><input type=checkbox id=f_wheel ${C.wheel ? "checked" : ""}> <span>🎡 Şans çarkı (aşama başına 1 çevirme)</span></label>
+          <div ${C.wheel ? "" : "hidden"}><div class="fl sm">Çarkı kim çevirir?</div>${seg("f_wby", [["tahta", "🖥 Tahtadan (öğretmen)"], ["telefon", "📱 Yarışmacının telefonundan"]], C.wheelBy)}</div></div>
         <label class=check><input type=checkbox id=f_hint ${C.hint ? "checked" : ""}> <span>💡 Yarı yarıya jokeri (iki yanlış şıkkı eler, bedeli %25)</span></label>
         <label>Yanlış cevap cezası<select id=f_pen>${[0, 10, 20, 25, 50].map(v => `<option value=${v} ${+C.penalty === v ? "selected" : ""}>${v ? "Soru puanının %" + v + "'i" : "Ceza yok"}</option>`).join("")}</select></label>
       </div>
@@ -137,7 +138,8 @@ export async function compBuilder(ctx, id) {
       <button class=btn id=addst>＋ Aşama ekle</button>
       <p class="mu sm">Cevabı işaretlenmemiş (?) sorular yarışmada kullanılamaz; önce bankadan cevabını işaretle.</p>`;
     const bindSeg = (sel, key, num) => $(sel).onclick = e => { const v = e.target.dataset?.v; if (v == null) return; C[key] = num ? +v : v; read(); draw(); };
-    bindSeg("#f_kind", "kind"); bindSeg("#f_groups", "groups", 1); bindSeg("#f_flow", "flow"); bindSeg("#f_choices", "choices", 1);
+    bindSeg("#f_kind", "kind"); bindSeg("#f_groups", "groups", 1); bindSeg("#f_flow", "flow"); bindSeg("#f_choices", "choices", 1); bindSeg("#f_wby", "wheelBy");
+    $("#f_wheel").onchange = () => { read(); draw(); };
     $("#form").querySelectorAll(".stg").forEach(el => {
       const s = +el.dataset.s, S = C.stages[s];
       el.onclick = e => {
@@ -186,7 +188,7 @@ export async function compBuilder(ctx, id) {
       const q = byId[st[s].qs[i]], img = await fb.getQuestionImg(uid, q.id) || q.thumb;
       qs.push({ k: kOf(s, i), st: s, i, img, w: q.w, h: q.h }); key[kOf(s, i)] = q.answer;
     }
-    const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, hint: C.hint, penalty: C.penalty,
+    const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,
       stages: st.map(S => ({ name: S.name, n: S.qs.length, pts: S.pts, time: S.time * (C.flow === "soru" ? 1000 : 60000) })),
       phase: "ready", st: 0, qi: 0, run: false, left: 0, roster: {}, res: {}, rev: 0, compId };
     live.left = live.stages[0].time;
@@ -212,7 +214,8 @@ export async function boardView(ctx, code) {
   } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
 
   const alive = () => document.body.contains(root);
-  view.innerHTML = `<div class="board" id=board><div class=bbar><div><b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span></div><div class="row" id=bctl></div></div><div id=bmain></div><div id=bover></div></div>`;
+  document.body.classList.add("yz", "tahta");
+  view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span></div><div class="row" id=bctl></div></div><div id=bmain></div><div id=bover></div></div>`;
   const root = $("#board");
   const S = () => L.stages[L.st];
   const win = () => L.flow === "soru" ? [kOf(L.st, L.qi)] : Array.from({ length: S().n }, (_, i) => kOf(L.st, i));
@@ -299,7 +302,7 @@ export async function boardView(ctx, code) {
         fb.setPriv(code, p.id, { h: { [k]: wrong } }); dirty = true;
       }
       for (const s of Object.keys(p.spin || {}).map(Number)) {
-        if (!L.wheel || B.wheel[p.id]?.[s] != null || s !== L.st || !["ready", "run"].includes(L.phase) || Object.keys(B.ans[p.id] || {}).some(k => k.startsWith(s + "_")) || spinQ.some(x => x.id === p.id && x.s === s)) continue;
+        if (!L.wheel || L.wheelBy === "tahta" || B.wheel[p.id]?.[s] != null || s !== L.st || !["ready", "run"].includes(L.phase) || Object.keys(B.ans[p.id] || {}).some(k => k.startsWith(s + "_")) || spinQ.some(x => x.id === p.id && x.s === s)) continue;
         spinQ.push({ id: p.id, s, name: nm(p) });
       }
     });
@@ -330,12 +333,13 @@ export async function boardView(ctx, code) {
     if (L.phase === "ready") h += b("c_start", `▶ ${L.flow === "soru" ? `Soruyu başlat` : `${E(S().name)}'yı başlat`}`, "primary");
     if (L.phase === "run") h += (L.run ? b("c_pause", "⏸ Duraklat") : b("c_resume", "▶ Devam", "primary")) + b("c_min", "+1 dk") + b("c_end", "⏹ Süreyi bitir", "danger");
     if (L.phase === "reveal") h += b("c_next", L.flow === "soru" && L.qi + 1 < S().n ? "Sonraki soru →" : L.st + 1 < L.stages.length ? "Sonraki aşama →" : "🏁 Sonuçlar", "primary");
+    if (L.wheel && L.wheelBy === "tahta" && ["ready", "run"].includes(L.phase)) h += b("c_wheel", "🎡 Çark");
     h += b("c_qr", "📱 Katılım") + b("c_mute", muted ? "🔇" : "🔊") + (L.phase === "end" ? b("c_close", "Canlıyı kapat", "danger") : b("c_fin", "🏁 Bitir", "ghost"));
     $("#bctl").innerHTML = h;
     const on = (id, f) => { const el = $("#" + id); if (el) el.onclick = f; };
     on("c_start", () => { ac(); startWindow(); }); on("c_pause", pause); on("c_resume", resume); on("c_min", addMin);
     on("c_end", () => { if (confirm("Süre şimdi bitirilsin mi?")) endWindow(); }); on("c_next", next);
-    on("c_qr", qrModal); on("c_mute", () => { muted = !muted; try { localStorage.setItem("mt_mute", muted ? "1" : "0"); } catch { } if (!muted) tone(880, 0, .12, "sine", .2); controls(); });
+    on("c_qr", qrModal); on("c_wheel", wheelPick); on("c_mute", () => { muted = !muted; try { localStorage.setItem("mt_mute", muted ? "1" : "0"); } catch { } if (!muted) tone(880, 0, .12, "sine", .2); controls(); });
     on("c_fin", () => { if (confirm("Yarışma şimdi bitirilsin ve sonuçlar gösterilsin mi?")) { if (L.phase === "run") endWindow(); finish(); } });
     on("c_close", () => { if (!confirm("Canlı yarışma kapatılsın mı? Telefonlar bağlantıyı kaybeder; sonuçlar 'Yarışmalarım'da kalır.")) return; run($("#c_close"), async () => { await fb.deleteLive(code); try { const c = await fb.getComp(uid, L.compId); if (c) { delete c.liveCode; await fb.saveComp(uid, L.compId, c); } } catch { } toast("Canlı yarışma kapatıldı."); location.hash = "#/yarisma"; }); });
   }
@@ -391,6 +395,16 @@ export async function boardView(ctx, code) {
       <span class=adj><button class="btn sm" data-adj="${E(x.p.id)}" data-v=-10>−10</button><button class="btn sm" data-adj="${E(x.p.id)}" data-v=10>+10</button></span></div>`).join("")}</div>`;
   }
   root.addEventListener("click", e => { const b = e.target.closest("[data-adj]"); if (!b) return; B.adj[b.dataset.adj] = (B.adj[b.dataset.adj] || 0) + +b.dataset.v; persist(); if (["reveal", "end"].includes(L.phase)) republish(); else draw(); });
+  function wheelPick() {
+    const s = L.st, can = active().filter(p => B.wheel[p.id]?.[s] == null && !spinQ.some(x => x.id === p.id) && !Object.keys(B.ans[p.id] || {}).some(k => k.startsWith(s + "_")));
+    const done = active().filter(p => B.wheel[p.id]?.[s] != null), pts = S().pts;
+    const m = document.createElement("div"); m.className = "modal";
+    m.innerHTML = `<div class="mbox wpick"><h2>🎡 Şans çarkı · ${E(S().name)}</h2><p class=mu>Çarkı çevirecek ${L.kind === "grup" ? "grubu" : "yarışmacıyı"} seç. Her biri bu aşamada bir kez, ilk cevabını kilitlemeden önce çevirebilir.</p>
+      <div class=wplist>${can.map(p => `<button class="wpb" data-id="${E(p.id)}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}>${E(nm(p))}</button>`).join("") || `<p class=mu>Çevirebilecek kimse kalmadı.</p>`}</div>
+      ${done.length ? `<p class="mu sm">${done.map(p => `${E(nm(p))}: <b>${E(W_NAMES(pts)[B.wheel[p.id][s]])}</b>`).join(" · ")}</p>` : ""}<button class="btn" id=wpx>Kapat</button></div>`;
+    document.body.append(m);
+    m.onclick = e => { if (e.target === m || e.target.id === "wpx") m.remove(); const b = e.target.closest(".wpb"); if (b) { const p = active().find(x => x.id === b.dataset.id); m.remove(); ac(); spinQ.push({ id: p.id, s, name: nm(p) }); runSpins(); } };
+  }
   function qrModal() {
     const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="mbox qrm"><h2>📱 Yarışmaya katıl</h2><div class=qrbig>${QR.svg(joinURL(code), 520)}</div><div class=code>${code}</div><p class="mu sm">${E(joinURL(code))}</p><button class="btn primary">Kapat</button></div>`;
     m.onclick = e => { if (e.target === m || e.target.tagName === "BUTTON") m.remove(); }; document.body.append(m);
@@ -412,6 +426,7 @@ function drawWheel(c, pts) {
 /* ====================== TELEFON (öğrenci / grup) ====================== */
 export async function joinView(ctx, codeIn) {
   const { view, $, E, toast, fb, msg } = ctx;
+  document.body.classList.add("yz");
   if (!codeIn) {
     view.innerHTML = `<div class="card phone"><h1>🏆 Yarışmaya katıl</h1><p class=mu>Tahtadaki 6 haneli kodu yaz.</p><form id=jf><input id=jc inputmode=numeric maxlength=6 autocomplete=off placeholder="123456" class=bigin><button class="btn primary wide">Katıl</button></form></div>`;
     $("#jf").onsubmit = e => { e.preventDefault(); const c = $("#jc").value.replace(/\D/g, ""); if (c.length === 6) location.hash = "#/katil/" + c; else toast("Kod 6 haneli olmalı.", "err"); };
@@ -423,6 +438,7 @@ export async function joinView(ctx, codeIn) {
   try { if (!me) { await fb.anon(); return; } } // giriş değişince sayfa kendiliğinden yeniden açılır
   catch (e) { view.innerHTML = `<div class="card phone"><h1>Bağlanılamadı</h1><p class=err>${e?.code === "auth/operation-not-allowed" || e?.code === "auth/admin-restricted-operation" ? "Misafir girişi henüz açılmamış. Öğretmenin Firebase'de Anonymous girişini açması gerekiyor." : E(msg(e))}</p></div>`; return; }
   const pid = me.uid;
+  document.body.classList.add("yz");
   let L = null, P = null, priv = {}, qs = null, sel = {}, timerEnd = 0, off = null, lastAt = null;
   // Telefonun saati ile sunucu saati arasındaki farkı bir kez ölç (telefon saatleri birkaç saniye şaşabilir)
   const syncClock = async () => { try { const t0 = now(); await fb.beat(code, pid); const p = await fb.getPlayer(code, pid), t1 = now(); if (p?.beat) { off = p.beat - (t0 + t1) / 2; setTimer(true); draw(); } } catch { } };
@@ -493,6 +509,7 @@ export async function joinView(ctx, codeIn) {
     if (w != null) return `<div class=pwheel style="--c:${W_COL[w]}">🎡 <b>${W_NAMES(pts)[w]}</b><br><small>${W_INFO(pts)[w]}</small></div>`;
     if (L.flow === "soru" && L.qi > 0) return "";
     if (Object.keys(P?.a || {}).some(k => k.startsWith(s + "_"))) return "";
+    if (L.wheelBy === "tahta") return `<div class=pwheel>🎡 Şans çarkı tahtadan çevrilecek. Sıran gelince öğretmenine söyle!</div>`;
     if (P?.spin?.[s]) return `<div class=pwheel>🎡 Çark tahtada dönüyor… tahtaya bak!</div>`;
     return `<button class="btn wide" id=spin>🎡 Şans çarkını çevir (bu aşamada 1 kez, ilk cevaptan önce)</button>`;
   }

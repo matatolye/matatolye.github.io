@@ -167,3 +167,44 @@ canvas.a4{width:100%;height:auto;background:#fff;box-shadow:0 2px 10px #0002;bor
 .pres{border-radius:10px;padding:8px;margin:6px 0;background:#f1f3f2}.pres.ok{background:#e3f6ea}.pres.no{background:#fdecea}
 .big{font-size:1.3em}.hint{background:#fff4d6;border-radius:10px;padding:8px}
 details{margin-top:14px;text-align:left}
+/* ---- Yarışma teması (proje1 kara tahta görünümü): yalnızca tahta ve telefon ekranında ---- */
+body.yz{--bg:#10312b;--card:#184236;--in:#0c241f;--tx:#f7f5ea;--mu:#b9d3c5;--ln:#4d7d6c;--ac:#ffd84d;--ac2:#0c241f;--ok:#5df2a8;--no:#ff7d8a;
+  background:var(--bg);color:var(--tx);font:20px/1.45 "Avenir Next","Trebuchet MS",system-ui,sans-serif}
+body.yz h1,body.yz h2,body.yz .btime,body.yz .code,body.yz #ptime,body.yz .btitle{font-family:"Chalkboard SE","Marker Felt","Trebuchet MS",system-ui,sans-serif}
+body.yz a{color:var(--ac)}
+body.yz .top{background:var(--card);border-color:var(--ln)}body.yz .brand{color:var(--tx)}
+body.yz.tahta .top{display:none}body.yz.tahta main{padding:12px}
+body.yz .card,body.yz #bmain,body.yz .bbar,body.yz .pbar,body.yz .mbox,body.yz .wbox,body.yz .pq,body.yz .stable .srow,body.yz .sol,body.yz .pd{background:var(--card);border-color:var(--ln);color:var(--tx)}
+body.yz #bmain{border-radius:22px;border:none}body.yz .bbar{border-radius:18px;border:none}
+body.yz .btn{background:var(--card);color:var(--tx);border:2px solid var(--ln);border-radius:12px;min-height:46px}
+body.yz .btn.primary{background:var(--ac);border-color:var(--ac);color:#241c00}
+body.yz .btn.danger{color:var(--no);border-color:var(--no)}body.yz .btn.ghost{background:transparent}
+body.yz .btn:disabled{opacity:.35}
+body.yz input,body.yz select{background:var(--in);color:var(--tx);border:2px solid var(--ln)}
+body.yz .mu{color:var(--mu)}body.yz .err{color:var(--no)}
+body.yz .toast{background:var(--ac);color:#241c00}body.yz .toast.err{background:var(--no);color:#2b0006}
+body.yz .code{color:var(--ac)}
+body.yz .qrbox svg,body.yz .qrbig svg{border:6px solid #fff;border-radius:14px}
+body.yz .btime{color:var(--ac);font-size:4.6em}body.yz .btime .warn{color:var(--no)}body.yz .btime .paused{color:var(--mu)}
+body.yz .gchip,body.yz .gs{background:var(--in);border-color:var(--c,var(--ln));border-radius:22px 22px 8px 22px}
+body.yz .gchip b,body.yz .gs b{color:var(--c,var(--tx));font-size:1.15em}
+body.yz .gchip.on i{background:var(--ok);box-shadow:0 0 0 4px #5df2a833}body.yz .gchip.off i{background:var(--no)}
+body.yz .dots i{background:var(--card);border-color:var(--ln)}body.yz .dots i.lk{background:var(--ok);border-color:var(--ok)}body.yz .dots i.hn{box-shadow:0 0 0 3px #ffd84d88}
+body.yz .bq img,body.yz .sol img,body.yz .pq img{background:#fff;border-radius:12px;padding:6px}
+body.yz .bopts span{border-color:var(--ln);background:var(--in)}
+body.yz .dist i{background:var(--ln)}body.yz .dist .ok i{background:var(--ok)}body.yz .dist .ok span,body.yz .bigans{color:var(--ok)}
+body.yz .mk{background:var(--in);color:var(--tx);border-color:var(--ln)}body.yz .mk.ok{border-color:var(--ok);color:var(--ok)}body.yz .mk.no{border-color:var(--no);color:var(--no)}
+body.yz .srow{border-left-color:var(--c,var(--ac));background:var(--in)}body.yz .srow b{color:var(--c,var(--tx))}body.yz .srow em{color:var(--ac)}
+body.yz .pd{border-color:var(--c,var(--ac))}body.yz .pd b{color:var(--c,var(--tx))}body.yz .pd em{color:var(--ac)}
+body.yz .wbox{color:var(--tx)}body.yz .wptr{border-top-color:var(--tx)}body.yz .modal{background:#000c}
+body.yz .wplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:14px 0}
+.wpb{font:inherit;font-weight:800;font-size:1.15em;color:var(--c,var(--tx));background:var(--in);border:4px solid var(--c,var(--ln));border-radius:18px;padding:18px 10px;cursor:pointer}
+body.yz .pq.locked{border-color:var(--ok);background:var(--card)}body.yz .lk{color:var(--ok)}
+body.yz .popts button{background:var(--in);color:var(--tx);border-color:var(--ln)}body.yz .popts button.on{background:var(--ac);color:#241c00;border-color:var(--ac)}
+body.yz .pwheel{background:var(--in);border-color:var(--c,var(--ln))}
+body.yz .pres{background:var(--in)}body.yz .pres.ok{border-left:6px solid var(--ok)}body.yz .pres.no{border-left:6px solid var(--no)}
+body.yz .gbtn{background:var(--in);color:var(--c);border-color:var(--c)}body.yz .gbtn.on{background:var(--c);color:#10312b}
+body.yz .hint{background:#3a3410;border-left:6px solid var(--ac);color:var(--tx)}
+body.yz #ptime{color:var(--ac)}
+body.yz .gs span,body.yz .gchip span{color:var(--mu)}
+@media (max-width:600px){body.yz{font-size:18px}body.yz .btime{font-size:3.2em}}
