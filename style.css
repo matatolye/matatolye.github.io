@@ -208,3 +208,12 @@ body.yz .hint{background:#3a3410;border-left:6px solid var(--ac);color:var(--tx)
 body.yz #ptime{color:var(--ac)}
 body.yz .gs span,body.yz .gchip span{color:var(--mu)}
 @media (max-width:600px){body.yz{font-size:18px}body.yz .btime{font-size:3.2em}}
+/* proje1 çark paneli (tahtada hep görünür) */
+.wp{display:flex;flex-wrap:wrap;gap:24px;align-items:center;margin-top:14px;padding:18px;border-radius:22px;background:var(--card,#fff)}
+.pw{position:relative;width:min(360px,80vw)}.pw canvas{width:100%;height:auto;display:block}
+.ptr{position:absolute;left:50%;top:-8px;margin-left:-16px;border:16px solid transparent;border-top:34px solid var(--tx);z-index:2}
+.wside{flex:1;min-width:260px}.wside h2{margin-top:0}
+.wpl{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.wpb{display:flex;flex-direction:column;align-items:center;min-width:120px;padding:10px 16px}
+.wpb small{font-weight:400;font-size:.7em;color:var(--mu)}.wpb.on{background:var(--c,var(--tx));color:#10312b}.wpb:disabled{opacity:.45;cursor:not-allowed}
+.wgo{font-size:1.3em;padding:12px 40px}.wmsg{font-size:1.5em;font-weight:800;color:var(--ac);min-height:1.5em}

@@ -12,7 +12,7 @@ const clean = v => String(v ?? "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s
 const hintCost = (pts, w) => Math.round(pts * (w === 3 ? 0.35 : 0.25));
 const W_NAMES = pts => [`+${Math.round(pts * .25)} Bonus`, "Ücretsiz ipucu", `−${Math.round(pts * .2)} Ceza`, "İpucu cezası (%35)", "Etkisiz"];
 const W_INFO = pts => [`Bu aşamada en az bir doğru cevap verirsen +${Math.round(pts * .25)} puan.`, "Bu aşamada alacağın ilk ipucu ücretsiz.", `Bu aşamanın puanından ${Math.round(pts * .2)} düşülecek.`, `Bu aşamada her ipucu ${Math.round(pts * .35)} puan.`, "Çarkın bir etkisi yok."];
-const W_COL = ["#2f9e44", "#1c7ed6", "#e03131", "#f08c00", "#868e96"];
+const W_COL = ["#5df2a8", "#6ec1ff", "#ff7d8a", "#ff9a62", "#d9e2dc"]; // proje1 çark renkleri
 const GCOL = ["#6ec1ff", "#ff9a62", "#ff8fd0", "#b79bff", "#5df2a8", "#ffd84d", "#7fe3e0", "#f7a3a3"]; // proje1 grup renkleri
 
 /* ---------------- Sesler (yalnızca tahtada; dosya yok) ---------------- */
@@ -215,7 +215,7 @@ export async function boardView(ctx, code) {
 
   const alive = () => document.body.contains(root);
   document.body.classList.add("yz", "tahta");
-  view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span></div><div class="row" id=bctl></div></div><div id=bmain></div><div id=bover></div></div>`;
+  view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span></div><div class="row" id=bctl></div></div><div id=bmain></div><div id=bwheel></div></div>`;
   const root = $("#board");
   const S = () => L.stages[L.st];
   const win = () => L.flow === "soru" ? [kOf(L.st, L.qi)] : Array.from({ length: S().n }, (_, i) => kOf(L.st, i));
@@ -311,19 +311,42 @@ export async function boardView(ctx, code) {
   }, e => toast(msg(e), "err"));
   const stopL = fb.watchLive(code, d => { if (!alive()) { stopL(); return; } if (!d) { toast("Yarışma kapatıldı."); location.hash = "#/yarisma"; } });
 
+  // Çark tahtada hep görünür (proje1 gibi); döndürme ekranı değiştirmeden yerinde olur
+  let rot = 0, wg = null, wmsg = "", wStage = null, spinId = null;
   async function runSpins() {
-    if (spinning || !spinQ.length) return; spinning = true;
+    if (spinning || !spinQ.length) return;
+    wheelPanel(); const cv = $("#wc"); if (!cv) return;
+    spinning = true;
     const { id, s, name } = spinQ.shift(), i = Math.floor(Math.random() * 5), pts = L.stages[s].pts;
-    (B.wheel[id] ??= {})[s] = i; persist();
-    const ov = $("#bover"); ov.innerHTML = `<div class=wover><div class=wbox><h2>🎡 ${E(name)} çarkı çeviriyor</h2><div class=wwrap><div class=wptr></div><canvas id=wc width=420 height=420></canvas></div><h2 id=wres>&nbsp;</h2></div></div>`;
-    drawWheel($("#wc"), pts); SFX.spin();
-    const cv = $("#wc"), rot = 360 * 6 - (i + .5) * 72;
-    cv.style.transition = "transform 4.2s cubic-bezier(.12,.7,.1,1)"; requestAnimationFrame(() => cv.style.transform = `rotate(${rot}deg)`);
+    (B.wheel[id] ??= {})[s] = i; persist(); spinId = id;
+    wg = null; wmsg = `${name} çeviriyor…`; wheelPanel(); SFX.spin();
+    rot = 360 * (Math.ceil(rot / 360) + 5) - (i + .5) * 72;
+    cv.style.transition = "transform 4.2s cubic-bezier(.12,.7,.1,1)"; cv.style.transform = `rotate(${rot}deg)`;
     await new Promise(r => setTimeout(r, 4400));
-    $("#wres").innerHTML = `<span style="color:${W_COL[i]}">${E(W_NAMES(pts)[i])}</span>`; SFX.w[i]();
+    SFX.w[i](); wmsg = `${name}: ${W_NAMES(pts)[i]}`;
     await fb.setPriv(code, id, { w: { [s]: i } }).catch(e => console.warn(e));
-    await new Promise(r => setTimeout(r, 2600));
-    ov.innerHTML = ""; spinning = false; draw(); runSpins();
+    spinning = false; spinId = null; draw(); runSpins();
+  }
+  function wheelPanel() {
+    const box = $("#bwheel"); if (!box) return;
+    if (!L.wheel || !["ready", "run"].includes(L.phase)) { box.innerHTML = ""; wStage = null; return; }
+    const s = L.st, pts = S().pts;
+    if (wStage !== s || !$("#wc")) {
+      if (wStage !== s) { wg = null; wmsg = ""; }
+      wStage = s;
+      box.innerHTML = `<div class="wp"><div class=pw><div class=ptr></div><canvas id=wc width=420 height=420></canvas></div>
+        <div class=wside><h2>🎡 Şans Çarkı · ${E(S().name)}</h2><p class="mu sm">${L.kind === "grup" ? "Grup" : "Yarışmacı"} başına aşamada 1 çevirme; ilk cevap kilitlenmeden önce.</p><div id=wbtns></div><p class=wmsg id=wmsg></p></div></div>`;
+      drawWheel($("#wc"), pts); $("#wc").style.transform = `rotate(${rot}deg)`;
+    }
+    const can = p => B.wheel[p.id]?.[s] == null && !spinQ.some(x => x.id === p.id) && !Object.keys(B.ans[p.id] || {}).some(k => k.startsWith(s + "_"));
+    const act = active(), shown = p => B.wheel[p.id]?.[s] != null && p.id !== spinId; // sonuç çark durmadan görünmesin
+    $("#wbtns").innerHTML = L.wheelBy === "tahta"
+      ? `<div class=wpl>${act.map(p => `<button class="wpb ${wg === p.id ? "on" : ""}" data-w="${E(p.id)}" ${can(p) && !spinning ? "" : "disabled"} ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}>${E(nm(p))}${shown(p) ? `<small>${E(W_NAMES(pts)[B.wheel[p.id][s]])}</small>` : ""}</button>`).join("") || `<span class=mu>Henüz katılan yok.</span>`}</div>
+         <button class="btn primary wgo" id=wgo ${wg && !spinning && act.some(p => p.id === wg && can(p)) ? "" : "disabled"}>ÇEVİR</button>`
+      : `<p class=mu>📱 Yarışmacılar çarkı kendi telefonlarından çeviriyor.</p><div class=wpl>${act.filter(shown).map(p => `<span class="wpb done" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}>${E(nm(p))}<small>${E(W_NAMES(pts)[B.wheel[p.id][s]])}</small></span>`).join("")}</div>`;
+    $("#wmsg").textContent = wmsg;
+    $("#wbtns").querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wg = b.dataset.w; ac(); wheelPanel(); });
+    const go = $("#wgo"); if (go) go.onclick = () => { const p = act.find(x => x.id === wg); if (!p || !can(p)) return; spinQ.push({ id: p.id, s, name: nm(p) }); runSpins(); };
   }
 
   /* ---- çizim ---- */
@@ -333,13 +356,12 @@ export async function boardView(ctx, code) {
     if (L.phase === "ready") h += b("c_start", `▶ ${L.flow === "soru" ? `Soruyu başlat` : `${E(S().name)}'yı başlat`}`, "primary");
     if (L.phase === "run") h += (L.run ? b("c_pause", "⏸ Duraklat") : b("c_resume", "▶ Devam", "primary")) + b("c_min", "+1 dk") + b("c_end", "⏹ Süreyi bitir", "danger");
     if (L.phase === "reveal") h += b("c_next", L.flow === "soru" && L.qi + 1 < S().n ? "Sonraki soru →" : L.st + 1 < L.stages.length ? "Sonraki aşama →" : "🏁 Sonuçlar", "primary");
-    if (L.wheel && L.wheelBy === "tahta" && ["ready", "run"].includes(L.phase)) h += b("c_wheel", "🎡 Çark");
     h += b("c_qr", "📱 Katılım") + b("c_mute", muted ? "🔇" : "🔊") + (L.phase === "end" ? b("c_close", "Canlıyı kapat", "danger") : b("c_fin", "🏁 Bitir", "ghost"));
     $("#bctl").innerHTML = h;
     const on = (id, f) => { const el = $("#" + id); if (el) el.onclick = f; };
     on("c_start", () => { ac(); startWindow(); }); on("c_pause", pause); on("c_resume", resume); on("c_min", addMin);
     on("c_end", () => { if (confirm("Süre şimdi bitirilsin mi?")) endWindow(); }); on("c_next", next);
-    on("c_qr", qrModal); on("c_wheel", wheelPick); on("c_mute", () => { muted = !muted; try { localStorage.setItem("mt_mute", muted ? "1" : "0"); } catch { } if (!muted) tone(880, 0, .12, "sine", .2); controls(); });
+    on("c_qr", qrModal); on("c_mute", () => { muted = !muted; try { localStorage.setItem("mt_mute", muted ? "1" : "0"); } catch { } if (!muted) tone(880, 0, .12, "sine", .2); controls(); });
     on("c_fin", () => { if (confirm("Yarışma şimdi bitirilsin ve sonuçlar gösterilsin mi?")) { if (L.phase === "run") endWindow(); finish(); } });
     on("c_close", () => { if (!confirm("Canlı yarışma kapatılsın mı? Telefonlar bağlantıyı kaybeder; sonuçlar 'Yarışmalarım'da kalır.")) return; run($("#c_close"), async () => { await fb.deleteLive(code); try { const c = await fb.getComp(uid, L.compId); if (c) { delete c.liveCode; await fb.saveComp(uid, L.compId, c); } } catch { } toast("Canlı yarışma kapatıldı."); location.hash = "#/yarisma"; }); });
   }
@@ -349,7 +371,7 @@ export async function boardView(ctx, code) {
     return `<p class=mu>${act.length} öğrenci katıldı</p><div class=groster>${act.map(p => `<div class="gchip ${online(p) ? "on" : "off"}"><i></i><b>${E(p.name)}</b></div>`).join("")}</div>`;
   }
   function draw() {
-    if (!alive()) return; controls();
+    if (!alive()) return; controls(); wheelPanel();
     const m = $("#bmain"), act = active();
     if (L.phase === "ready") {
       const lobby = L.st === 0 && L.qi === 0;
@@ -395,16 +417,6 @@ export async function boardView(ctx, code) {
       <span class=adj><button class="btn sm" data-adj="${E(x.p.id)}" data-v=-10>−10</button><button class="btn sm" data-adj="${E(x.p.id)}" data-v=10>+10</button></span></div>`).join("")}</div>`;
   }
   root.addEventListener("click", e => { const b = e.target.closest("[data-adj]"); if (!b) return; B.adj[b.dataset.adj] = (B.adj[b.dataset.adj] || 0) + +b.dataset.v; persist(); if (["reveal", "end"].includes(L.phase)) republish(); else draw(); });
-  function wheelPick() {
-    const s = L.st, can = active().filter(p => B.wheel[p.id]?.[s] == null && !spinQ.some(x => x.id === p.id) && !Object.keys(B.ans[p.id] || {}).some(k => k.startsWith(s + "_")));
-    const done = active().filter(p => B.wheel[p.id]?.[s] != null), pts = S().pts;
-    const m = document.createElement("div"); m.className = "modal";
-    m.innerHTML = `<div class="mbox wpick"><h2>🎡 Şans çarkı · ${E(S().name)}</h2><p class=mu>Çarkı çevirecek ${L.kind === "grup" ? "grubu" : "yarışmacıyı"} seç. Her biri bu aşamada bir kez, ilk cevabını kilitlemeden önce çevirebilir.</p>
-      <div class=wplist>${can.map(p => `<button class="wpb" data-id="${E(p.id)}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}>${E(nm(p))}</button>`).join("") || `<p class=mu>Çevirebilecek kimse kalmadı.</p>`}</div>
-      ${done.length ? `<p class="mu sm">${done.map(p => `${E(nm(p))}: <b>${E(W_NAMES(pts)[B.wheel[p.id][s]])}</b>`).join(" · ")}</p>` : ""}<button class="btn" id=wpx>Kapat</button></div>`;
-    document.body.append(m);
-    m.onclick = e => { if (e.target === m || e.target.id === "wpx") m.remove(); const b = e.target.closest(".wpb"); if (b) { const p = active().find(x => x.id === b.dataset.id); m.remove(); ac(); spinQ.push({ id: p.id, s, name: nm(p) }); runSpins(); } };
-  }
   function qrModal() {
     const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="mbox qrm"><h2>📱 Yarışmaya katıl</h2><div class=qrbig>${QR.svg(joinURL(code), 520)}</div><div class=code>${code}</div><p class="mu sm">${E(joinURL(code))}</p><button class="btn primary">Kapat</button></div>`;
     m.onclick = e => { if (e.target === m || e.target.tagName === "BUTTON") m.remove(); }; document.body.append(m);
@@ -415,12 +427,13 @@ export async function boardView(ctx, code) {
 }
 
 function drawWheel(c, pts) {
-  const x = c.getContext("2d"), r = 205, cx = 210, cy = 210, a = 2 * Math.PI / 5, names = W_NAMES(pts);
+  const x = c.getContext("2d"), r = 210, a = 2 * Math.PI / 5, names = ["+" + Math.round(pts * .25) + " Bonus", "Ücretsiz İpucu", "−" + Math.round(pts * .2) + " Puan", "İpucu Cezası", "0 Etki"];
+  x.clearRect(0, 0, 420, 420);
   for (let i = 0; i < 5; i++) {
-    x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, -Math.PI / 2 + i * a, -Math.PI / 2 + (i + 1) * a); x.closePath(); x.fillStyle = W_COL[i]; x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 3; x.stroke();
-    x.save(); x.translate(cx, cy); x.rotate(-Math.PI / 2 + (i + .5) * a); x.fillStyle = "#fff"; x.font = "700 19px -apple-system, Segoe UI, Arial"; x.textAlign = "right"; x.fillText(names[i].replace(" (%35)", ""), r - 14, 7); x.restore();
+    x.beginPath(); x.moveTo(r, r); x.arc(r, r, r - 4, -Math.PI / 2 + i * a, -Math.PI / 2 + (i + 1) * a); x.closePath(); x.fillStyle = W_COL[i]; x.fill(); x.strokeStyle = "#f7f5ea"; x.lineWidth = 4; x.stroke();
+    x.save(); x.translate(r, r); x.rotate(-Math.PI / 2 + (i + .5) * a); x.fillStyle = "#10312b"; x.font = "bold 21px sans-serif"; x.textAlign = "right"; x.fillText(names[i], r - 22, 7); x.restore();
   }
-  x.beginPath(); x.arc(cx, cy, 26, 0, 7); x.fillStyle = "#fff"; x.fill();
+  x.beginPath(); x.arc(r, r, 22, 0, 7); x.fillStyle = "#f7f5ea"; x.fill();
 }
 
 /* ====================== TELEFON (öğrenci / grup) ====================== */
