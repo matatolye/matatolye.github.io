@@ -103,6 +103,16 @@ export const fb = {
   updatePlayer: (code, pid, patch) => updateDoc(doc(db, "live", code, "p", pid), patch),
   beat: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: serverTimestamp() }),
   away: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: -1 }),   // sekmeden/uygulamadan çıktı
+  // Sayfa arka plana geçerken normal yazma bazen gönderilemez (iPhone ağı hemen dondurur).
+  // proje1'deki gibi "keepalive" isteğiyle, sayfa kapansa bile giden doğrudan bir yazma yapılır.
+  prepToken: async () => { try { C.tok = await auth.currentUser?.getIdToken(); } catch { } },
+  awayBeacon: (code, pid) => {
+    if (!C.tok) return;
+    try {
+      fetch(`https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/live/${code}/p/${pid}?updateMask.fieldPaths=beat&currentDocument.exists=true`,
+        { method: "PATCH", keepalive: true, headers: { Authorization: "Bearer " + C.tok, "Content-Type": "application/json" }, body: JSON.stringify({ fields: { beat: { integerValue: "-1" } } }) }).catch(() => { });
+    } catch { }
+  },
   watchPriv: (code, pid, cb) => onSnapshot(doc(db, "live", code, "priv", pid), s => cb(s.exists() ? s.data() : {}), () => cb({})),
   setPriv: (code, pid, data) => setDoc(doc(db, "live", code, "priv", pid), data, { merge: true }),
   deleteLive: async code => {

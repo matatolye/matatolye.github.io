@@ -243,7 +243,7 @@ export async function boardView(ctx, code) {
   const active = () => L.kind === "grup" ? Object.entries(L.roster || {}).map(([slot, pid]) => ({ ...(players.find(p => p.id === pid) || { id: pid, name: "" }), slot: +slot })).sort((a, b) => a.slot - b.slot) : players.filter(p => p.name);
   // Bağlantı durumu (proje1 gibi): telefon sekmeden/uygulamadan çıkınca hemen "ayrıldı", 50 sn ses gelmezse "bağlantı yok"
   const away = p => p.beat === -1;
-  const online = p => !away(p) && now() - (B.seen[p.id] || p.beat || 0) < 50000;
+  const online = p => !away(p) && now() - (B.seen[p.id] || p.beat || 0) < (L.kind === "grup" ? 25000 : 50000);
   const presTxt = p => online(p) ? "● bağlı" : away(p) ? "✗ ayrıldı" : "✗ bağlantı yok";
 
   /* ---- kalıcı tahta durumu (sayfa yenilense de kaybolmaz) ---- */
@@ -502,10 +502,13 @@ export async function joinView(ctx, codeIn) {
   }, e => { $("#pm").innerHTML = `<p class=err>${E(msg(e))}</p>`; });
   const stopV = fb.watchPriv(code, pid, d => { if (!alive()) { stopV(); return; } priv = d || {}; draw(); });
   async function loadQs() { qs = {}; try { (await fb.getLiveQs(code)).forEach(q => qs[q.k] = q); } catch (e) { qs = null; toast(msg(e), "err"); } draw(); }
-  const hb = setInterval(() => { if (!alive()) { clearInterval(hb); return; } if (P && document.visibilityState === "visible") fb.beat(code, pid).catch(() => { }); }, 20000);
+  // Canlılık sinyali: grup yarışmasında 8 sn'de bir (proje1 gibi), bireyselde kota için 15 sn'de bir
+  fb.prepToken();
+  const hb = setInterval(() => { if (!alive()) { clearInterval(hb); return; } if (P && document.visibilityState === "visible" && (L?.kind === "grup" || ++hbN % 2 === 0)) { fb.beat(code, pid).catch(() => { }); fb.prepToken(); } }, 8000);
+  let hbN = 0;
   // Başka sekmeye/uygulamaya geçince ya da tarayıcı kapanınca tahtaya hemen "ayrıldı" bilgisi gider; geri dönünce "bağlı" olur
-  const vis = () => { if (!alive()) { document.removeEventListener("visibilitychange", vis); removeEventListener("pagehide", gone); return; } if (!P) return; (document.visibilityState === "visible" ? fb.beat : fb.away)(code, pid).catch(() => { }); };
-  const gone = () => { if (P) fb.away(code, pid).catch(() => { }); };
+  const vis = () => { if (!alive()) { document.removeEventListener("visibilitychange", vis); removeEventListener("pagehide", gone); return; } if (!P) return; if (document.visibilityState === "visible") fb.beat(code, pid).catch(() => { }); else { fb.awayBeacon(code, pid); fb.away(code, pid).catch(() => { }); } };
+  const gone = () => { if (P) { fb.awayBeacon(code, pid); fb.away(code, pid).catch(() => { }); } };
   document.addEventListener("visibilitychange", vis); addEventListener("pagehide", gone);
   let wasOpen = false;
   const tk = setInterval(() => {
