@@ -1,5 +1,6 @@
-// MatAtölye · 1. adım: giriş, kayıt, e-posta doğrulama, onay bekleme, yönetici paneli
+// MatAtölye · giriş, kayıt, e-posta doğrulama, onay bekleme, yönetici paneli + araçlara yönlendirme
 import { fb } from "./fb.js";
+import { kesView, bankaView } from "./soru.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
 const $ = s => document.querySelector(s);
@@ -88,14 +89,14 @@ function statusView(title, text) {
 
 function homeView() {
   const tools = [
-    ["📄", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet."],
-    ["🗂️", "Soru bankam", "Kestiğin soruları klasör, konu ve zorlukla düzenle."],
+    ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
+    ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
     ["📝", "Test oluşturucu", "A4 test kâğıdı ve cevap anahtarını PDF olarak hazırla."],
-    ["🏆", "Yarışma modu", "Sınıfta QR ile katılımlı yarışma (2. sürüm)."]
+    ["🏆", "Yarışma modu", "Sınıfta QR ile katılımlı yarışma."]
   ];
   view.innerHTML = shell(`<h1>Hoş geldin, ${E(profile?.name || user.email)}</h1>
   <p class=mu>${E(profile?.school || "")}</p>
-  <div class=tiles>${tools.map(([i, t, d]) => `<div class="tile soon"><div class=ic>${i}</div><b>${t}</b><p>${d}</p><span class=chip>Yakında</span></div>`).join("")}</div>`, true);
+  <div class=tiles>${tools.map(([i, t, d, href]) => href ? `<a class=tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>` : `<div class="tile soon"><div class=ic>${i}</div><b>${t}</b><p>${d}</p><span class=chip>Yakında</span></div>`).join("")}</div>`, true);
 }
 
 async function adminView() {
@@ -140,7 +141,7 @@ function kvkkView() {
 function nav() {
   const n = $("#nav");
   if (!user) { n.innerHTML = ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
   $("#logout").onclick = logout;
 }
 
@@ -151,6 +152,7 @@ async function route() {
   if (!user) { profile = null; nav(); return h === "/kayit" ? registerView() : loginView() }
   if (h === "/kayit" || h === "/giris") { location.hash = "#/"; return }
   if (!user.emailVerified) { nav(); return verifyView() }
+  try { await fb.syncToken() } catch (e) { console.error(e) }
   try { profile = await fb.getProfile(user.uid) } catch (e) { profile = null; console.error(e) }
   nav();
   if (h === "/yonetici" && isAdmin()) return adminView();
@@ -158,6 +160,9 @@ async function route() {
   if (profile.status === "pending") return isAdmin() ? adminView() : statusView("Onay bekleniyor ⏳", "Kaydın alındı. Yönetici onayladıktan sonra tüm araçları kullanabileceksin. Onaylandığında bu sayfayı yenilemen yeterli.");
   if (profile.status === "rejected") return statusView("Başvuru onaylanmadı", "Kaydın şu an için onaylanmadı. Bir yanlışlık olduğunu düşünüyorsan yöneticiyle iletişime geç.");
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
+  const ctx = { view, $, E, toast, run, msg, fb, uid: user.uid };
+  if (h === "/kes") return kesView(ctx);
+  if (h === "/banka") return bankaView(ctx);
   return homeView();
 }
 
