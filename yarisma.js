@@ -181,21 +181,30 @@ export async function compBuilder(ctx, id) {
     const st = C.stages.filter(S => S.qs.length);
     if (!st.length) return toast("Önce en az bir aşamaya soru ekle.", "err");
     if (st.some(S => S.qs.some(q => !byId[q].answer))) return toast("Cevabı işaretlenmemiş sorular var.", "err");
-    await save();
+    // Hangi adımın ne kadar sürdüğünü ölç (tahtada küçük yazıyla gösterilir)
+    const btn = $("#live"), tm = [], t0 = now(); let tp = t0;
+    const step = (txt) => { btn.textContent = txt; };
+    const mark = name => { const t = now(); tm.push(`${name} ${((t - tp) / 1000).toFixed(1)}`); tp = t; };
+    step("1/4 Kaydediliyor…"); await save(); mark("kaydet");
+    step("2/4 Kod alınıyor…");
     let code; for (let t = 0; t < 8; t++) { code = String(100000 + Math.floor(Math.random() * 900000)); if (!(await fb.liveExists(code))) break; }
-    const qs = [], key = {}, jobs = [];
+    mark("kod");
+    const qs = [], key = {}, jobs = [], nQ = st.reduce((t, S) => t + S.qs.length, 0); let got = 0;
+    step(`3/4 Sorular indiriliyor 0/${nQ}…`);
     // Görseller aynı anda (paralel) indirilir; tek tek beklemekten çok daha hızlı
     for (let s = 0; s < st.length; s++) for (let i = 0; i < st[s].qs.length; i++) {
       const q = byId[st[s].qs[i]]; key[kOf(s, i)] = q.answer;
-      jobs.push(fb.getQuestionImg(uid, q.id).catch(() => null).then(img => qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h })));
+      jobs.push(fb.getQuestionImg(uid, q.id).catch(() => null).then(img => (step(`3/4 Sorular indiriliyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h }))));
     }
-    await Promise.all(jobs);
+    await Promise.all(jobs); mark("indir");
     const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,
       stages: st.map(S => ({ name: S.name, n: S.qs.length, pts: S.pts, time: S.time * (C.flow === "soru" ? 1000 : 60000) })),
       phase: "ready", st: 0, qi: 0, run: false, left: 0, roster: {}, res: {}, rev: 0, compId };
     live.left = live.stages[0].time;
-    await fb.createLive(code, live, qs, key);
-    C.liveCode = code; await fb.saveComp(uid, compId, structuredClone(C));
+    step("4/4 Canlı yarışma kuruluyor…");
+    await fb.createLive(code, live, qs, key); mark("kur");
+    C.liveCode = code; await fb.saveComp(uid, compId, structuredClone(C)); mark("bitir");
+    try { sessionStorage.setItem("mt_launch", JSON.stringify({ code, tm, t0 })); } catch { }
     location.hash = "#/tahta/" + code;
   });
   draw();
@@ -205,7 +214,7 @@ export async function compBuilder(ctx, id) {
 export async function boardView(ctx, code) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
   view.innerHTML = `<div class="card full"><p class=mu>Yarışma açılıyor…</p></div>`;
-  let L, key, B, players = [], qimg = {};
+  let L, key, B, players = [], qimg = {}, launchInfo = "";
   try {
     const first = await new Promise((ok, no) => { const u = fb.watchLive(code, d => { u(); ok(d); }, no); });
     if (!first) { view.innerHTML = `<div class=card><h1>Yarışma bulunamadı</h1><p>Bu kodla açık bir yarışma yok; kapatılmış olabilir.</p><a href="#/yarisma">Yarışmalarım</a></div>`; return; }
@@ -213,11 +222,12 @@ export async function boardView(ctx, code) {
     L = first; key = await fb.getKey(code);
     B = Object.assign({ ans: {}, arr: {}, ov: {}, adj: {}, hint: {}, free: {}, wheel: {}, seen: {}, endAt: 0 }, await fb.getBoard(code) || {});
     (await fb.getLiveQs(code)).forEach(q => qimg[q.k] = q);
+    try { const lt = JSON.parse(sessionStorage.getItem("mt_launch") || "null"); if (lt?.code === code) { lt.tm.push(`tahta ${((now() - lt.t0) / 1000 - lt.tm.reduce((a, x) => a + +x.split(" ")[1], 0)).toFixed(1)}`); launchInfo = `Açılış ${((now() - lt.t0) / 1000).toFixed(1)} sn (${lt.tm.join(" · ")})`; sessionStorage.removeItem("mt_launch"); } } catch { }
   } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
 
   const alive = () => document.body.contains(root);
   document.body.classList.add("yz", "tahta");
-  view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span></div><div class="row" id=bctl></div></div><div class=bbody><div id=bmain></div><div id=bwheel></div></div></div>`;
+  view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span>${launchInfo ? ` <span class="mu sm" title="Canlı başlat süresi">⏱ ${E(launchInfo)}</span>` : ""}</div><div class="row" id=bctl></div></div><div class=bbody><div id=bmain></div><div id=bwheel></div></div></div>`;
   const root = $("#board");
   const S = () => L.stages[L.st];
   const win = () => L.flow === "soru" ? [kOf(L.st, L.qi)] : Array.from({ length: S().n }, (_, i) => kOf(L.st, i));
