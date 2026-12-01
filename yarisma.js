@@ -222,30 +222,32 @@ export async function boardView(ctx, code) {
 
   /* ---- kalıcı tahta durumu (sayfa yenilense de kaybolmaz) ---- */
   let saveT = 0; const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => fb.saveBoard(code, B).catch(e => console.warn(e)), 1200); };
-  const pub = patch => { Object.assign(L, patch); return fb.updateLive(code, patch).catch(e => toast(msg(e), "err")); };
+  const pub = (patch, stamp) => { Object.assign(L, patch); return fb.updateLive(code, patch, stamp).catch(e => toast(msg(e), "err")); };
+  // Süre olayları sunucu saatiyle damgalanır (at); telefonlar kalan süreyi bu damgadan hesaplar, böylece saatler kaymaz
 
   /* ---- zamanlayıcı ---- */
   const leftMs = () => L.run ? Math.max(0, B.endAt - now()) : L.left;
-  let lastTick = -1;
+  let lastTick = -1, closing = false;
   const timer = setInterval(() => {
     if (!alive()) { clearInterval(timer); return; }
     if (L.phase === "run" && L.run) {
       const l = leftMs(), s = Math.ceil(l / 1000);
       const el = $("#bt"); if (el) { el.textContent = fmtT(l); el.classList.toggle("warn", s <= 10); }
       if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; SFX.tick(s); }
-      if (l <= 0) endWindow();
+      if (l <= 0 && !closing) { closing = true; setTimeout(() => { if (closing) endWindow(); }, 1800); } // yoldaki son cevaplar için kısa bekleme
     }
   }, 250);
 
   function startWindow() {
     const t = L.phase === "ready" ? (L.left || S().time) : L.left;
     B.endAt = now() + t; persist(); SFX.start();
-    pub({ phase: "run", run: true, left: t, at: Date.now() }); draw();
+    pub({ phase: "run", run: true, left: t }, true); draw();
   }
-  function pause() { const l = leftMs(); pub({ run: false, left: l }); draw(); }
-  function resume() { B.endAt = now() + L.left; persist(); pub({ run: true, left: L.left }); draw(); }
-  function addMin() { if (L.run) { B.endAt += 60000; persist(); pub({ left: leftMs() }); } else pub({ left: L.left + 60000 }); draw(); }
+  function pause() { closing = false; const l = leftMs(); pub({ run: false, left: l }, true); draw(); }
+  function resume() { B.endAt = now() + L.left; persist(); pub({ run: true, left: L.left }, true); draw(); }
+  function addMin() { closing = false; if (L.run) { B.endAt += 60000; persist(); pub({ left: leftMs() }, true); } else pub({ left: L.left + 60000 }, true); draw(); }
   function endWindow() {
+    closing = false;
     if (L.phase !== "run") return;
     SFX.end(); setTimeout(() => SFX.reveal(), 1600);
     const sc = computeScores(L, key, B, active());
@@ -282,7 +284,7 @@ export async function boardView(ctx, code) {
       list.filter(p => p.slot != null && p.slot < L.groups && !roster[p.slot] && !Object.values(roster).includes(p.id)).sort((a, b) => (a.joined || 0) - (b.joined || 0)).forEach(p => { if (!roster[p.slot]) { roster[p.slot] = p.id; ch = true; SFX.join(); } });
       if (ch) pub({ roster });
     }
-    const act = new Set(active().map(p => p.id)), open = L.phase === "run" && L.run && leftMs() > -1500 ? new Set(win()) : new Set();
+    const act = new Set(active().map(p => p.id)), open = L.phase === "run" && (L.run || closing) ? new Set(win()) : new Set();
     list.forEach(p => {
       if (!act.has(p.id)) return;
       for (const [k, a] of Object.entries(p.a || {})) {
@@ -421,16 +423,26 @@ export async function joinView(ctx, codeIn) {
   try { if (!me) { await fb.anon(); return; } } // giriş değişince sayfa kendiliğinden yeniden açılır
   catch (e) { view.innerHTML = `<div class="card phone"><h1>Bağlanılamadı</h1><p class=err>${e?.code === "auth/operation-not-allowed" || e?.code === "auth/admin-restricted-operation" ? "Misafir girişi henüz açılmamış. Öğretmenin Firebase'de Anonymous girişini açması gerekiyor." : E(msg(e))}</p></div>`; return; }
   const pid = me.uid;
-  let L = null, P = null, priv = {}, qs = null, sel = {}, timerEnd = 0;
+  let L = null, P = null, priv = {}, qs = null, sel = {}, timerEnd = 0, off = null, lastAt = null;
+  // Telefonun saati ile sunucu saati arasındaki farkı bir kez ölç (telefon saatleri birkaç saniye şaşabilir)
+  const syncClock = async () => { try { const t0 = now(); await fb.beat(code, pid); const p = await fb.getPlayer(code, pid), t1 = now(); if (p?.beat) { off = p.beat - (t0 + t1) / 2; setTimer(true); draw(); } } catch { } };
+  const setTimer = force => {
+    if (!L?.run) { timerEnd = 0; return; }
+    if (L.at && off != null) timerEnd = L.at + L.left - off;                 // sunucu damgası + ölçülmüş fark: en doğru
+    else if (force || L.at !== lastAt || !timerEnd) timerEnd = now() + L.left; // yedek: yalnızca yeni süre olayında kur
+    lastAt = L.at;
+  };
+  const canAns = () => L.run && timerEnd - now() > 0;
   const alive = () => document.body.contains(root);
   view.innerHTML = `<div class="phone" id=ph><div class=pbar><b id=pt>🏆</b><span id=ptime></span></div><div id=pm></div></div>`;
   const root = $("#ph");
   try { P = await fb.getPlayer(code, pid); } catch (e) { P = null; }
+  if (P) syncClock();
   const stopL = fb.watchLive(code, d => {
     if (!alive()) { stopL(); return; }
     const prev = L; L = d;
     if (!L) { $("#pm").innerHTML = `<div class="card phone"><h2>Yarışma bulunamadı</h2><p class=mu>Kodu kontrol et ya da yarışma kapatılmış olabilir.</p><a class=btn href="#/katil">Başka kod gir</a></div>`; return; }
-    timerEnd = L.run ? now() + (L.left || 0) : 0;
+    setTimer(false);
     if (prev && (prev.phase !== L.phase || prev.st !== L.st || prev.qi !== L.qi)) sel = {};
     if (L.phase === "run" && !qs) loadQs();
     draw();
@@ -438,7 +450,12 @@ export async function joinView(ctx, codeIn) {
   const stopV = fb.watchPriv(code, pid, d => { if (!alive()) { stopV(); return; } priv = d || {}; draw(); });
   async function loadQs() { qs = {}; try { (await fb.getLiveQs(code)).forEach(q => qs[q.k] = q); } catch (e) { qs = null; toast(msg(e), "err"); } draw(); }
   const hb = setInterval(() => { if (!alive()) { clearInterval(hb); return; } if (P) fb.beat(code, pid).catch(() => { }); }, 30000);
-  const tk = setInterval(() => { if (!alive()) { clearInterval(tk); return; } const el = $("#ptime"); if (el && L) el.textContent = L.phase === "run" ? (L.run ? "⏱ " + fmtT(timerEnd - now()) : "⏸ duraklatıldı") : ""; }, 300);
+  let wasOpen = false;
+  const tk = setInterval(() => {
+    if (!alive()) { clearInterval(tk); return; } const el = $("#ptime"); if (!el || !L) return;
+    el.textContent = L.phase === "run" ? (L.run ? "⏱ " + fmtT(timerEnd - now()) : "⏸ duraklatıldı") : "";
+    const o = L.phase === "run" && canAns(); if (o !== wasOpen) { wasOpen = o; draw(); }   // süre bitince düğmeleri kapat
+  }, 250);
 
   const myName = () => L.kind === "grup" ? (P?.name || `Grup ${(P?.slot ?? 0) + 1}`) : P?.name;
   const mine = () => L.kind === "grup" ? L.roster?.[P?.slot] === pid : !!P?.name;
@@ -464,13 +481,14 @@ export async function joinView(ctx, codeIn) {
       go.disabled = true;
       try {
         if (P) { await fb.updatePlayer(code, pid, { name, slot: L.kind === "grup" ? g : null }); P = { ...P, name, slot: L.kind === "grup" ? g : null }; }
-        else { const d = { name, slot: L.kind === "grup" ? g : null, joined: Date.now() }; await fb.joinLive(code, pid, d); P = { ...d, a: {}, h: {}, spin: {} }; }
+        else { const d = { name, slot: L.kind === "grup" ? g : null, joined: Date.now() }; await fb.joinLive(code, pid, d); P = { ...d, a: {}, h: {}, spin: {} }; syncClock(); }
         draw();
       } catch (e) { toast(msg(e), "err"); go.disabled = false; }
     };
   }
   function wheelBox() {
     if (!L.wheel || !["ready", "run"].includes(L.phase)) return "";
+    if (L.phase === "run" && priv.w?.[L.st] == null && !canAns()) return "";
     const s = L.st, pts = L.stages[s].pts, w = priv.w?.[s];
     if (w != null) return `<div class=pwheel style="--c:${W_COL[w]}">🎡 <b>${W_NAMES(pts)[w]}</b><br><small>${W_INFO(pts)[w]}</small></div>`;
     if (L.flow === "soru" && L.qi > 0) return "";
@@ -484,9 +502,9 @@ export async function joinView(ctx, codeIn) {
     const q = qs?.[k];
     return `<div class="pq ${locked ? "locked" : ""}" data-k=${k}><div class=pqh><b>${+k.split("_")[1] + 1}. soru</b>${locked ? `<span class=lk>🔒 ${locked}</span>` : ""}</div>
       ${q ? `<img src="${E(q.img)}" alt="soru">` : `<p class=mu>Soru yükleniyor…</p>`}
-      <div class=popts>${L5.slice(0, L.choices).split("").map(c => `<button data-c=${c} class="${(locked || sel[k]) === c ? "on" : ""}" ${locked || elim.includes(c) || !L.run ? "disabled" : ""}>${c}</button>`).join("")}</div>
-      ${locked ? "" : `<div class=pqa>${L.hint ? (P?.h?.[k] ? (elim.length ? `<span class=mu>💡 ${elim.join(", ")} elendi</span>` : `<span class=mu>💡 İpucu bekleniyor…</span>`) : `<button class="btn sm" data-hint ${L.run ? "" : "disabled"}>💡 Yarı yarıya (${hintTxt})</button>`) : "<span></span>"}
-        <button class="btn primary" data-lock ${sel[k] && L.run ? "" : "disabled"}>🔒 Kilitle</button></div>`}</div>`;
+      <div class=popts>${L5.slice(0, L.choices).split("").map(c => `<button data-c=${c} class="${(locked || sel[k]) === c ? "on" : ""}" ${locked || elim.includes(c) || !canAns() ? "disabled" : ""}>${c}</button>`).join("")}</div>
+      ${locked ? "" : `<div class=pqa>${L.hint ? (P?.h?.[k] ? (elim.length ? `<span class=mu>💡 ${elim.join(", ")} elendi</span>` : `<span class=mu>💡 İpucu bekleniyor…</span>`) : `<button class="btn sm" data-hint ${canAns() ? "" : "disabled"}>💡 Yarı yarıya (${hintTxt})</button>`) : "<span></span>"}
+        <button class="btn primary" data-lock ${sel[k] && canAns() ? "" : "disabled"}>🔒 Kilitle</button></div>`}</div>`;
   }
   function draw() {
     if (!alive() || !L) return;
@@ -498,7 +516,7 @@ export async function joinView(ctx, codeIn) {
       m.innerHTML = `<div class="card phone center"><h2>✅ Hazırsın, ${E(myName())}</h2><p class=mu>${E(L.stages[L.st].name)}${L.flow === "soru" ? ` · ${L.qi + 1}. soru` : ""} başlamak üzere. Öğretmen süreyi başlatınca sorular gelecek.</p>${wheelBox()}
         ${L.kind === "grup" ? `<details><summary>Grup adını değiştir</summary><label>Grup adı<input id=jn maxlength=24 value="${E(P.name || "")}"></label><button class="btn sm" id=rn>Kaydet</button></details>` : ""}${myScore()}</div>`;
     } else if (L.phase === "run") {
-      m.innerHTML = `${!L.run ? `<p class="hint center">⏸ Süre durduruldu. Öğretmen devam ettirince cevap verebilirsin.</p>` : ""}${wheelBox()}${win().map(qCard).join("")}`;
+      m.innerHTML = `${!L.run ? `<p class="hint center">⏸ Süre durduruldu. Öğretmen devam ettirince cevap verebilirsin.</p>` : !canAns() ? `<p class="hint center">⌛ Süre doldu.</p>` : ""}${wheelBox()}${win().map(qCard).join("")}`;
     } else if (L.phase === "reveal") {
       const r = L.res?.[pid];
       m.innerHTML = `<div class="card phone center"><h2>Sonuç</h2>${r ? `${Object.entries(r.last || {}).map(([k, o]) => o ? `<div class="pres ${o.ok ? "ok" : "no"}">${+k.split("_")[1] + 1}. soru: ${o.ok ? "✔ Doğru" : "✘ Yanlış"} <b>${o.pts > 0 ? "+" : ""}${o.pts}</b>${o.spd ? ` ⚡+${o.spd}` : ""}<br><small>Doğru cevap: ${o.c}</small></div>` : "").join("")}

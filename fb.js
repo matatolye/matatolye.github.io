@@ -90,14 +90,14 @@ export const fb = {
     for (let i = 0; i < qs.length; i += 6) { const b = writeBatch(db); qs.slice(i, i + 6).forEach(q => b.set(doc(db, "live", code, "q", q.k), q)); await b.commit(); }
     await setDoc(doc(db, "live", code, "key", "ans"), key);
   },
-  watchLive: (code, cb, err) => onSnapshot(doc(db, "live", code), s => cb(s.exists() ? s.data() : null), err),
-  updateLive: (code, patch) => updateDoc(doc(db, "live", code), patch),
+  watchLive: (code, cb, err) => onSnapshot(doc(db, "live", code), s => { if (!s.exists()) return cb(null); const d = s.data({ serverTimestamps: "estimate" }); d.at = d.at?.toMillis?.() || null; cb(d); }, err),
+  updateLive: (code, patch, stamp) => updateDoc(doc(db, "live", code), stamp ? { ...patch, at: serverTimestamp() } : patch),
   getLiveQs: async code => (await getDocs(collection(db, "live", code, "q"))).docs.map(d => d.data()),
   getKey: async code => (await getDoc(doc(db, "live", code, "key", "ans"))).data() || {},
   getBoard: async code => (await getDoc(doc(db, "live", code, "key", "board"))).data() || null,
   saveBoard: (code, data) => setDoc(doc(db, "live", code, "key", "board"), data),
   watchPlayers: (code, cb, err) => onSnapshot(collection(db, "live", code, "p"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), beat: d.data().beat?.toMillis?.() || 0 })), s.docChanges().map(c => c.doc.id)), err),
-  getPlayer: async (code, pid) => { const s = await getDoc(doc(db, "live", code, "p", pid)); return s.exists() ? s.data() : null; },
+  getPlayer: async (code, pid) => { const s = await getDoc(doc(db, "live", code, "p", pid)); if (!s.exists()) return null; const d = s.data(); d.beat = d.beat?.toMillis?.() || 0; return d; },
   joinLive: (code, pid, data) => setDoc(doc(db, "live", code, "p", pid), { ...data, a: {}, h: {}, spin: {}, beat: serverTimestamp() }),
   updatePlayer: (code, pid, patch) => updateDoc(doc(db, "live", code, "p", pid), patch),
   beat: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: serverTimestamp() }),
