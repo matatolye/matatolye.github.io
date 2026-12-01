@@ -217,3 +217,51 @@ body.yz .gs span,body.yz .gchip span{color:var(--mu)}
 .wpb{display:flex;flex-direction:column;align-items:center;min-width:120px;padding:10px 16px}
 .wpb small{font-weight:400;font-size:.7em;color:var(--mu)}.wpb.on{background:var(--c,var(--tx));color:#10312b}.wpb:disabled{opacity:.45;cursor:not-allowed}
 .wgo{font-size:1.3em;padding:12px 40px}.wmsg{font-size:1.5em;font-weight:800;color:var(--ac);min-height:1.5em}
+/* ---- Tahta: her şey tek ekranda, kaydırmadan ---- */
+body.yz.tahta{overflow:hidden}
+body.yz.tahta main{padding:10px;height:100vh;height:100dvh}
+body.yz.tahta .board{height:100%;display:flex;flex-direction:column;margin:0 auto;max-width:none}
+body.yz.tahta .bbar{flex:0 0 auto;margin-bottom:10px;padding:6px 12px}
+body.yz.tahta .bbody{flex:1;min-height:0;display:flex;gap:10px}
+body.yz.tahta #bmain{flex:1;min-width:0;min-height:0;overflow:auto;padding:14px 18px;display:flex;flex-direction:column}
+body.yz.tahta #bwheel:empty{display:none}
+body.yz.tahta #bwheel{flex:0 0 min(34vw,52vh);min-height:0}
+body.yz.tahta #bwheel .wp{height:100%;margin:0;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;gap:8px;padding:12px;overflow:auto}
+body.yz.tahta #bwheel .pw{width:min(28vw,38vh);flex:0 0 auto;margin-top:10px}
+body.yz.tahta #bwheel .wside{min-width:0;width:100%;text-align:center}
+body.yz.tahta #bwheel .wside h2{font-size:1.1em;margin:0}
+body.yz.tahta #bwheel .wpl{justify-content:center;gap:6px;margin:6px 0}
+body.yz.tahta #bwheel .wpb{min-width:0;padding:6px 10px;font-size:.9em;border-width:3px}
+body.yz.tahta #bwheel .wgo{padding:8px 34px}
+body.yz.tahta #bwheel .wmsg{font-size:1.15em;margin:4px 0}
+/* hazır / lobi */
+body.yz.tahta .bready{flex:1;min-height:0;gap:3vw;align-items:center;flex-wrap:nowrap}
+body.yz.tahta .qrbox svg{width:min(26vw,46vh)}
+body.yz.tahta .code{font-size:min(5vw,8vh)}
+body.yz.tahta .bstage h2{font-size:1.6em}
+/* süre işlerken */
+body.yz.tahta .brun{flex:1;min-height:0;display:flex;flex-direction:column;gap:1vh}
+body.yz.tahta .btime{font-size:min(10vw,15vh)}
+body.yz.tahta .brun h2{margin:0}
+body.yz.tahta .bq{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;margin:0}
+body.yz.tahta .bq img{flex:1;min-height:0;max-height:100%;max-width:100%;object-fit:contain}
+body.yz.tahta .gstat{margin-top:0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+body.yz.tahta .gs{padding:8px 12px}
+/* çözüm: solda sorular, sağda puan durumu */
+body.yz.tahta .brev{--bh:min(6vh,50px);flex:1;min-height:0;display:flex;gap:14px}
+body.yz.tahta .revl{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+body.yz.tahta .revl h2{margin:0 0 8px}
+body.yz.tahta .revr{flex:0 0 min(30%,380px);min-height:0;overflow:auto}
+body.yz.tahta .revr .stable{margin:0}
+body.yz.tahta .solgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:10px}
+body.yz.tahta .sol{min-height:0;display:flex;flex-direction:column;padding:8px;gap:4px;overflow:hidden}
+body.yz.tahta .sol img{flex:1;min-height:0;max-height:none;object-fit:contain}
+body.yz.tahta .dist{margin:2px 0;gap:6px}.dist small{font-size:.7em}
+body.yz.tahta .dist i{width:26px}
+body.yz.tahta .dc{margin:0;font-size:.85em}body.yz.tahta .bigans{font-size:1.3em}
+body.yz.tahta .marks{gap:4px;max-height:30%;overflow:auto}body.yz.tahta .mk{font-size:.7em;padding:2px 8px}
+body.yz.tahta .srow{padding:6px 10px;margin:4px 0}body.yz.tahta .stable h3{margin:0 0 6px}
+/* bitiş */
+body.yz.tahta .bend{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+body.yz.tahta .podium{margin:2vh 0}
+@media (max-height:760px){body.yz.tahta #bwheel .wside p.sm{display:none}body.yz.tahta .bbar{margin-bottom:6px}}

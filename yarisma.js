@@ -215,7 +215,7 @@ export async function boardView(ctx, code) {
 
   const alive = () => document.body.contains(root);
   document.body.classList.add("yz", "tahta");
-  view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span></div><div class="row" id=bctl></div></div><div id=bmain></div><div id=bwheel></div></div>`;
+  view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span></div><div class="row" id=bctl></div></div><div class=bbody><div id=bmain></div><div id=bwheel></div></div></div>`;
   const root = $("#board");
   const S = () => L.stages[L.st];
   const win = () => L.flow === "soru" ? [kOf(L.st, L.qi)] : Array.from({ length: S().n }, (_, i) => kOf(L.st, i));
@@ -386,12 +386,13 @@ export async function boardView(ctx, code) {
         <div class=gstat>${act.map(p => `<div class="gs ${online(p) ? "" : "off"}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}><b>${E(nm(p))}</b><span>${done(p) === k.length ? "Hepsi kilitli 🔒" : done(p) ? `${done(p)}/${k.length} kilitli` : B.wheel[p.id]?.[L.st] != null && !done(p) ? "🎡 çevirdi" : "düşünüyor…"}</span><div class=dots>${k.map(x => `<i class="${B.ans[p.id]?.[x] != null ? "lk" : ""} ${B.hint[p.id]?.[x] ? "hn" : ""}"></i>`).join("")}</div></div>`).join("")}</div></div>`;
     } else if (L.phase === "reveal") {
       const ks = win(), sc = computeScores(L, key, B, act);
-      m.innerHTML = `<div class=brev><h2>✅ Çözüm · ${E(S().name)}${L.flow === "soru" ? ` · Soru ${L.qi + 1}` : ""}</h2>
+      const rows = Math.ceil(ks.length / Math.min(ks.length, 3));
+      m.innerHTML = `<div class=brev style="--cols:${Math.min(ks.length, 3)};--rows:${rows}"><div class=revl><h2>✅ Çözüm · ${E(S().name)}${L.flow === "soru" ? ` · Soru ${L.qi + 1}` : ""}</h2>
         <div class=solgrid>${ks.map(k => { const cnt = {}; act.forEach(p => { const a = B.ans[p.id]?.[k]; if (a) cnt[a] = (cnt[a] || 0) + 1; }); const mx = Math.max(1, ...Object.values(cnt));
-          return `<div class=sol><img src="${E(qimg[k]?.img || "")}" alt=""><div class=dist>${L5.slice(0, L.choices).split("").map(c => `<div class="${c === key[k] ? "ok" : ""}"><span>${c}</span><i style="height:${(cnt[c] || 0) / mx * 60 + 4}px"></i><small>${cnt[c] || 0}</small></div>`).join("")}</div>
-          <p>Doğru cevap: <b class=bigans>${key[k]}</b></p>
+          return `<div class=sol><img src="${E(qimg[k]?.img || "")}" alt=""><div class=dist>${L5.slice(0, L.choices).split("").map(c => `<div class="${c === key[k] ? "ok" : ""}"><span>${c}</span><i style="height:calc(${(cnt[c] || 0) / mx} * var(--bh) + 4px)"></i><small>${cnt[c] || 0}</small></div>`).join("")}</div>
+          <p class=dc>Doğru cevap: <b class=bigans>${key[k]}</b></p>
           <div class=marks>${act.map(p => { const o = sc[p.id].per[k]; return `<button class="mk ${o.ok ? "ok" : o.a ? "no" : "nil"}" data-p="${E(p.id)}" data-k=${k} title="Değiştirmek için dokun">${E(nm(p))}: ${o.a || "—"} ${o.ok ? "✔" : "✘"} <b>${o.pts > 0 ? "+" : ""}${o.pts}</b>${o.spd ? ` ⚡` : ""}${o.hint ? " 💡" : ""}</button>`; }).join("")}</div></div>`; }).join("")}</div>
-        ${scoreTable(true)}</div>`;
+        </div><div class=revr>${scoreTable(true)}</div></div>`;
       m.querySelectorAll(".mk").forEach(b => b.onclick = () => {
         const p = b.dataset.p, k = b.dataset.k, cur = sc[p].per[k].ok;
         if (!confirm(`${b.textContent.split(":")[0]} için bu soru ${cur ? "YANLIŞ" : "DOĞRU"} sayılsın mı?`)) return;
