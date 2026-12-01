@@ -1,0 +1,82 @@
+rules_version = '2';
+// MatAtölye · Firestore güvenlik kuralları (4. adım: yarışma dahil)
+// Yönetici: kalmehmet33@gmail.com
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'kalmehmet33@gmail.com';
+    }
+    function isApproved() {
+      return signedIn() && request.auth.token.email_verified == true
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved';
+    }
+    function okText(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+
+    match /users/{uid} {
+      // Herkes yalnızca kendi profilini okur; yönetici hepsini.
+      allow read: if isMe(uid) || isAdmin();
+
+      // Kayıt: yalnızca kendi profilini, "bekliyor" durumunda ve öğretmen rolüyle oluşturabilir.
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['name', 'school', 'branch', 'email', 'kvkk', 'status', 'role', 'createdAt'])
+        && okText(request.resource.data.name, 60)
+        && okText(request.resource.data.school, 100)
+        && okText(request.resource.data.branch, 40)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.kvkk == true
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role == 'teacher'
+        && request.resource.data.createdAt == request.time;
+
+      // Öğretmen yalnızca ad, okul ve branşını değiştirebilir; durumu ve rolü yalnızca yönetici değiştirir.
+      allow update: if isAdmin()
+        || (isMe(uid)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'school', 'branch'])
+            && okText(request.resource.data.name, 60)
+            && okText(request.resource.data.school, 100)
+            && okText(request.resource.data.branch, 40));
+
+      allow delete: if isAdmin();
+
+      // Öğretmenin soruları, klasörleri ve testleri (2. ve 3. adım): yalnızca onaylı sahibi erişir.
+      match /{sub=**} {
+        allow read, write: if isMe(uid) && isApproved();
+      }
+    }
+
+    // ---------- Canlı yarışma: live/{kod} ----------
+    // Öğrenciler hesapsız (misafir/anonim) girer. Doğru cevaplar "key" altında, yalnızca öğretmen okur.
+    match /live/{code} {
+      function isOwner() { return signedIn() && get(/databases/$(database)/documents/live/$(code)).data.owner == request.auth.uid; }
+      allow get: if signedIn();          // kodu bilen okuyabilir; tüm yarışmaları listelemek yasak
+      allow create: if isApproved() && request.resource.data.owner == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      match /q/{k} { allow read: if signedIn(); allow write: if isOwner(); }
+      match /key/{k} { allow read, write: if isOwner(); }
+      match /priv/{pid} { allow read: if isMe(pid) || isOwner(); allow write: if isOwner(); }
+
+      match /p/{pid} {
+        function okPlayer(d) {
+          return d.keys().hasOnly(['name', 'slot', 'joined', 'a', 'h', 'spin', 'beat'])
+            && d.name is string && d.name.size() <= 24 && d.a is map && d.h is map && d.spin is map
+            && d.a.size() <= 200 && d.h.size() <= 200 && d.spin.size() <= 50;
+        }
+        // Kilitlenen cevap, istenen ipucu ve çark isteği sonradan değiştirilemez ya da silinemez
+        function onlyAdds(f) {
+          return request.resource.data[f].diff(resource.data[f]).changedKeys().size() == 0
+            && request.resource.data[f].diff(resource.data[f]).removedKeys().size() == 0;
+        }
+        allow read: if isMe(pid) || isOwner();
+        allow create: if isMe(pid) && okPlayer(request.resource.data)
+          && request.resource.data.a.size() == 0 && request.resource.data.h.size() == 0 && request.resource.data.spin.size() == 0;
+        allow update: if isMe(pid) && okPlayer(request.resource.data) && onlyAdds('a') && onlyAdds('h') && onlyAdds('spin');
+        allow delete: if isOwner();
+      }
+    }
+  }
+}

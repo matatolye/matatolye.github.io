@@ -3,10 +3,10 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signOut, sendEmailVerification, sendPasswordResetEmail, reload
+  signOut, sendEmailVerification, sendPasswordResetEmail, reload, signInAnonymously
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, orderBy, writeBatch, deleteDoc
+  getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, orderBy, writeBatch, deleteDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
@@ -14,8 +14,8 @@ const auth = getAuth(app);
 auth.languageCode = "tr";
 const db = getFirestore(app);
 
-const C = { uid: null, qs: null, tests: null, img: {} };   // oturum önbelleği
-const reset = uid => { C.uid = uid; C.qs = null; C.tests = null; C.img = {}; };
+const C = { uid: null, qs: null, tests: null, comps: null, img: {} };   // oturum önbelleği
+const reset = uid => { C.uid = uid; C.qs = null; C.tests = null; C.comps = null; C.img = {}; };
 onAuthStateChanged(auth, u => { if ((u?.uid || null) !== C.uid) reset(u?.uid || null); });
 
 export const fb = {
@@ -66,5 +66,49 @@ export const fb = {
     return ref.id;
   },
   deleteTest: async (uid, id) => { await deleteDoc(doc(db, "users", uid, "tests", id)); if (C.tests) C.tests = C.tests.filter(x => x.id !== id); },
+  // ---------- Yarışmalar (tanımlar öğretmenin hesabında) ----------
+  listComps: async uid => {
+    if (C.uid !== uid) reset(uid);
+    if (!C.comps) C.comps = (await getDocs(query(collection(db, "users", uid, "comps"), orderBy("updatedAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() }));
+    return [...C.comps];
+  },
+  getComp: async (uid, id) => { const c = C.uid === uid && C.comps?.find(x => x.id === id); if (c) return structuredClone(c); const s = await getDoc(doc(db, "users", uid, "comps", id)); return s.exists() ? s.data() : null; },
+  saveComp: async (uid, id, data) => {
+    const ref = id ? doc(db, "users", uid, "comps", id) : doc(collection(db, "users", uid, "comps")); await setDoc(ref, { ...data, updatedAt: serverTimestamp() });
+    if (C.uid === uid && C.comps) { C.comps = C.comps.filter(x => x.id !== ref.id); C.comps.unshift({ id: ref.id, ...structuredClone(data), updatedAt: { seconds: Math.floor(Date.now() / 1000) } }); }
+    return ref.id;
+  },
+  deleteComp: async (uid, id) => { await deleteDoc(doc(db, "users", uid, "comps", id)); if (C.comps) C.comps = C.comps.filter(x => x.id !== id); },
+  saveResult: (uid, code, data) => setDoc(doc(db, "users", uid, "results", code), { ...data, at: serverTimestamp() }),
+  listResults: async uid => (await getDocs(query(collection(db, "users", uid, "results"), orderBy("at", "desc")))).docs.map(d => ({ id: d.id, ...d.data() })),
+
+  // ---------- Canlı yarışma: live/{kod} ----------
+  anon: () => signInAnonymously(auth),
+  liveExists: async code => (await getDoc(doc(db, "live", code))).exists(),
+  createLive: async (code, live, qs, key) => {
+    await setDoc(doc(db, "live", code), { ...live, createdAt: serverTimestamp() });
+    for (let i = 0; i < qs.length; i += 6) { const b = writeBatch(db); qs.slice(i, i + 6).forEach(q => b.set(doc(db, "live", code, "q", q.k), q)); await b.commit(); }
+    await setDoc(doc(db, "live", code, "key", "ans"), key);
+  },
+  watchLive: (code, cb, err) => onSnapshot(doc(db, "live", code), s => cb(s.exists() ? s.data() : null), err),
+  updateLive: (code, patch) => updateDoc(doc(db, "live", code), patch),
+  getLiveQs: async code => (await getDocs(collection(db, "live", code, "q"))).docs.map(d => d.data()),
+  getKey: async code => (await getDoc(doc(db, "live", code, "key", "ans"))).data() || {},
+  getBoard: async code => (await getDoc(doc(db, "live", code, "key", "board"))).data() || null,
+  saveBoard: (code, data) => setDoc(doc(db, "live", code, "key", "board"), data),
+  watchPlayers: (code, cb, err) => onSnapshot(collection(db, "live", code, "p"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), beat: d.data().beat?.toMillis?.() || 0 })), s.docChanges().map(c => c.doc.id)), err),
+  getPlayer: async (code, pid) => { const s = await getDoc(doc(db, "live", code, "p", pid)); return s.exists() ? s.data() : null; },
+  joinLive: (code, pid, data) => setDoc(doc(db, "live", code, "p", pid), { ...data, a: {}, h: {}, spin: {}, beat: serverTimestamp() }),
+  updatePlayer: (code, pid, patch) => updateDoc(doc(db, "live", code, "p", pid), patch),
+  beat: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: serverTimestamp() }),
+  watchPriv: (code, pid, cb) => onSnapshot(doc(db, "live", code, "priv", pid), s => cb(s.exists() ? s.data() : {}), () => cb({})),
+  setPriv: (code, pid, data) => setDoc(doc(db, "live", code, "priv", pid), data, { merge: true }),
+  deleteLive: async code => {
+    for (const sub of ["q", "p", "priv", "key"]) {
+      const ds = (await getDocs(collection(db, "live", code, sub))).docs;
+      for (let i = 0; i < ds.length; i += 400) { const b = writeBatch(db); ds.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+    }
+    await deleteDoc(doc(db, "live", code));
+  },
   setStatus: (uid, status) => updateDoc(doc(db, "users", uid), { status, decidedAt: serverTimestamp() })
 };

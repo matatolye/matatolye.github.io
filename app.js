@@ -2,6 +2,7 @@
 import { fb } from "./fb.js";
 import { kesView, bankaView } from "./soru.js";
 import { testsView, builderView } from "./test.js";
+import { compsView, compBuilder, boardView, joinView } from "./yarisma.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
 const $ = s => document.querySelector(s);
@@ -93,7 +94,7 @@ function homeView() {
     ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
     ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
     ["📝", "Test oluşturucu", "A4 test kâğıdı, A/B kitapçık ve cevap anahtarını PDF olarak hazırla.", "#/test"],
-    ["🏆", "Yarışma modu", "Sınıfta QR ile katılımlı yarışma."]
+    ["🏆", "Yarışma modu", "Grup ya da bireysel, QR ile katılımlı canlı sınıf yarışması.", "#/yarisma"]
   ];
   view.innerHTML = shell(`<h1>Hoş geldin, ${E(profile?.name || user.email)}</h1>
   <p class=mu>${E(profile?.school || "")}</p>
@@ -141,8 +142,8 @@ function kvkkView() {
 /* ---------- Yönlendirme ---------- */
 function nav() {
   const n = $("#nav");
-  if (!user) { n.innerHTML = ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/test">Testlerim</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/test">Testlerim</a><a href="#/yarisma">Yarışmalarım</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
   $("#logout").onclick = logout;
 }
 
@@ -150,6 +151,9 @@ async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   if (h === "/kvkk") return kvkkView();
   user = fb.user();
+  // Öğrenciler hesapsız (misafir) katılır
+  if (h === "/katil" || h.startsWith("/katil/")) { nav(); return joinView({ view, $, E, toast, run, msg, fb }, decodeURIComponent(h.slice(7))); }
+  if (user?.isAnonymous) { if (h === "/kayit") return registerView(); profile = null; nav(); return loginView(); }
   if (!user) { profile = null; profUid = null; nav(); return h === "/kayit" ? registerView() : loginView() }
   if (h === "/kayit" || h === "/giris") { location.hash = "#/"; return }
   if (!user.emailVerified) { nav(); return verifyView() }
@@ -169,6 +173,9 @@ async function route() {
   if (h === "/banka") return bankaView(ctx);
   if (h === "/test") return testsView(ctx);
   if (h.startsWith("/test/")) return builderView(ctx, decodeURIComponent(h.slice(6)));
+  if (h === "/yarisma") return compsView(ctx);
+  if (h.startsWith("/yarisma/")) return compBuilder(ctx, decodeURIComponent(h.slice(9)));
+  if (h.startsWith("/tahta/")) return boardView(ctx, decodeURIComponent(h.slice(7)));
   return homeView();
 }
 
