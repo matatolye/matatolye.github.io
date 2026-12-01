@@ -97,11 +97,12 @@ export const fb = {
   getKey: async code => (await getDoc(doc(db, "live", code, "key", "ans"))).data() || {},
   getBoard: async code => (await getDoc(doc(db, "live", code, "key", "board"))).data() || null,
   saveBoard: (code, data) => setDoc(doc(db, "live", code, "key", "board"), data),
-  watchPlayers: (code, cb, err) => onSnapshot(collection(db, "live", code, "p"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), beat: d.data().beat?.toMillis?.() || 0 })), s.docChanges().map(c => c.doc.id)), err),
-  getPlayer: async (code, pid) => { const s = await getDoc(doc(db, "live", code, "p", pid)); if (!s.exists()) return null; const d = s.data(); d.beat = d.beat?.toMillis?.() || 0; return d; },
+  watchPlayers: (code, cb, err) => onSnapshot(collection(db, "live", code, "p"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), beat: typeof d.data().beat === "number" ? d.data().beat : d.data().beat?.toMillis?.() || 0 })), s.docChanges().map(c => c.doc.id)), err),
+  getPlayer: async (code, pid) => { const s = await getDoc(doc(db, "live", code, "p", pid)); if (!s.exists()) return null; const d = s.data(); d.beat = typeof d.beat === "number" ? d.beat : d.beat?.toMillis?.() || 0; return d; },
   joinLive: (code, pid, data) => setDoc(doc(db, "live", code, "p", pid), { ...data, a: {}, h: {}, spin: {}, beat: serverTimestamp() }),
   updatePlayer: (code, pid, patch) => updateDoc(doc(db, "live", code, "p", pid), patch),
   beat: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: serverTimestamp() }),
+  away: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: -1 }),   // sekmeden/uygulamadan çıktı
   watchPriv: (code, pid, cb) => onSnapshot(doc(db, "live", code, "priv", pid), s => cb(s.exists() ? s.data() : {}), () => cb({})),
   setPriv: (code, pid, data) => setDoc(doc(db, "live", code, "priv", pid), data, { merge: true }),
   deleteLive: async code => {

@@ -241,7 +241,10 @@ export async function boardView(ctx, code) {
   const win = () => L.flow === "soru" ? [kOf(L.st, L.qi)] : Array.from({ length: S().n }, (_, i) => kOf(L.st, i));
   const nm = p => L.kind === "grup" ? (p.name ? `${p.name}` : `Grup ${p.slot + 1}`) : (p.name || "?");
   const active = () => L.kind === "grup" ? Object.entries(L.roster || {}).map(([slot, pid]) => ({ ...(players.find(p => p.id === pid) || { id: pid, name: "" }), slot: +slot })).sort((a, b) => a.slot - b.slot) : players.filter(p => p.name);
-  const online = p => now() - (B.seen[p.id] || p.beat || 0) < 75000;
+  // Bağlantı durumu (proje1 gibi): telefon sekmeden/uygulamadan çıkınca hemen "ayrıldı", 50 sn ses gelmezse "bağlantı yok"
+  const away = p => p.beat === -1;
+  const online = p => !away(p) && now() - (B.seen[p.id] || p.beat || 0) < 50000;
+  const presTxt = p => online(p) ? "● bağlı" : away(p) ? "✗ ayrıldı" : "✗ bağlantı yok";
 
   /* ---- kalıcı tahta durumu (sayfa yenilense de kaybolmaz) ---- */
   let saveT = 0; const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => fb.saveBoard(code, B).catch(e => console.warn(e)), 1200); };
@@ -387,8 +390,8 @@ export async function boardView(ctx, code) {
   }
   function rosterHTML() {
     const act = active();
-    if (L.kind === "grup") return `<div class=groster>${Array.from({ length: L.groups }, (_, g) => { const p = act.find(x => x.slot === g); return `<div class="gchip ${p ? (online(p) ? "on" : "off") : "empty"}" style="--c:${GCOL[g % 8]}"><i></i><b>${p ? E(nm(p)) : `Grup ${g + 1}`}</b><span>${p ? (online(p) ? "bağlı" : "bağlantı yok") : "bekleniyor"}</span></div>`; }).join("")}</div>`;
-    return `<p class=mu>${act.length} öğrenci katıldı</p><div class=groster>${act.map(p => `<div class="gchip ${online(p) ? "on" : "off"}"><i></i><b>${E(p.name)}</b></div>`).join("")}</div>`;
+    if (L.kind === "grup") return `<div class=groster>${Array.from({ length: L.groups }, (_, g) => { const p = act.find(x => x.slot === g); return `<div class="gchip ${p ? (online(p) ? "on" : "off") : "empty"}" style="--c:${GCOL[g % 8]}"><i></i><b>${p ? E(nm(p)) : `Grup ${g + 1}`}</b><span>${p ? presTxt(p) : "bekleniyor"}</span></div>`; }).join("")}</div>`;
+    return `<p class=mu>${act.length} öğrenci katıldı</p><div class=groster>${act.map(p => `<div class="gchip ${online(p) ? "on" : "off"}"><i></i><b>${E(p.name)}</b><span>${online(p) ? "" : presTxt(p)}</span></div>`).join("")}</div>`;
   }
   function draw() {
     if (!alive()) return; controls(); wheelPanel();
@@ -403,7 +406,7 @@ export async function boardView(ctx, code) {
       const done = p => k.filter(x => B.ans[p.id]?.[x] != null).length;
       m.innerHTML = `<div class=brun><div class=btime><span id=bt class="${L.run ? "" : "paused"}">${fmtT(leftMs())}</span>${L.run ? "" : "<small>⏸ duraklatıldı</small>"}</div>
         ${L.flow === "soru" ? `<div class=bq><img src="${E(qimg[k[0]]?.img || "")}" alt=""><div class=bopts>${L5.slice(0, L.choices).split("").map(c => `<span>${c}</span>`).join("")}</div></div>` : `<h2>${E(S().name)} · ${S().n} soru</h2>`}
-        <div class=gstat>${act.map(p => `<div class="gs ${online(p) ? "" : "off"}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}><b>${E(nm(p))}</b><span>${done(p) === k.length ? "Hepsi kilitli 🔒" : done(p) ? `${done(p)}/${k.length} kilitli` : B.wheel[p.id]?.[L.st] != null && !done(p) ? "🎡 çevirdi" : "düşünüyor…"}</span><div class=dots>${k.map(x => `<i class="${B.ans[p.id]?.[x] != null ? "lk" : ""} ${B.hint[p.id]?.[x] ? "hn" : ""}"></i>`).join("")}</div></div>`).join("")}</div></div>`;
+        <div class=gstat>${act.map(p => `<div class="gs ${online(p) ? "" : "off"}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}><b>${E(nm(p))}</b><em class="pres ${online(p) ? "y" : "n"}">${presTxt(p)}</em><span>${done(p) === k.length ? "Hepsi kilitli 🔒" : done(p) ? `${done(p)}/${k.length} kilitli` : B.wheel[p.id]?.[L.st] != null && !done(p) ? "🎡 çevirdi" : "düşünüyor…"}</span><div class=dots>${k.map(x => `<i class="${B.ans[p.id]?.[x] != null ? "lk" : ""} ${B.hint[p.id]?.[x] ? "hn" : ""}"></i>`).join("")}</div></div>`).join("")}</div></div>`;
     } else if (L.phase === "reveal") {
       const ks = win(), sc = computeScores(L, key, B, act);
       const rows = Math.ceil(ks.length / Math.min(ks.length, 3));
@@ -444,7 +447,7 @@ export async function boardView(ctx, code) {
   }
   addEventListener("pointerdown", () => ac(), { once: true });
   draw();
-  setInterval(() => { if (alive() && L.phase !== "run") draw(); }, 15000); // bağlantı noktalarını tazele
+  const pt = setInterval(() => { if (!alive()) return clearInterval(pt); if (!spinning) draw(); }, 5000); // bağlantı durumlarını tazele
 }
 
 function drawWheel(c, pts) {
@@ -499,7 +502,11 @@ export async function joinView(ctx, codeIn) {
   }, e => { $("#pm").innerHTML = `<p class=err>${E(msg(e))}</p>`; });
   const stopV = fb.watchPriv(code, pid, d => { if (!alive()) { stopV(); return; } priv = d || {}; draw(); });
   async function loadQs() { qs = {}; try { (await fb.getLiveQs(code)).forEach(q => qs[q.k] = q); } catch (e) { qs = null; toast(msg(e), "err"); } draw(); }
-  const hb = setInterval(() => { if (!alive()) { clearInterval(hb); return; } if (P) fb.beat(code, pid).catch(() => { }); }, 30000);
+  const hb = setInterval(() => { if (!alive()) { clearInterval(hb); return; } if (P && document.visibilityState === "visible") fb.beat(code, pid).catch(() => { }); }, 20000);
+  // Başka sekmeye/uygulamaya geçince ya da tarayıcı kapanınca tahtaya hemen "ayrıldı" bilgisi gider; geri dönünce "bağlı" olur
+  const vis = () => { if (!alive()) { document.removeEventListener("visibilitychange", vis); removeEventListener("pagehide", gone); return; } if (!P) return; (document.visibilityState === "visible" ? fb.beat : fb.away)(code, pid).catch(() => { }); };
+  const gone = () => { if (P) fb.away(code, pid).catch(() => { }); };
+  document.addEventListener("visibilitychange", vis); addEventListener("pagehide", gone);
   let wasOpen = false;
   const tk = setInterval(() => {
     if (!alive()) { clearInterval(tk); return; } const el = $("#ptime"); if (!el || !L) return;
