@@ -38,6 +38,8 @@ const SFX = {
     () => { tone(660, 0, .18, "sine", .22); tone(660, .24, .25, "sine", .18); }]
 };
 
+const HANDOFF = {};   // "Canlı başlat"tan tahtaya, aynı sayfada veri aktarımı
+
 /* ---------------- Puan hesabı (yalnızca tahtada; doğru cevaplar telefona gitmez) ---------------- */
 export function computeScores(live, key, B, players) {
   const ids = players.map(p => p.id), out = {};
@@ -185,24 +187,26 @@ export async function compBuilder(ctx, id) {
     const btn = $("#live"), tm = [], t0 = now(); let tp = t0;
     const step = (txt) => { btn.textContent = txt; };
     const mark = name => { const t = now(); tm.push(`${name} ${((t - tp) / 1000).toFixed(1)}`); tp = t; };
-    step("1/4 Kaydediliyor…"); await save(); mark("kaydet");
-    step("2/4 Kod alınıyor…");
-    let code; for (let t = 0; t < 8; t++) { code = String(100000 + Math.floor(Math.random() * 900000)); if (!(await fb.liveExists(code))) break; }
-    mark("kod");
+    step("1/3 Kaydediliyor…"); await save(); mark("kaydet");
+    const newCode = () => String(100000 + Math.floor(Math.random() * 900000));
+    let code = newCode();
     const qs = [], key = {}, jobs = [], nQ = st.reduce((t, S) => t + S.qs.length, 0); let got = 0;
-    step(`3/4 Sorular indiriliyor 0/${nQ}…`);
+    step(`2/3 Sorular hazırlanıyor 0/${nQ}…`);
     // Görseller aynı anda (paralel) indirilir; tek tek beklemekten çok daha hızlı
     for (let s = 0; s < st.length; s++) for (let i = 0; i < st[s].qs.length; i++) {
       const q = byId[st[s].qs[i]]; key[kOf(s, i)] = q.answer;
-      jobs.push(fb.getQuestionImg(uid, q.id).catch(() => null).then(img => (step(`3/4 Sorular indiriliyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h }))));
+      jobs.push(fb.getQuestionImg(uid, q.id).catch(() => null).then(img => (step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h }))));
     }
     await Promise.all(jobs); mark("indir");
     const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,
       stages: st.map(S => ({ name: S.name, n: S.qs.length, pts: S.pts, time: S.time * (C.flow === "soru" ? 1000 : 60000) })),
       phase: "ready", st: 0, qi: 0, run: false, left: 0, roster: {}, res: {}, rev: 0, compId };
     live.left = live.stages[0].time;
-    step("4/4 Canlı yarışma kuruluyor…");
-    await fb.createLive(code, live, qs, key); mark("kur");
+    step("3/3 Canlı yarışma kuruluyor…");
+    // Kodun boş olup olmadığını ayrıca sormuyoruz (yavaş bir okuma); başkasına aitse kurallar reddeder, yeni kodla tekrar dener
+    for (let t = 0; ; t++) { try { await fb.createLive(code, live, qs, key); break; } catch (e) { if (t < 4 && e?.code === "permission-denied") code = newCode(); else throw e; } }
+    mark("kur");
+    HANDOFF[code] = { live: { ...live }, key, qs };   // tahta bunları yeniden indirmeden hemen açılır
     C.liveCode = code; await fb.saveComp(uid, compId, structuredClone(C)); mark("bitir");
     try { sessionStorage.setItem("mt_launch", JSON.stringify({ code, tm, t0 })); } catch { }
     location.hash = "#/tahta/" + code;
@@ -214,14 +218,18 @@ export async function compBuilder(ctx, id) {
 export async function boardView(ctx, code) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
   view.innerHTML = `<div class="card full"><p class=mu>Yarışma açılıyor…</p></div>`;
-  let L, key, B, players = [], qimg = {}, launchInfo = "";
+  let L, key, B, players = [], qimg = {}, launchInfo = "", editPts = false;
   try {
-    const first = await new Promise((ok, no) => { const u = fb.watchLive(code, d => { u(); ok(d); }, no); });
+    const H = HANDOFF[code]; delete HANDOFF[code];
+    const firstP = H ? Promise.resolve(H.live) : new Promise((ok, no) => { const u = fb.watchLive(code, d => { u(); ok(d); }, no); });
+    // Okumalar aynı anda yapılır (tek tek beklemek tahtanın açılışını uzatıyordu)
+    const [first, k0, b0, q0] = await Promise.all([firstP, H ? H.key : fb.getKey(code).catch(() => ({})), H ? null : fb.getBoard(code).catch(() => null), H ? H.qs : fb.getLiveQs(code).catch(() => [])]);
     if (!first) { view.innerHTML = `<div class=card><h1>Yarışma bulunamadı</h1><p>Bu kodla açık bir yarışma yok; kapatılmış olabilir.</p><a href="#/yarisma">Yarışmalarım</a></div>`; return; }
     if (first.owner !== uid) { view.innerHTML = `<div class=card><p class=err>Bu yarışmanın tahtasını yalnızca kuran öğretmen açabilir.</p></div>`; return; }
-    L = first; key = await fb.getKey(code);
-    B = Object.assign({ ans: {}, arr: {}, ov: {}, adj: {}, hint: {}, free: {}, wheel: {}, seen: {}, endAt: 0 }, await fb.getBoard(code) || {});
-    (await fb.getLiveQs(code)).forEach(q => qimg[q.k] = q);
+    L = first; key = k0;
+    if (!Object.keys(key).length) key = await fb.getKey(code);   // izin hatasında bir kez daha dene
+    B = Object.assign({ ans: {}, arr: {}, ov: {}, adj: {}, hint: {}, free: {}, wheel: {}, seen: {}, endAt: 0 }, b0 || {});
+    q0.forEach(q => qimg[q.k] = q);
     try { const lt = JSON.parse(sessionStorage.getItem("mt_launch") || "null"); if (lt?.code === code) { lt.tm.push(`tahta ${((now() - lt.t0) / 1000 - lt.tm.reduce((a, x) => a + +x.split(" ")[1], 0)).toFixed(1)}`); launchInfo = `Açılış ${((now() - lt.t0) / 1000).toFixed(1)} sn (${lt.tm.join(" · ")})`; sessionStorage.removeItem("mt_launch"); } } catch { }
   } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
 
@@ -426,10 +434,10 @@ export async function boardView(ctx, code) {
     const act = active(); if (!act.length) return "";
     const sc = computeScores(L, key, B, act), r = act.map(p => ({ p, t: sc[p.id].tot })).sort((a, b) => b.t - a.t);
     if (!show && r.every(x => !x.t)) return "";
-    return `<div class=stable><h3>Puan durumu</h3>${r.map((x, i) => `<div class=srow ${L.kind === "grup" ? `style="--c:${GCOL[x.p.slot % 8]}"` : ""}><span class=sr>${i + 1}.</span><b>${E(nm(x.p))}</b>${B.wheel[x.p.id]?.[L.st] != null ? `<small>🎡 ${E(W_NAMES(S().pts)[B.wheel[x.p.id][L.st]])}</small>` : ""}<em>${x.t}</em>
+    return `<div class="stable ${editPts ? "edit" : ""}"><h3>Puan durumu <button class="btn sm ghost" data-edit title="Puanları elle düzelt">${editPts ? "✔ Bitti" : "✍️"}</button></h3>${r.map((x, i) => `<div class=srow ${L.kind === "grup" ? `style="--c:${GCOL[x.p.slot % 8]}"` : ""}><span class=sr>${i + 1}.</span><b>${E(nm(x.p))}</b>${B.wheel[x.p.id]?.[L.st] != null ? `<small>🎡 ${E(W_NAMES(S().pts)[B.wheel[x.p.id][L.st]])}</small>` : ""}<em>${x.t}</em>
       <span class=adj><button class="btn sm" data-adj="${E(x.p.id)}" data-v=-10>−10</button><button class="btn sm" data-adj="${E(x.p.id)}" data-v=10>+10</button></span></div>`).join("")}</div>`;
   }
-  root.addEventListener("click", e => { const b = e.target.closest("[data-adj]"); if (!b) return; B.adj[b.dataset.adj] = (B.adj[b.dataset.adj] || 0) + +b.dataset.v; persist(); if (["reveal", "end"].includes(L.phase)) republish(); else draw(); });
+  root.addEventListener("click", e => { if (e.target.closest("[data-edit]")) { editPts = !editPts; draw(); return; } const b = e.target.closest("[data-adj]"); if (!b) return; B.adj[b.dataset.adj] = (B.adj[b.dataset.adj] || 0) + +b.dataset.v; persist(); if (["reveal", "end"].includes(L.phase)) republish(); else draw(); });
   function qrModal() {
     const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="mbox qrm"><h2>📱 Yarışmaya katıl</h2><div class=qrbig>${QR.svg(joinURL(code), 520)}</div><div class=code>${code}</div><p class="mu sm">${E(joinURL(code))}</p><button class="btn primary">Kapat</button></div>`;
     m.onclick = e => { if (e.target === m || e.target.tagName === "BUTTON") m.remove(); }; document.body.append(m);

@@ -265,3 +265,4 @@ body.yz.tahta .srow{padding:6px 10px;margin:4px 0}body.yz.tahta .stable h3{margi
 body.yz.tahta .bend{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
 body.yz.tahta .podium{margin:2vh 0}
 @media (max-height:760px){body.yz.tahta #bwheel .wside p.sm{display:none}body.yz.tahta .bbar{margin-bottom:6px}}
+.stable .adj{display:none}.stable.edit .adj{display:flex}.stable h3 .btn{margin-left:6px;min-height:0;padding:2px 10px}
