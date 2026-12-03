@@ -290,3 +290,16 @@ body.yz.tahta .gcards.many .gcard .gpts{font-size:1.3em;margin-top:0}
 @media (max-width:1100px){body.yz.tahta .gcards.many{grid-template-columns:repeat(3,minmax(0,1fr))}}
 body.yz.tahta .brun .btime{font-size:min(8vw,12vh)}
 body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
+/* ---- TYMM konu seçici ---- */
+.ksec{display:grid;grid-template-columns:110px 1fr;gap:6px 10px}.ksec label{margin:0}.ksec label:last-child{grid-column:1/-1}
+#side .ksec,.mbox .ksec{grid-template-columns:1fr}
+.ksec select{font-size:.92em}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.sugb{font:inherit;font-size:.8em;text-align:left;border:1.5px dashed var(--ac);background:var(--ac2);color:var(--tx);border-radius:10px;padding:5px 10px;cursor:pointer}
+.sugb:hover{border-style:solid}
+.hintbox{background:#fff8e1;border:1px solid #f1d58a;border-radius:12px;padding:8px 12px;margin:10px 0;gap:10px;font-size:.92em}
+.bulkbar{position:sticky;top:8px;z-index:4;background:#fff;border:2px solid var(--ac);border-radius:14px;padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:8px;box-shadow:0 6px 18px #0002}
+.bulkbar .ksec{grid-template-columns:repeat(3,minmax(0,1fr))}.bulkbar .ksec label:last-child{grid-column:auto}
+@media (max-width:700px){.bulkbar .ksec{grid-template-columns:1fr}}
+.gr{background:#e9eefb;color:#3451a3;border-radius:6px;padding:1px 6px;font-weight:700}
+.filt select{min-width:150px;max-width:260px}

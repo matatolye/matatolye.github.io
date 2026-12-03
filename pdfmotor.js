@@ -16,7 +16,7 @@ export async function openFile(file, width = 2000) {
     const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Resim açılamadı.")); i.src = url; });
     const w = Math.min(width, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth);
     const c = white(w, h); c.getContext("2d").drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
-    return { numPages: 1, title: "", page: async () => ({ canvas: c, boxes: [] }) };
+    return { numPages: 1, title: "", page: async () => ({ canvas: c, boxes: [], texts: [] }) };
   }
   const L = await pdfjs();
   const doc = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -30,10 +30,15 @@ export async function openFile(file, width = 2000) {
       const vp = p.getViewport({ scale: width / v1.width });
       const c = white(Math.round(vp.width), Math.round(vp.height));
       await p.render({ canvasContext: c.getContext("2d"), canvas: c, viewport: vp, background: "#ffffff" }).promise;
-      let boxes = [];
-      try { boxes = findQuestions((await p.getTextContent()).items, v1.width, v1.height); } catch (e) { console.warn(e); }
+      let boxes = [], texts = [];
+      try {
+        const items = (await p.getTextContent()).items;
+        boxes = findQuestions(items, v1.width, v1.height);
+        // Sayfadaki yazılar (konu önerisi için): konumları sayfaya oranla
+        texts = items.filter(it => (it.str || "").trim()).map(it => ({ s: it.str, x: it.transform[4] / v1.width, y: (v1.height - it.transform[5]) / v1.height, w: (it.width || 0) / v1.width }));
+      } catch (e) { console.warn(e); }
       p.cleanup();
-      return { canvas: c, boxes };
+      return { canvas: c, boxes, texts };
     }
   };
 }

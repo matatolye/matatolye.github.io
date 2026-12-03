@@ -1,5 +1,6 @@
 // MatAtölye · 2. adım: kesme aracı ve soru bankam
 import { openFile, cutRegion, encode, thumb } from "./pdfmotor.js";
+import { KONU, SINIFLAR, etiket, oner, seciciHTML, seciciBagla, durum, bul } from "./konular.js";
 
 const LEVELS = [["kolay", "Kolay"], ["orta", "Orta"], ["zor", "Zor"]];
 const LV = Object.fromEntries(LEVELS);
@@ -15,7 +16,7 @@ export function kesView(ctx) {
   const { view, $, E, toast, run, fb, uid } = ctx;
   const touch = matchMedia("(pointer: coarse)").matches;
   const S = { doc: null, name: "", pageNo: 1, canvas: null, boxes: [], done: new Set(), sel: null, cut: null, answer: "", mode: "ciz", saved: 0,
-    topic: "", grade: store.get("grade", ""), level: "" };
+    k: { g: store.get("kg", ""), t: "", a: "" }, sug: [], texts: [], level: "" };
 
   view.innerHTML = `<div class="card full kes">
     <div class="row"><h1>✂️ Kesme aracı</h1><div class=row><a class="btn" href="#/banka">🗂️ Soru bankam</a>
@@ -39,7 +40,6 @@ export function kesView(ctx) {
   async function load(f) {
     $("#empty").innerHTML = "Dosya açılıyor…";
     S.doc = await openFile(f); S.name = f.name; S.done = new Set(); S.saved = 0;
-    S.topic = niceTitle(S.doc.title) || niceTitle(f.name);
     $("#empty").hidden = true; $("#work").hidden = false;
     await showPage(1);
   }
@@ -50,7 +50,7 @@ export function kesView(ctx) {
     $("#prev").disabled = n <= 1; $("#next").disabled = n >= S.doc.numPages;
     stage.innerHTML = `<p class="mu pad">Sayfa hazırlanıyor…</p>`;
     if (S.canvas) { S.canvas.width = 0; S.canvas.height = 0; } // iPad belleğini boşalt
-    const { canvas, boxes } = await S.doc.page(n);
+    const { canvas, boxes, texts } = await S.doc.page(n); S.texts = texts || [];
     S.canvas = canvas; S.boxes = boxes;
     canvas.className = "pagecv"; stage.innerHTML = ""; stage.append(canvas);
     stage.insertAdjacentHTML("beforeend", `<div id=ov class=ov></div>`);
@@ -90,7 +90,9 @@ export function kesView(ctx) {
     const el = $("#ov .sel"), r = el?.getBoundingClientRect();
     if (r && (r.top < 0 || r.top > innerHeight * 0.45)) scrollTo({ top: scrollY + r.top - 80, behavior: "smooth" });
   }
-  function refreshCut() { S.cut = S.sel ? cutRegion(S.canvas, S.sel) : null; panel(); }
+  // Seçilen bölgedeki yazıdan konu önerisi (taranmış PDF'te yazı yoksa öneri çıkmaz)
+  const selText = () => !S.sel ? "" : S.texts.filter(t => t.x + t.w / 2 >= S.sel.x && t.x + t.w / 2 <= S.sel.x + S.sel.w && t.y >= S.sel.y && t.y <= S.sel.y + S.sel.h + .01).map(t => t.s).join(" ");
+  function refreshCut() { S.cut = S.sel ? cutRegion(S.canvas, S.sel) : null; S.sug = S.cut ? oner(selText(), S.k.g).filter(id => id !== S.k.a) : []; panel(); }
 
   /* ---- Dokunma / fare: kutu çiz, köşeden boyutlandır, içinden sürükle, öneriye dokun ---- */
   let drag = null;
@@ -146,15 +148,15 @@ export function kesView(ctx) {
       <div class=acts2><button class="btn primary" id=save>💾 Bankaya kaydet</button><button class="btn ghost" id=cancel>Vazgeç</button></div>
       <div class=prev><img id=pimg alt="kesilen soru"></div>
       <p class="mu sm">Kenarlar otomatik kırpıldı${S.sel.mask ? ", orijinal soru numarası silindi (testte yeniden numaralanacak)" : ""}. Eksik kaldıysa çerçeveyi köşesinden büyüt.</p>
-      <label>Konu<input id=topic list=topics value="${E(S.topic)}" maxlength=80 placeholder="Örn. Dış açıortay"></label>
-      <datalist id=topics>${store.get("topics", []).map(t => `<option value="${E(t)}">`).join("")}</datalist>
-      <div class=two><label>Sınıf<select id=grade><option value="">—</option>${[5, 6, 7, 8, 9, 10, 11, 12].map(g => `<option ${String(g) === S.grade ? "selected" : ""}>${g}</option>`).join("")}</select></label>
-      <div><div class=fl>Zorluk</div><div class=seg id=lvl>${LEVELS.map(([k, t]) => `<button data-l=${k} class="${S.level === k ? "on" : ""}">${t}</button>`).join("")}</div></div></div>${foot}`;
+      <div class=fl>Konu <span class="mu sm">· sonraki sorularda da aynı kalır</span></div>
+      ${S.sug.length ? `<div class=sugs><span class="mu sm">Önerilen:</span>${S.sug.map(id => `<button class=sugb data-k="${id}">${E(etiket(id))}</button>`).join("")}</div>` : ""}
+      ${seciciHTML(S.k)}
+      <div class=fl>Zorluk</div><div class=seg id=lvl>${LEVELS.map(([k, t]) => `<button data-l=${k} class="${S.level === k ? "on" : ""}">${t}</button>`).join("")}</div>${foot}`;
     $("#pimg").src = S.cut.toDataURL("image/jpeg", .8);
     $("#ans").onclick = e => { const a = e.target.dataset?.a; if (!a) return; S.answer = S.answer === a ? "" : a; $("#ans").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.a === S.answer)); };
     $("#lvl").onclick = e => { const l = e.target.dataset?.l; if (!l) return; S.level = S.level === l ? "" : l; $("#lvl").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.l === S.level)); };
-    $("#topic").oninput = e => S.topic = e.target.value;
-    $("#grade").onchange = e => { S.grade = e.target.value; store.set("grade", S.grade); };
+    seciciBagla(side, S.k, (st, redraw) => { store.set("kg", st.g); if (redraw) panel(); });
+    side.querySelectorAll(".sugb").forEach(b => b.onclick = () => { S.k = durum(b.dataset.k); store.set("kg", S.k.g); S.sug = S.sug.filter(x => x !== b.dataset.k); panel(); });
     $("#cancel").onclick = () => { S.sel = null; S.cut = null; drawOverlay(); panel(); };
     $("#save").onclick = () => run($("#save"), save);
   }
@@ -162,9 +164,8 @@ export function kesView(ctx) {
   async function save() {
     if (!S.answer && !confirm("Doğru cevabı işaretlemedin. Yine de kaydedilsin mi?")) return;
     const big = encode(S.cut);
-    const meta = { thumb: thumb(S.cut), w: big.w, h: big.h, answer: S.answer, topic: S.topic.trim().slice(0, 80), grade: S.grade, level: S.level, source: S.name.slice(0, 120), page: S.pageNo, no: S.sel.no || null };
+    const meta = { thumb: thumb(S.cut), w: big.w, h: big.h, answer: S.answer, kod: S.k.a || S.k.t || "", topic: etiket(S.k.a || S.k.t, true), grade: S.k.g ? String(S.k.g) : "", level: S.level, source: S.name.slice(0, 120), page: S.pageNo, no: S.sel.no || null };
     await fb.addQuestion(uid, meta, big.img);
-    rememberTopic(meta.topic);
     S.saved++;
     const no = S.sel.no; if (no) S.done.add(S.pageNo + ":" + no);
     toast(`${no ? no + ". soru" : "Soru"} bankana kaydedildi.`);
@@ -191,45 +192,77 @@ export async function bankaView(ctx) {
     <div id=bank class=mu>Yükleniyor…</div></div>`;
   let all;
   try { all = await fb.listQuestions(uid); } catch (e) { $("#bank").innerHTML = `<p class=err>${E(msg(e))}</p>`; return; }
-  const F = { topic: store.get("fTopic", ""), level: "" };
+  // Süzgeç: sınıf → tema → alt başlık (TYMM), "yok" = konusu atanmamış sorular
+  const F = Object.assign({ g: "", t: "", a: "", yok: false, level: "" }, store.get("fK", {}));
+  let bulk = null; // toplu konu atama: seçilen soru kimlikleri
+  const K = { g: store.get("kg", ""), t: "", a: "" };
+  const match = q => {
+    if (F.yok) return !q.kod;
+    if (F.a) return q.kod === F.a;
+    if (F.t) return q.kod === F.t || String(q.kod || "").startsWith(F.t + ".");
+    if (F.g) return bul(q.kod)?.g === +F.g || (!q.kod && String(q.grade) === String(F.g));
+    return true;
+  };
+  const cnt = fn => all.filter(fn).length;
 
   function draw() {
-    const topics = [...new Set(all.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-    if (F.topic && !topics.includes(F.topic)) F.topic = "";
-    const list = all.filter(q => (!F.topic || q.topic === F.topic) && (!F.level || q.level === F.level));
     if (!all.length) { $("#bank").innerHTML = `<div class="drop mu">Bankan henüz boş. <a href="#/kes">Kesme aracıyla</a> bir PDF'ten soru kesmeye başla.</div>`; return; }
+    const list = all.filter(q => match(q) && (!F.level || q.level === F.level)), nYok = cnt(q => !q.kod);
+    const temalar = F.g ? KONU[F.g] : [], tema = temalar.find(t => t.id === F.t);
     $("#bank").innerHTML = `<div class="row filt">
-        <label>Konu<select id=ft><option value="">Tümü (${all.length})</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)} (${all.filter(q => q.topic === t).length})</option>`).join("")}</select></label>
+        <label>Sınıf<select id=fg><option value="">Tümü (${all.length})</option>${SINIFLAR.map(g => `<option value=${g} ${+F.g === g ? "selected" : ""}>${g}. sınıf (${cnt(q => bul(q.kod)?.g === g)})</option>`).join("")}</select></label>
+        <label>Tema<select id=ft ${F.g ? "" : "disabled"}><option value="">Tümü</option>${temalar.map((t, i) => `<option value="${t.id}" ${F.t === t.id ? "selected" : ""}>${i + 1}. ${E(t.ad)} (${cnt(q => q.kod === t.id || String(q.kod || "").startsWith(t.id + "."))})</option>`).join("")}</select></label>
+        <label>Alt başlık<select id=fa ${F.t ? "" : "disabled"}><option value="">Tümü</option>${(tema?.altlar || []).map(a => `<option value="${a.id}" ${F.a === a.id ? "selected" : ""}>${E(a.ad)} (${cnt(q => q.kod === a.id)})</option>`).join("")}</select></label>
         <label>Zorluk<select id=fl><option value="">Tümü</option>${LEVELS.map(([k, t]) => `<option value=${k} ${k === F.level ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <span class=mu>${list.length} soru</span></div>
-      <div class=qgrid>${list.map(q => `<button class=qc data-id="${E(q.id)}"><img src="${E(q.thumb)}" alt="" loading=lazy>
-        <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
+      ${nYok ? `<div class="hintbox row"><span>📌 <b>${nYok}</b> sorunun konusu henüz TYMM yapısına göre atanmamış.</span><span class=row><button class="btn sm" id=fyok>${F.yok ? "Tümünü göster" : "Sadece onları göster"}</button>${bulk ? "" : `<button class="btn sm primary" id=bon>Toplu konu ata</button>`}</span></div>` : bulk ? "" : `<div class=row style="justify-content:flex-end"><button class="btn sm" id=bon>☑️ Toplu konu ata</button></div>`}
+      ${bulk ? `<div class=bulkbar><b>${bulk.size} soru seçildi</b> <button class="btn sm" id=ball>Görünenlerin hepsini seç</button>${seciciHTML(K, "b")}<span class=row><button class="btn primary" id=bok ${bulk.size && K.t ? "" : "disabled"}>Seçilenlere uygula</button><button class="btn ghost" id=bx>Vazgeç</button></span></div>` : ""}
+      <div class=qgrid>${list.map(q => `<button class="qc ${bulk?.has(q.id) ? "chosen" : ""}" data-id="${E(q.id)}">${bulk ? `<span class=ord>${bulk.has(q.id) ? "✓" : ""}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy>
+        <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b>${q.kod ? `<span class=gr>${bul(q.kod)?.g || ""}</span>` : ""}<span class=tp title="${E(etiket(q.kod) || q.topic || "")}">${E(q.kod ? etiket(q.kod, true) : q.topic ? q.topic + " (eski)" : "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
       ${list.length ? "" : `<p class=mu>Bu süzgece uyan soru yok.</p>`}`;
-    $("#ft").onchange = e => { F.topic = e.target.value; store.set("fTopic", F.topic); draw(); };
+    const save = () => store.set("fK", { g: F.g, t: F.t, a: F.a });
+    $("#fg").onchange = e => { F.g = e.target.value; F.t = F.a = ""; F.yok = false; save(); draw(); };
+    $("#ft").onchange = e => { F.t = e.target.value; F.a = ""; save(); draw(); };
+    $("#fa").onchange = e => { F.a = e.target.value; save(); draw(); };
     $("#fl").onchange = e => { F.level = e.target.value; draw(); };
-    $("#bank").querySelectorAll(".qc").forEach(b => b.onclick = () => open(all.find(q => q.id === b.dataset.id)));
+    const yk = $("#fyok"); if (yk) yk.onclick = () => { F.yok = !F.yok; draw(); };
+    const bon = $("#bon"); if (bon) bon.onclick = () => { bulk = new Set(); draw(); };
+    if (bulk) {
+      seciciBagla($("#bank"), K, st => { store.set("kg", st.g); draw(); }, "b");
+      $("#ball").onclick = () => { list.forEach(q => bulk.add(q.id)); draw(); };
+      $("#bx").onclick = () => { bulk = null; draw(); };
+      $("#bok").onclick = () => run($("#bok"), async () => {
+        const kod = K.a || K.t, data = { kod, topic: etiket(kod, true), grade: String(K.g) };
+        for (const id of bulk) await fb.updateQuestion(uid, id, data);
+        all.forEach(q => { if (bulk.has(q.id)) Object.assign(q, data); });
+        toast(`${bulk.size} sorunun konusu "${etiket(kod, true)}" yapıldı.`); bulk = null; draw();
+      });
+    }
+    $("#bank").querySelectorAll(".qc").forEach(b => b.onclick = () => { if (bulk) { bulk.has(b.dataset.id) ? bulk.delete(b.dataset.id) : bulk.add(b.dataset.id); draw(); } else open(all.find(q => q.id === b.dataset.id)); });
   }
 
   async function open(q) {
+    const st = q.kod ? durum(q.kod) : { g: q.grade && KONU[q.grade] ? +q.grade : "", t: "", a: "" };
     const m = document.createElement("div"); m.className = "modal";
     m.innerHTML = `<div class=mbox><div class=row><h3>Soru</h3><button class="btn sm ghost" id=mx>✕ Kapat</button></div>
       <div class=prev><img id=mimg src="${E(q.thumb)}" alt=""></div>
-      <p class="mu sm">${E(q.source || "")}${q.page ? " · sayfa " + q.page : ""}${q.no ? " · " + q.no + ". soru" : ""}</p>
+      <p class="mu sm">${E(q.source || "")}${q.page ? " · sayfa " + q.page : ""}${q.no ? " · " + q.no + ". soru" : ""}${!q.kod && q.topic ? ` · eski konu: <b>${E(q.topic)}</b>` : ""}</p>
       <div class=fl>Doğru cevap</div><div class="seg ans" id=mans>${"ABCDE".split("").map(c => `<button data-a=${c} class="${q.answer === c ? "on" : ""}">${c}</button>`).join("")}</div>
-      <label>Konu<input id=mtopic value="${E(q.topic || "")}" maxlength=80></label>
-      <div class=two><label>Sınıf<select id=mgrade><option value="">—</option>${[5, 6, 7, 8, 9, 10, 11, 12].map(g => `<option ${String(g) === String(q.grade) ? "selected" : ""}>${g}</option>`).join("")}</select></label>
-      <div><div class=fl>Zorluk</div><div class=seg id=mlvl>${LEVELS.map(([k, t]) => `<button data-l=${k} class="${q.level === k ? "on" : ""}">${t}</button>`).join("")}</div></div></div>
-      <div class=row><button class="btn danger" id=mdel>🗑 Sil</button><button class="btn primary" id=msave>Değişiklikleri kaydet</button></div></div>`;
+      <div class=fl>Konu</div><div id=mk>${seciciHTML(st, "m")}</div>
+      <div class=fl>Zorluk</div><div class=seg id=mlvl>${LEVELS.map(([k, t]) => `<button data-l=${k} class="${q.level === k ? "on" : ""}">${t}</button>`).join("")}</div>
+      <div class=row style="margin-top:14px"><button class="btn danger" id=mdel>🗑 Sil</button><button class="btn primary" id=msave>Değişiklikleri kaydet</button></div></div>`;
     document.body.append(m);
     const close = () => m.remove();
     m.onclick = e => { if (e.target === m) close(); };
     m.querySelector("#mx").onclick = close;
+    const bindK = () => seciciBagla(m, st, () => { m.querySelector("#mk").innerHTML = seciciHTML(st, "m"); bindK(); }, "m"); bindK();
     let ans = q.answer || "", lvl = q.level || "";
     m.querySelector("#mans").onclick = e => { const a = e.target.dataset?.a; if (!a) return; ans = ans === a ? "" : a; m.querySelectorAll("#mans button").forEach(b => b.classList.toggle("on", b.dataset.a === ans)); };
     m.querySelector("#mlvl").onclick = e => { const l = e.target.dataset?.l; if (!l) return; lvl = lvl === l ? "" : l; m.querySelectorAll("#mlvl button").forEach(b => b.classList.toggle("on", b.dataset.l === lvl)); };
     m.querySelector("#msave").onclick = e => run(e.target, async () => {
-      const data = { answer: ans, level: lvl, topic: m.querySelector("#mtopic").value.trim().slice(0, 80), grade: m.querySelector("#mgrade").value };
-      await fb.updateQuestion(uid, q.id, data); Object.assign(q, data); rememberTopic(data.topic); toast("Kaydedildi."); close(); draw();
+      const kod = st.a || st.t || "";
+      const data = { answer: ans, level: lvl, ...(kod ? { kod, topic: etiket(kod, true), grade: String(st.g) } : {}) };
+      await fb.updateQuestion(uid, q.id, data); Object.assign(q, data); toast("Kaydedildi."); close(); draw();
     });
     m.querySelector("#mdel").onclick = e => { if (!confirm("Bu soru bankandan silinsin mi?")) return; run(e.target, async () => { await fb.deleteQuestion(uid, q.id); all = all.filter(x => x !== q); toast("Soru silindi."); close(); draw(); }); };
     try { const img = await fb.getQuestionImg(uid, q.id); if (img && m.isConnected) m.querySelector("#mimg").src = img; } catch (e) { console.warn(e); }
