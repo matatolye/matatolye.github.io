@@ -30,6 +30,8 @@ const SFX = {
   end() { for (let i = 0; i < 3; i++) { tone(988, i * .5, .32, "square", .2); tone(740, i * .5 + .17, .3, "square", .16); } },
   reveal() { [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .3, "triangle", .25)); },
   join() { tone(880, 0, .1, "sine", .15); tone(1320, .1, .15, "sine", .15); },
+  gong() { [[82, .5], [123, .42], [165, .3], [247, .22], [331, .14]].forEach(([f, v]) => tone(f, 0, 5, "sine", v)); tone(55, 0, 2.8, "triangle", .35); tone(1800, 0, .08, "square", .04); },
+  first() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .22, "square", .14)); tone(1568, .42, .6, "triangle", .28); },
   spin() { let t = 0, d = .03; while (t < 4.05) { tone(1700, t, .03, "square", .05); d *= 1.075; t += d; } },
   w: [() => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .09, .25, "triangle", .28)); },
     () => { [1319, 1568, 2093].forEach((f, i) => tone(f, i * .16, .9, "sine", .22)); },
@@ -37,6 +39,13 @@ const SFX = {
     () => { tone(110, 0, .75, "square", .22); tone(104, 0, .75, "sawtooth", .12); },
     () => { tone(660, 0, .18, "sine", .22); tone(660, .24, .25, "sine", .18); }]
 };
+// Yarışma bitince kısa konfeti yağmuru (CSS ile düşer, 5 sn sonra kaldırılır)
+function konfeti() {
+  const cols = ["#ffd34d", "#ff7a1a", "#5df2a8", "#6ec1ff", "#ff8fd0"], box = document.createElement("div");
+  box.className = "konfeti";
+  for (let i = 0; i < 90; i++) { const d = document.createElement("i"); d.style.left = Math.random() * 100 + "vw"; d.style.background = cols[i % cols.length]; d.style.animationDelay = Math.random() * .8 + "s"; d.style.animationDuration = (2.4 + Math.random() * 1.6) + "s"; box.appendChild(d); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 5000);
+}
 
 const HANDOFF = {};   // "Canlı başlat"tan tahtaya, aynı sayfada veri aktarımı
 
@@ -239,6 +248,7 @@ export async function boardView(ctx, code) {
   const root = $("#board");
   const S = () => L.stages[L.st];
   const win = () => L.flow === "soru" ? [kOf(L.st, L.qi)] : Array.from({ length: S().n }, (_, i) => kOf(L.st, i));
+  const wkey = () => L.flow === "soru" ? kOf(L.st, L.qi) : `s${L.st}`; // bu aşama/soru için "ilk bitiren" kaydı
   const nm = p => L.kind === "grup" ? (p.name ? `${p.name}` : `Grup ${p.slot + 1}`) : (p.name || "?");
   const active = () => L.kind === "grup" ? Object.entries(L.roster || {}).map(([slot, pid]) => ({ ...(players.find(p => p.id === pid) || { id: pid, name: "" }), slot: +slot })).sort((a, b) => a.slot - b.slot) : players.filter(p => p.name);
   // Bağlantı durumu (proje1 gibi): telefon sekmeden/uygulamadan çıkınca hemen "ayrıldı", 50 sn ses gelmezse "bağlantı yok"
@@ -266,7 +276,7 @@ export async function boardView(ctx, code) {
 
   function startWindow() {
     const t = L.phase === "ready" ? (L.left || S().time) : L.left;
-    B.endAt = now() + t; persist(); SFX.start();
+    B.endAt = now() + t; persist(); SFX.gong();
     pub({ phase: "run", run: true, left: t }, true); draw();
   }
   function pause() { closing = false; const l = leftMs(); pub({ run: false, left: l }, true); draw(); }
@@ -294,7 +304,7 @@ export async function boardView(ctx, code) {
     const res = {}; order.forEach((x, i) => res[x.p.id] = { tot: x.tot, rank: i + 1, last: {} });
     await pub({ phase: "end", run: false, res });
     try { await fb.saveResult(uid, code, { title: L.title, kind: L.kind, ranking }); } catch (e) { console.warn(e); }
-    SFX.w[0](); draw();
+    SFX.w[0](); konfeti(); draw();
   }
 
   /* ---- oyuncuları izle: cevaplar, ipuçları, çark, gruplar ---- */
@@ -316,6 +326,10 @@ export async function boardView(ctx, code) {
       for (const [k, a] of Object.entries(p.a || {})) {
         if (B.ans[p.id]?.[k] != null || !open.has(k) || !L5.slice(0, L.choices).includes(a)) continue;
         (B.ans[p.id] ??= {})[k] = a; (B.arr[p.id] ??= {})[k] = t; dirty = true;
+      }
+      if (L.phase === "run" && (L.run || closing) && !B.first?.[wkey()] && win().every(k => B.ans[p.id]?.[k] != null)) {
+        (B.first ??= {})[wkey()] = p.id; dirty = true; SFX.first();
+        pub({ first: { ...(L.first || {}), [wkey()]: p.id } });
       }
       for (const k of Object.keys(p.h || {})) {
         if (!L.hint || B.hint[p.id]?.[k] || !open.has(k) || B.ans[p.id]?.[k] != null) continue;
@@ -396,8 +410,8 @@ export async function boardView(ctx, code) {
     const w = p.id === spinId ? undefined : B.wheel[p.id]?.[s];
     const st = L.phase === "ready" ? (w != null ? "Çark Çevirdi" : "Süre başlamadı") : nL === ks.length ? "Hepsi kilitli 🔒" : nL ? `${nL}/${ks.length} kilitli` : nh ? "İpucu Aldı" : w != null ? "Çark Çevirdi" : "Düşünüyor…";
     const val = L.flow === "soru" ? pts - (nh ? (B.free[p.id]?.[s] === ks[0] ? 0 : hintCost(pts, w)) : 0) : null;
-    const tot = L.res?.[p.id]?.tot ?? 0;
-    return `<div class="gcard ${online(p) ? "" : "off"}" style="--c:${c}"><div class=gch><h2>${E(nm(p))}</h2><em class="pres ${online(p) ? "y" : "n"}">${presTxt(p)}</em></div>
+    const tot = L.res?.[p.id]?.tot ?? 0, fire = B.first?.[wkey()] === p.id;
+    return `<div class="gcard ${online(p) ? "" : "off"} ${fire ? "alev" : ""}" style="--c:${c}"><div class=gch><h2>${E(nm(p))}${fire ? " <span class=flame>🔥</span>" : ""}</h2><em class="pres ${online(p) ? "y" : "n"}">${presTxt(p)}</em></div>
       <span class=gst>${st}</span>
       <p>🔒 Kilitli: <b>${nL}/${ks.length}</b> · 💡 İpucu: <b>${nh}</b></p>
       ${L.wheel ? `<p>🎡 Çark: <b>${w != null ? E(W_NAMES(pts)[w]) : "—"}</b></p>` : ""}
@@ -493,6 +507,7 @@ export async function joinView(ctx, codeIn) {
   try { if (!me) { await fb.anon(); return; } } // giriş değişince sayfa kendiliğinden yeniden açılır
   catch (e) { view.innerHTML = `<div class="card phone"><h1>Bağlanılamadı</h1><p class=err>${e?.code === "auth/operation-not-allowed" || e?.code === "auth/admin-restricted-operation" ? "Misafir girişi henüz açılmamış. Öğretmenin Firebase'de Anonymous girişini açması gerekiyor." : E(msg(e))}</p></div>`; return; }
   const pid = me.uid;
+  muted = localStorage.getItem("mt_psnd") !== "1"; // telefonda ses varsayılan kapalı; öğretmen istemezse hiç çalmaz
   document.body.classList.add("yz");
   let L = null, P = null, priv = {}, qs = null, sel = {}, timerEnd = 0, off = null, lastAt = null;
   // Telefonun saati ile sunucu saati arasındaki farkı bir kez ölç (telefon saatleri birkaç saniye şaşabilir)
@@ -505,8 +520,11 @@ export async function joinView(ctx, codeIn) {
   };
   const canAns = () => L.run && timerEnd - now() > 0;
   const alive = () => document.body.contains(root);
-  view.innerHTML = `<div class="phone" id=ph><div class=pbar><b id=pt>🏆</b><span id=ptime></span></div><div id=pm></div></div>`;
+  view.innerHTML = `<div class="phone" id=ph><div class=pbar><b id=pt>🏆</b><span id=ptime></span><button class="btn sm ghost" id=psnd></button></div><div id=pm></div></div>`;
   const root = $("#ph");
+  const sndBtn = () => { const b = $("#psnd"); if (b) b.textContent = muted ? "🔇 Ses kapalı" : "🔊 Ses açık"; };
+  $("#psnd").onclick = () => { muted = !muted; try { localStorage.setItem("mt_psnd", muted ? "0" : "1"); } catch { } if (!muted) { ac(); SFX.join(); } sndBtn(); };
+  sndBtn();
   try { P = await fb.getPlayer(code, pid); } catch (e) { P = null; }
   if (P) syncClock();
   const stopL = fb.watchLive(code, d => {
@@ -514,6 +532,8 @@ export async function joinView(ctx, codeIn) {
     const prev = L; L = d;
     if (!L) { $("#pm").innerHTML = `<div class="card phone"><h2>Yarışma bulunamadı</h2><p class=mu>Kodu kontrol et ya da yarışma kapatılmış olabilir.</p><a class=btn href="#/katil">Başka kod gir</a></div>`; return; }
     setTimer(false);
+    if (prev && L.phase === "run" && prev.phase !== "run") SFX.gong();
+    if (L.first && Object.keys(L.first).some(k => L.first[k] === pid && prev?.first?.[k] !== pid)) SFX.first();
     if (prev && (prev.phase !== L.phase || prev.st !== L.st || prev.qi !== L.qi)) sel = {};
     if (L.phase === "run" && !qs) loadQs();
     draw();
