@@ -83,6 +83,21 @@ export const fb = {
   listResults: async uid => (await getDocs(query(collection(db, "users", uid, "results"), orderBy("at", "desc")))).docs.map(d => ({ id: d.id, ...d.data() })),
 
   // ---------- Canlı yarışma: live/{kod} ----------
+  // Ödevler (dijital test): öğretmen yayınlar; öğrenci hesapsız çözer; cevap anahtarı yalnızca teslimden sonra okunur
+  odevYayinla: async (uid, meta, items) => {
+    const ref = doc(collection(db, "odev"));
+    await setDoc(ref, { ...meta, owner: uid, n: items.length, createdAt: serverTimestamp() });
+    await Promise.all(items.map((it, i) => setDoc(doc(db, "odev", ref.id, "sorular", String(i)), { img: it.img, tur: it.tur })));
+    await Promise.all(items.map((it, i) => setDoc(doc(db, "odev", ref.id, "anahtar", String(i)), { cevap: it.cevap, tur: it.tur })));
+    return ref.id;
+  },
+  odevGet: async id => { const s = await getDoc(doc(db, "odev", id)); return s.exists() ? { id, ...s.data() } : null; },
+  odevListe: async uid => (await getDocs(query(collection(db, "odev"), where("owner", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() })),
+  odevSorular: async (id, n) => (await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, "odev", id, "sorular", String(i)))))).map(s => s.data() || {}),
+  odevAnahtar: async (id, n) => (await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, "odev", id, "anahtar", String(i)))))).map(s => s.data() || {}),
+  odevTeslim: async (id, uid) => { const s = await getDoc(doc(db, "odev", id, "teslim", uid)); return s.exists() ? s.data() : null; },
+  odevTeslimGonder: (id, uid, data) => setDoc(doc(db, "odev", id, "teslim", uid), { ...data, at: serverTimestamp() }),
+  odevTeslimler: async id => (await getDocs(collection(db, "odev", id, "teslim"))).docs.map(d => ({ uid: d.id, ...d.data() })),
   anon: () => signInAnonymously(auth),
   liveExists: async code => (await getDoc(doc(db, "live", code))).exists(),
   createLive: async (code, live, qs, key) => {

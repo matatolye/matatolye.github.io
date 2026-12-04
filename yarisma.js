@@ -1,5 +1,6 @@
 // MatAtölye · 4. adım: yarışma modu (kurulum, tahta, öğrenci/grup telefonu)
 import { QR } from "./qr.js";
+import { makePdf } from "./pdfyaz.js";
 
 const L5 = "ABCDE";
 const SPD = [15, 10, 5];
@@ -81,6 +82,58 @@ export function computeScores(live, key, B, players) {
 }
 
 /* ====================== YARIŞMALARIM (liste) ====================== */
+/* ---------------- Sonuç raporu ---------------- */
+// Bitince her soru ve her grup için ayrıntılar saklanır (rapor ve Excel/PDF çıktısı için)
+function reportData(L, key, B, act, sc, nm) {
+  const sorular = [];
+  L.stages.forEach((s, st) => { for (let i = 0; i < s.n; i++) {
+    const k = kOf(st, i), dagilim = {};
+    act.forEach(p => { const a = B.ans[p.id]?.[k]; if (a) dagilim[a] = (dagilim[a] || 0) + 1; });
+    sorular.push({ asama: s.name, no: i + 1, k, cevap: key[k] || "", dagilim,
+      cevaplayan: act.filter(p => B.ans[p.id]?.[k] != null).length, dogru: act.filter(p => sc[p.id].per[k]?.ok).length }); } });
+  const gruplar = act.map(p => ({ ad: nm(p), puan: sc[p.id].tot,
+    dogru: sorular.filter(q => sc[p.id].per[q.k]?.ok).length, cevaplanan: sorular.filter(q => B.ans[p.id]?.[q.k] != null).length,
+    asama: L.stages.map((s, st) => { let t = 0; for (let i = 0; i < s.n; i++) t += sc[p.id].per[kOf(st, i)]?.pts || 0; return t; }) }));
+  gruplar.sort((a, b) => b.puan - a.puan);
+  return { sorular, gruplar, asamalar: L.stages.map(s => s.name) };
+}
+const pct = (d, n) => n ? Math.round(d * 100 / n) + "%" : "—";
+const sorularSatir = d => d.sorular.map(x => [x.asama, x.no, x.cevap || "?", x.cevaplayan, x.dogru, pct(x.dogru, x.cevaplayan)]);
+const gruplarSatir = d => d.gruplar.map(x => [x.ad, x.puan, x.dogru, x.cevaplanan, x.asama.join(" · ")]);
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+// Excel'de açılan CSV (noktalı virgül ayraçlı, Türkçe karakterler için BOM'lu)
+function reportCSV(d, title) {
+  const line = r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";");
+  return "\uFEFF" + [title, "", "SORULAR", line(["Aşama", "Soru", "Doğru cevap", "Cevaplayan", "Doğru", "Doğruluk"]), ...sorularSatir(d).map(line),
+    "", "GRUPLAR", line(["Grup", "Puan", "Doğru", "Cevaplanan", "Aşama puanları"]), ...gruplarSatir(d).map(line)].join("\r\n");
+}
+// A4 PDF raporu (sayfa sonunda tablo başlığı tekrarlanır)
+function reportPdf(d, title) {
+  const K = 200 / 25.4, W = 210, H = 297, M = 14, rh = 7, cw = [44, 16, 36, 30, 22, 30];
+  const pt = v => v * 0.3528, pages = []; let c, y;
+  const fitT = (s, w) => { while (c.measureText(s).width > w && s.length > 1) s = s.slice(0, -1); return s; };
+  const newPage = () => { const cv = document.createElement("canvas"); cv.width = Math.round(W * K); cv.height = Math.round(H * K); c = cv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.scale(K, K); c.fillStyle = "#111"; c.textBaseline = "middle"; pages.push(cv); y = M; };
+  const row = (vals, head) => { let x = M; c.font = `${head ? "700 " : ""}${pt(9)}px Arial`; c.textAlign = "left";
+    vals.forEach((v, i) => { c.fillText(fitT(String(v), cw[i] - 2), x + 1.5, y + rh / 2); x += cw[i]; });
+    c.lineWidth = 0.2; c.strokeStyle = "#bbb"; c.beginPath(); c.moveTo(M, y + rh); c.lineTo(M + cw.reduce((a, b) => a + b, 0), y + rh); c.stroke(); y += rh; };
+  newPage();
+  c.font = `700 ${pt(16)}px Arial`; c.fillText(fitT(title, W - 2 * M), M, y + 4); y += 12;
+  const secs = [["Sorular", ["Aşama", "Soru", "Doğru cevap", "Cevaplayan", "Doğru", "Doğruluk"], sorularSatir(d)],
+    ["Gruplar", ["Grup", "Puan", "Doğru", "Cevaplanan", "Aşama puanları", ""], gruplarSatir(d).map(r => r.slice(0, 5).concat([""]))]];
+  for (const [name, head, rows] of secs) {
+    if (y + rh * 3 > H - M) newPage();
+    c.font = `700 ${pt(11)}px Arial`; c.textAlign = "left"; c.fillText(name, M, y + 3); y += 7;
+    row(head, true);
+    for (const r of rows) { if (y + rh > H - M) { newPage(); row(head, true); } row(r, false); }
+    y += 6;
+  }
+  const bytes = pages.map(cv => ({ jpeg: Uint8Array.from(atob(cv.toDataURL("image/jpeg", 0.9).split(",")[1]), ch => ch.charCodeAt(0)), w: Math.round(W * K), h: Math.round(H * K) }));
+  return makePdf(bytes, W, H);
+}
+
 export async function compsView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
   view.innerHTML = `<div class="card wide"><div class=row><h1>🏆 Yarışmalarım</h1><a class="btn primary" href="#/yarisma/yeni">＋ Yeni yarışma</a></div><div id=cl class=mu>Yükleniyor…</div><div id=rl></div></div>`;
@@ -95,9 +148,26 @@ export async function compsView(ctx) {
   draw();
   try {
     const rs = await fb.listResults(uid);
-    if (rs.length) $("#rl").innerHTML = `<h3 style="margin-top:24px">📊 Geçmiş sonuçlar</h3><div class=tw><table><tr><th>Yarışma</th><th>Tarih</th><th>Sıralama</th></tr>${rs.slice(0, 30).map(r => `<tr><td>${E(r.title || "")}</td><td class=sm>${r.at?.seconds ? new Date(r.at.seconds * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
-      <td class=sm>${(r.ranking || []).slice(0, 8).map((x, i) => `${i + 1}. ${E(x.name)} <b>${x.tot}</b>`).join(" · ")}</td></tr>`).join("")}</table></div>`;
+    if (rs.length) {
+      $("#rl").innerHTML = `<h3 style="margin-top:24px">📊 Geçmiş sonuçlar</h3><div class=tw><table><tr><th>Yarışma</th><th>Tarih</th><th>Sıralama</th><th></th></tr>${rs.slice(0, 30).map((r, i) => `<tr><td>${E(r.title || "")}</td><td class=sm>${r.at?.seconds ? new Date(r.at.seconds * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
+        <td class=sm>${(r.ranking || []).slice(0, 8).map((x, j) => `${j + 1}. ${E(x.name)} <b>${x.tot}</b>`).join(" · ")}</td><td>${r.detail ? `<button class="btn sm" data-rep="${i}">📄 Rapor</button>` : `<span class="mu sm">rapor yok</span>`}</td></tr>`).join("")}</table></div>`;
+      $("#rl").querySelectorAll("[data-rep]").forEach(b => b.onclick = () => openReport(rs[+b.dataset.rep]));
+    }
   } catch (e) { console.warn(e); }
+  function openReport(r) {
+    const d = r.detail, title = `${r.title || "Yarışma"} - rapor`;
+    const m = document.createElement("div"); m.className = "modal";
+    const tb = (head, rows) => `<div class=tw><table><tr>${head.map(h => `<th>${E(h)}</th>`).join("")}</tr>${rows.map(x => `<tr>${x.map(v => `<td>${E(String(v ?? ""))}</td>`).join("")}</tr>`).join("")}</table></div>`;
+    m.innerHTML = `<div class=mbox><div class=row><h3>📄 ${E(title.replace(" - rapor", ""))}</h3><button class="btn sm ghost" id=rx>✕ Kapat</button></div>
+      <h4>Sorular <span class="mu sm">· doğruluk = doğru / cevaplayan</span></h4>${tb(["Aşama", "Soru", "Doğru cevap", "Cevaplayan", "Doğru", "Doğruluk", "Dağılım"], d.sorular.map(x => [x.asama, x.no, x.cevap || "?", x.cevaplayan, x.dogru, pct(x.dogru, x.cevaplayan), Object.entries(x.dagilim).map(([a, n]) => `${a}:${n}`).join(" ")]))}
+      <h4>Gruplar</h4>${tb(["Grup", "Puan", "Doğru", "Cevaplanan", "Aşama puanları"], gruplarSatir(d))}
+      <div class=row style="margin-top:14px"><button class="btn" id=rcsv>⬇️ Excel (CSV)</button><button class="btn primary" id=rpdf>⬇️ PDF</button></div></div>`;
+    document.body.append(m);
+    m.onclick = e => { if (e.target === m) m.remove(); };
+    m.querySelector("#rx").onclick = () => m.remove();
+    m.querySelector("#rcsv").onclick = () => saveBlob(new Blob([reportCSV(d, r.title || "Yarışma")], { type: "text/csv;charset=utf-8" }), title + ".csv");
+    m.querySelector("#rpdf").onclick = () => saveBlob(new Blob([reportPdf(d, r.title || "Yarışma")], { type: "application/pdf" }), title + ".pdf");
+  }
 }
 
 /* ====================== YARIŞMA KURULUMU ====================== */
@@ -175,12 +245,21 @@ export async function compBuilder(ctx, id) {
     const topics = [...new Set(bank.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
     const dr = () => {
       const list = bank.filter(q => !F.topic || q.topic === F.topic);
+      const ok = q => q.answer && (!q.tur || q.tur === "coktan");
       m.innerHTML = `<div class="mbox big"><div class=row><h3>${E(S.name)} · soru seç</h3><button class="btn primary" id=pk>Tamam (${S.qs.length})</button></div>
         <label>Konu<select id=pt><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
         ${bank.length ? "" : `<p class=mu>Bankan boş. Önce <a href="#/kes">kesme aracıyla</a> soru kes.</p>`}
-        <div class="qgrid pick">${list.map(q => { const n = S.qs.indexOf(q.id) + 1, other = !n && used.has(q.id); return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${q.answer ? "" : "disabled title='Cevabı işaretlenmemiş'"}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`; }).join("")}</div></div>`;
+        <div class=rnd><span>🎲 Konudan rastgele:</span><input id=rn type=number min=1 max=50 value=5 style="width:64px"> soru <button class="btn sm" id=rgo>Çek</button> <span class="mu sm">(Yukarıdaki konu seçilmişse yalnızca o konudan; boş seçili alanda her konudan)</span></div>
+        <div class="qgrid pick">${list.map(q => { const n = S.qs.indexOf(q.id) + 1, other = !n && used.has(q.id); return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${ok(q) ? "" : `disabled title='${q.answer ? "Yarışma yalnızca çoktan seçmeli soruları alır" : "Cevabı işaretlenmemiş"}'`}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`; }).join("")}</div></div>`;
       m.querySelector("#pt").onchange = e => { F.topic = e.target.value; dr(); };
       m.querySelector("#pk").onclick = () => { m.remove(); draw(); };
+      m.querySelector("#rgo").onclick = () => {
+        const n = Math.max(1, Math.min(50, +m.querySelector("#rn").value || 1));
+        const pool = bank.filter(q => ok(q) && (!F.topic || q.topic === F.topic) && !S.qs.includes(q.id) && !used.has(q.id));
+        for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+        const pick = pool.slice(0, n); S.qs.push(...pick.map(q => q.id));
+        toast(pick.length < n ? `Havuzda yalnızca ${pick.length} uygun soru vardı; hepsi eklendi.` : `${pick.length} soru rastgele eklendi.`); dr();
+      };
       m.querySelectorAll(".qc").forEach(b => b.onclick = () => { const i = S.qs.indexOf(b.dataset.id); i >= 0 ? S.qs.splice(i, 1) : S.qs.push(b.dataset.id); dr(); });
     };
     dr();
@@ -303,7 +382,7 @@ export async function boardView(ctx, code) {
     const ranking = order.map(x => ({ name: nm(x.p), tot: x.tot }));
     const res = {}; order.forEach((x, i) => res[x.p.id] = { tot: x.tot, rank: i + 1, last: {} });
     await pub({ phase: "end", run: false, res });
-    try { await fb.saveResult(uid, code, { title: L.title, kind: L.kind, ranking }); } catch (e) { console.warn(e); }
+    try { await fb.saveResult(uid, code, { title: L.title, kind: L.kind, ranking, detail: reportData(L, key, B, active(), sc, nm) }); } catch (e) { console.warn(e); }
     SFX.w[0](); konfeti(); draw();
   }
 
@@ -425,7 +504,16 @@ export async function boardView(ctx, code) {
     if (false) return `<div class=groster>${Array.from({ length: L.groups }, (_, g) => { const p = act.find(x => x.slot === g); return `<div class="gchip ${p ? (online(p) ? "on" : "off") : "empty"}" style="--c:${GCOL[g % 8]}"><i></i><b>${p ? E(nm(p)) : `Grup ${g + 1}`}</b><span>${p ? presTxt(p) : "bekleniyor"}</span></div>`; }).join("")}</div>`;
     return `<p class=mu>${act.length} öğrenci katıldı</p><div class=groster>${act.map(p => `<div class="gchip ${online(p) ? "on" : "off"}"><i></i><b>${E(p.name)}</b><span>${online(p) ? "" : presTxt(p)}</span></div>`).join("")}</div>`;
   }
-  function draw() {
+  // Puan durumunda sıra değişince satırlar eski yerinden yeni yerine kayarak geçer
+  const lastY = new Map();
+  const flip = m => {
+    const rows = [...m.querySelectorAll(".srow[data-id]")], now = new Map(rows.map(r => [r.dataset.id, r.getBoundingClientRect().top]));
+    rows.forEach(r => { const was = lastY.get(r.dataset.id), dy = was != null ? was - now.get(r.dataset.id) : 0;
+      if (Math.abs(dy) > 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+    lastY.clear(); now.forEach((v, k) => lastY.set(k, v));
+  };
+  function draw() { drawRaw(); flip($("#bmain")); }
+  function drawRaw() {
     if (!alive()) return; controls(); wheelPanel();
     const m = $("#bmain"), act = active();
     if (L.phase === "ready") {
@@ -469,7 +557,7 @@ export async function boardView(ctx, code) {
     const act = active(); if (!act.length) return "";
     const sc = computeScores(L, key, B, act), r = act.map(p => ({ p, t: sc[p.id].tot })).sort((a, b) => b.t - a.t);
     if (!show && r.every(x => !x.t)) return "";
-    return `<div class="stable ${editPts ? "edit" : ""}"><h3>Puan durumu <button class="btn sm ghost" data-edit title="Puanları elle düzelt">${editPts ? "✔ Bitti" : "✍️"}</button></h3>${r.map((x, i) => `<div class=srow ${L.kind === "grup" ? `style="--c:${GCOL[x.p.slot % 8]}"` : ""}><span class=sr>${i + 1}.</span><b>${E(nm(x.p))}</b>${B.wheel[x.p.id]?.[L.st] != null ? `<small>🎡 ${E(W_NAMES(S().pts)[B.wheel[x.p.id][L.st]])}</small>` : ""}<em>${x.t}</em>
+    return `<div class="stable ${editPts ? "edit" : ""}"><h3>Puan durumu <button class="btn sm ghost" data-edit title="Puanları elle düzelt">${editPts ? "✔ Bitti" : "✍️"}</button></h3>${r.map((x, i) => `<div class=srow data-id="${E(x.p.id)}" ${L.kind === "grup" ? `style="--c:${GCOL[x.p.slot % 8]}"` : ""}><span class=sr>${i + 1}.</span><b>${E(nm(x.p))}</b>${B.wheel[x.p.id]?.[L.st] != null ? `<small>🎡 ${E(W_NAMES(S().pts)[B.wheel[x.p.id][L.st]])}</small>` : ""}<em>${x.t}</em>
       <span class=adj><button class="btn sm" data-adj="${E(x.p.id)}" data-v=-10>−10</button><button class="btn sm" data-adj="${E(x.p.id)}" data-v=10>+10</button></span></div>`).join("")}</div>`;
   }
   root.addEventListener("click", e => { if (e.target.closest("[data-edit]")) { editPts = !editPts; draw(); return; } const b = e.target.closest("[data-adj]"); if (!b) return; B.adj[b.dataset.adj] = (B.adj[b.dataset.adj] || 0) + +b.dataset.v; persist(); if (["reveal", "end"].includes(L.phase)) republish(); else draw(); });

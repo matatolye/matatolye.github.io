@@ -312,3 +312,12 @@ body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
 .konfeti{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
 .konfeti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:dus linear forwards}
 @keyframes dus{to{transform:translateY(110vh) rotate(720deg)}}
+.ansin{width:100%;font:inherit;padding:9px 10px;border:2px solid var(--ln,#c9d2ce);border-radius:10px;margin-top:2px}
+.turb{font-size:.72em;font-weight:700;border:1px solid #8a9a92;border-radius:99px;padding:0 7px;color:#4a5a52;align-self:flex-start}
+/* ---- Ödev (dijital test) ---- */
+.odevlist{display:flex;flex-direction:column;gap:14px;margin-top:10px}
+.oq{background:#fff;border:1px solid var(--ln,#d8dfdb);border-radius:12px;padding:10px;display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:start}
+.oq img{grid-column:2;width:100%;border-radius:8px;border:1px solid #eee}
+.oq .ono{font-weight:800;font-size:1.1em}
+.oq .seg,.oq input.ansin{grid-column:2}
+.okc{color:#1b7a43;font-weight:800}.noc{color:var(--no,#c0392b);font-weight:800}

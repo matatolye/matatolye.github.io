@@ -4,18 +4,40 @@ import { KONU, SINIFLAR, etiket, oner, seciciHTML, seciciBagla, durum, bul } fro
 
 const LEVELS = [["kolay", "Kolay"], ["orta", "Orta"], ["zor", "Zor"]];
 const LV = Object.fromEntries(LEVELS);
+// Soru türleri: çoktan seçmeli (varsayılan), doğru/yanlış (D/Y), boşluk doldurma (yazılı cevap)
+const TUR = { coktan: "Çoktan seçmeli", dy: "Doğru / Yanlış", bosluk: "Boşluk doldurma" };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const secenek = tur => tur === "dy" ? ["D", "Y"] : tur === "bosluk" ? [] : ["A", "B", "C", "D", "E"];
+const cevapHTML = (tur, ans, id) => tur === "bosluk"
+  ? `<input id=${id} class=ansin maxlength=60 placeholder="Doğru cevap (ör. 12)" value="${esc(ans)}">`
+  : `<div class="seg ans" id=${id}>${secenek(tur).map(c => `<button data-a=${c} class="${ans === c ? "on" : ""}">${c}</button>`).join("")}</div>`;
+const turHTML = (tur, id) => `<div class="seg" id=${id}>${Object.entries(TUR).map(([k, t]) => `<button data-t=${k} class="${(tur || "coktan") === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
+// Cevap düğmeleri ya da boşluk alanı: seçime tıklayınca ya da yazınca set çağrılır
+function cevapBagla(el, tur, cur, set) {
+  if (!el) return;
+  if (tur === "bosluk") { el.oninput = e => set(e.target.value.trim().slice(0, 60)); return; }
+  el.onclick = e => { const a = e.target.dataset?.a; if (!a) return; const v = cur() === a ? "" : a; set(v); el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.a === v)); };
+}
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem("mt_" + k)) ?? d } catch { return d } },
   set: (k, v) => { try { localStorage.setItem("mt_" + k, JSON.stringify(v)) } catch { } }
 };
 const rememberTopic = t => { if (!t) return; const a = store.get("topics", []).filter(x => x !== t); a.unshift(t); store.set("topics", a.slice(0, 40)); };
+// Parçaları alt alta tek görsele çevirir (iki sütuna bölünmüş sorular için: önce bir parça, sonra devamı)
+function stackCv(cvs) {
+  const gap = 14, W = Math.max(...cvs.map(c => c.width)), H = cvs.reduce((s, c) => s + c.height, 0) + gap * (cvs.length - 1);
+  const o = document.createElement("canvas"); o.width = W; o.height = H;
+  const x = o.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  let y = 0; for (const c of cvs) { x.drawImage(c, (W - c.width) / 2, y); y += c.height + gap; }
+  return o;
+}
 const niceTitle = s => { s = String(s || "").replace(/\.(pdf|png|jpe?g|heic|webp)$/i, "").replace(/[_]+/g, " ").trim(); return s ? s.toLocaleLowerCase("tr-TR").replace(/(^|\s)\S/g, m => m.toLocaleUpperCase("tr-TR")) : ""; };
 
 /* ====================== KESME ARACI ====================== */
 export function kesView(ctx) {
   const { view, $, E, toast, run, fb, uid } = ctx;
   const touch = matchMedia("(pointer: coarse)").matches;
-  const S = { doc: null, name: "", pageNo: 1, canvas: null, boxes: [], done: new Set(), sel: null, cut: null, answer: "", mode: "ciz", saved: 0,
+  const S = { doc: null, name: "", pageNo: 1, canvas: null, boxes: [], done: new Set(), sel: null, cut: null, answer: "", tur: "coktan", parts: [], mode: "ciz", saved: 0,
     k: { g: store.get("kg", ""), t: "", a: "" }, sug: [], texts: [], level: "" };
 
   view.innerHTML = `<div class="card full kes">
@@ -45,7 +67,7 @@ export function kesView(ctx) {
   }
 
   async function showPage(n) {
-    S.pageNo = n; S.sel = null; S.cut = null;
+    S.pageNo = n; S.sel = null; S.cut = null; S.parts = [];
     $("#pgno").value = n; $("#pgno").max = S.doc.numPages; $("#pgn").textContent = S.doc.numPages;
     $("#prev").disabled = n <= 1; $("#next").disabled = n >= S.doc.numPages;
     stage.innerHTML = `<p class="mu pad">Sayfa hazırlanıyor…</p>`;
@@ -136,15 +158,24 @@ export function kesView(ctx) {
   stage.addEventListener("pointercancel", () => { drag = null; });
 
   /* ---- Sağ panel ---- */
+  // Parça birleştirme: soru iki yere bölünmüşse her parçayı sırayla kes, sonra tek soru olarak kaydet
+  const partsHTML = () => `<div class=partbar><button class="btn sm" id=addpart>➕ Devamını ekle</button>${S.parts.length ? `<span class="mu sm">🧩 ${S.parts.length} parça hazır</span> <button class="btn sm ghost" id=clrparts>Parçaları sil</button>` : ""}</div>`;
+  function bindParts() {
+    const ap = $("#addpart"); if (ap) ap.onclick = () => { if (!S.cut) return toast("Önce soruyu ya da bölgeyi seç."); S.parts.push({ cv: S.cut, no: S.sel?.no || null }); S.sel = null; S.cut = null; drawOverlay(); panel(); toast("Parça eklendi. Sorunun devamını seç."); };
+    const cp = $("#clrparts"); if (cp) cp.onclick = () => { S.parts = []; panel(); };
+  }
   function panel() {
     const left = S.boxes.filter(b => !S.done.has(key(b))).length;
     const foot = `<p class="mu sm">Bu dosyadan kaydedilen: <b>${S.saved}</b> soru</p>`;
     if (!S.sel || !S.cut) {
-      side.innerHTML = `<h3>Soru seç</h3><p class=mu>${S.boxes.length ? (left ? "Sayfadaki çerçevelerden birine dokun ya da kendin kutu çiz." : "Bu sayfadaki soruların hepsi kaydedildi. ▶ ile sonraki sayfaya geç.") : "Kesmek istediğin sorunun etrafına kutu çiz."}</p>${foot}`;
+      side.innerHTML = `<h3>Soru seç</h3><p class=mu>${S.boxes.length ? (left ? "Sayfadaki çerçevelerden birine dokun ya da kendin kutu çiz." : "Bu sayfadaki soruların hepsi kaydedildi. ▶ ile sonraki sayfaya geç.") : "Kesmek istediğin sorunun etrafına kutu çiz."}</p>${S.parts.length ? partsHTML() : ""}${foot}`;
+      bindParts();
       return;
     }
     side.innerHTML = `<h3>${S.sel.no ? S.sel.no + ". soru" : "Seçilen bölge"}</h3>
-      <div class=fl>Doğru cevap</div><div class="seg ans" id=ans>${"ABCDE".split("").map(c => `<button data-a=${c} class="${S.answer === c ? "on" : ""}">${c}</button>`).join("")}</div>
+      <div class=fl>Soru türü</div>${turHTML(S.tur, "tur")}
+      <div class=fl>${S.tur === "bosluk" ? "Doğru cevap (yazılı)" : "Doğru cevap"}</div>${cevapHTML(S.tur, S.answer, "ans")}
+      ${partsHTML()}
       <div class=acts2><button class="btn primary" id=save>💾 Bankaya kaydet</button><button class="btn ghost" id=cancel>Vazgeç</button></div>
       <div class=prev><img id=pimg alt="kesilen soru"></div>
       <p class="mu sm">Kenarlar otomatik kırpıldı${S.sel.mask ? ", orijinal soru numarası silindi (testte yeniden numaralanacak)" : ""}. Eksik kaldıysa çerçeveyi köşesinden büyüt.</p>
@@ -153,21 +184,25 @@ export function kesView(ctx) {
       ${seciciHTML(S.k)}
       <div class=fl>Zorluk</div><div class=seg id=lvl>${LEVELS.map(([k, t]) => `<button data-l=${k} class="${S.level === k ? "on" : ""}">${t}</button>`).join("")}</div>${foot}`;
     $("#pimg").src = S.cut.toDataURL("image/jpeg", .8);
-    $("#ans").onclick = e => { const a = e.target.dataset?.a; if (!a) return; S.answer = S.answer === a ? "" : a; $("#ans").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.a === S.answer)); };
+    $("#tur").onclick = e => { const t = e.target.dataset?.t; if (!t || t === S.tur) return; S.tur = t; S.answer = ""; panel(); };
+    cevapBagla($("#ans"), S.tur, () => S.answer, v => { S.answer = v; });
     $("#lvl").onclick = e => { const l = e.target.dataset?.l; if (!l) return; S.level = S.level === l ? "" : l; $("#lvl").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.l === S.level)); };
     seciciBagla(side, S.k, (st, redraw) => { store.set("kg", st.g); if (redraw) panel(); });
     side.querySelectorAll(".sugb").forEach(b => b.onclick = () => { S.k = durum(b.dataset.k); store.set("kg", S.k.g); S.sug = S.sug.filter(x => x !== b.dataset.k); panel(); });
-    $("#cancel").onclick = () => { S.sel = null; S.cut = null; drawOverlay(); panel(); };
+    $("#cancel").onclick = () => { S.sel = null; S.cut = null; S.parts = []; drawOverlay(); panel(); };
+    bindParts();
     $("#save").onclick = () => run($("#save"), save);
   }
 
   async function save() {
-    if (!S.answer && !confirm("Doğru cevabı işaretlemedin. Yine de kaydedilsin mi?")) return;
-    const big = encode(S.cut);
-    const meta = { thumb: thumb(S.cut), w: big.w, h: big.h, answer: S.answer, kod: S.k.a || S.k.t || "", topic: etiket(S.k.a || S.k.t, true), grade: S.k.g ? String(S.k.g) : "", level: S.level, source: S.name.slice(0, 120), page: S.pageNo, no: S.sel.no || null };
+    if (!S.answer && !confirm(S.tur === "bosluk" ? "Doğru cevabı yazmadın. Yine de kaydedilsin mi?" : "Doğru cevabı işaretlemedin. Yine de kaydedilsin mi?")) return;
+    const cut = S.parts.length ? stackCv([...S.parts.map(p => p.cv), S.cut]) : S.cut;
+    const big = encode(cut);
+    const meta = { thumb: thumb(cut), w: big.w, h: big.h, answer: S.answer, tur: S.tur, kod: S.k.a || S.k.t || "", topic: etiket(S.k.a || S.k.t, true), grade: S.k.g ? String(S.k.g) : "", level: S.level, source: S.name.slice(0, 120), page: S.pageNo, no: S.sel.no || null };
     await fb.addQuestion(uid, meta, big.img);
     S.saved++;
     const no = S.sel.no; if (no) S.done.add(S.pageNo + ":" + no);
+    S.parts.forEach(p => { if (p.no) S.done.add(S.pageNo + ":" + p.no); }); S.parts = [];
     toast(`${no ? no + ". soru" : "Soru"} bankana kaydedildi.`);
     S.sel = null; S.cut = null;
     const next = S.boxes.find(b => !S.done.has(key(b)));
@@ -179,7 +214,7 @@ export function kesView(ctx) {
     if (!document.body.contains(stage)) return removeEventListener("keydown", onKey);
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !S.cut) return;
     const k = e.key.toUpperCase();
-    if ("ABCDE".includes(k) && k.length === 1) $(`#ans [data-a=${k}]`)?.click();
+    if (secenek(S.tur).includes(k)) $(`#ans [data-a=${k}]`)?.click();
     else if (e.key === "Enter") $("#save")?.click();
   };
   addEventListener("keydown", onKey);
@@ -218,7 +253,7 @@ export async function bankaView(ctx) {
       ${nYok ? `<div class="hintbox row"><span>📌 <b>${nYok}</b> sorunun konusu henüz TYMM yapısına göre atanmamış.</span><span class=row><button class="btn sm" id=fyok>${F.yok ? "Tümünü göster" : "Sadece onları göster"}</button>${bulk ? "" : `<button class="btn sm primary" id=bon>Toplu konu ata</button>`}</span></div>` : bulk ? "" : `<div class=row style="justify-content:flex-end"><button class="btn sm" id=bon>☑️ Toplu konu ata</button></div>`}
       ${bulk ? `<div class=bulkbar><b>${bulk.size} soru seçildi</b> <button class="btn sm" id=ball>Görünenlerin hepsini seç</button>${seciciHTML(K, "b")}<span class=row><button class="btn primary" id=bok ${bulk.size && K.t ? "" : "disabled"}>Seçilenlere uygula</button><button class="btn ghost" id=bx>Vazgeç</button></span></div>` : ""}
       <div class=qgrid>${list.map(q => `<button class="qc ${bulk?.has(q.id) ? "chosen" : ""}" data-id="${E(q.id)}">${bulk ? `<span class=ord>${bulk.has(q.id) ? "✓" : ""}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy>
-        <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b>${q.kod ? `<span class=gr>${bul(q.kod)?.g || ""}</span>` : ""}<span class=tp title="${E(etiket(q.kod) || q.topic || "")}">${E(q.kod ? etiket(q.kod, true) : q.topic ? q.topic + " (eski)" : "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
+        <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.tur === "bosluk" ? (q.answer ? "✎ " + esc(q.answer) : "?") : (q.answer || "?")}</b>${q.tur && q.tur !== "coktan" ? `<span class=turb>${TUR[q.tur]}</span>` : ""}${q.kod ? `<span class=gr>${bul(q.kod)?.g || ""}</span>` : ""}<span class=tp title="${E(etiket(q.kod) || q.topic || "")}">${E(q.kod ? etiket(q.kod, true) : q.topic ? q.topic + " (eski)" : "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
       ${list.length ? "" : `<p class=mu>Bu süzgece uyan soru yok.</p>`}`;
     const save = () => store.set("fK", { g: F.g, t: F.t, a: F.a });
     $("#fg").onchange = e => { F.g = e.target.value; F.t = F.a = ""; F.yok = false; save(); draw(); };
@@ -247,7 +282,8 @@ export async function bankaView(ctx) {
     m.innerHTML = `<div class=mbox><div class=row><h3>Soru</h3><button class="btn sm ghost" id=mx>✕ Kapat</button></div>
       <div class=prev><img id=mimg src="${E(q.thumb)}" alt=""></div>
       <p class="mu sm">${E(q.source || "")}${q.page ? " · sayfa " + q.page : ""}${q.no ? " · " + q.no + ". soru" : ""}${!q.kod && q.topic ? ` · eski konu: <b>${E(q.topic)}</b>` : ""}</p>
-      <div class=fl>Doğru cevap</div><div class="seg ans" id=mans>${"ABCDE".split("").map(c => `<button data-a=${c} class="${q.answer === c ? "on" : ""}">${c}</button>`).join("")}</div>
+      <div class=fl>Soru türü</div>${turHTML(q.tur, "mtur")}
+      <div class=fl>Doğru cevap</div><div id=mansw></div>
       <div class=fl>Konu</div><div id=mk>${seciciHTML(st, "m")}</div>
       <div class=fl>Zorluk</div><div class=seg id=mlvl>${LEVELS.map(([k, t]) => `<button data-l=${k} class="${q.level === k ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class=row style="margin-top:14px"><button class="btn danger" id=mdel>🗑 Sil</button><button class="btn primary" id=msave>Değişiklikleri kaydet</button></div></div>`;
@@ -256,12 +292,14 @@ export async function bankaView(ctx) {
     m.onclick = e => { if (e.target === m) close(); };
     m.querySelector("#mx").onclick = close;
     const bindK = () => seciciBagla(m, st, () => { m.querySelector("#mk").innerHTML = seciciHTML(st, "m"); bindK(); }, "m"); bindK();
-    let ans = q.answer || "", lvl = q.level || "";
-    m.querySelector("#mans").onclick = e => { const a = e.target.dataset?.a; if (!a) return; ans = ans === a ? "" : a; m.querySelectorAll("#mans button").forEach(b => b.classList.toggle("on", b.dataset.a === ans)); };
+    let ans = q.answer || "", lvl = q.level || "", ttur = q.tur || "coktan";
+    const paintAns = () => { m.querySelector("#mansw").innerHTML = cevapHTML(ttur, ans, "mans"); cevapBagla(m.querySelector("#mans"), ttur, () => ans, v => { ans = v; }); };
+    m.querySelector("#mtur").onclick = e => { const t = e.target.dataset?.t; if (!t || t === ttur) return; ttur = t; ans = ""; m.querySelectorAll("#mtur button").forEach(b => b.classList.toggle("on", b.dataset.t === t)); paintAns(); };
+    paintAns();
     m.querySelector("#mlvl").onclick = e => { const l = e.target.dataset?.l; if (!l) return; lvl = lvl === l ? "" : l; m.querySelectorAll("#mlvl button").forEach(b => b.classList.toggle("on", b.dataset.l === lvl)); };
     m.querySelector("#msave").onclick = e => run(e.target, async () => {
       const kod = st.a || st.t || "";
-      const data = { answer: ans, level: lvl, ...(kod ? { kod, topic: etiket(kod, true), grade: String(st.g) } : {}) };
+      const data = { answer: ans, tur: ttur, level: lvl, ...(kod ? { kod, topic: etiket(kod, true), grade: String(st.g) } : {}) };
       await fb.updateQuestion(uid, q.id, data); Object.assign(q, data); toast("Kaydedildi."); close(); draw();
     });
     m.querySelector("#mdel").onclick = e => { if (!confirm("Bu soru bankandan silinsin mi?")) return; run(e.target, async () => { await fb.deleteQuestion(uid, q.id); all = all.filter(x => x !== q); toast("Soru silindi."); close(); draw(); }); };

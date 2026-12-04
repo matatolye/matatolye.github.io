@@ -48,6 +48,35 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Ödevler: odev/{id} (dijital test) ----------
+    // Öğretmen yayınlar (sahibi). Öğrenci hesapsız (anonim) çözer; teslim yalnızca başlangıç-bitiş aralığında, bir kez.
+    // Cevap anahtarı, öğrenci teslim ettikten sonra okunabilir.
+    match /odev/{id} {
+      function owner() { return signedIn() && get(/databases/$(database)/documents/odev/$(id)).data.owner == request.auth.uid; }
+      function pencere() { return get(/databases/$(database)/documents/odev/$(id)).data; }
+      allow read: if signedIn();
+      allow create: if isApproved() && request.resource.data.owner == request.auth.uid
+        && request.resource.data.baslangic is timestamp && request.resource.data.bitis is timestamp;
+      allow update, delete: if owner();
+
+      match /sorular/{k} {
+        allow read: if owner() || (signedIn() && request.time >= pencere().baslangic);
+        allow write: if owner();
+      }
+      match /anahtar/{k} {
+        allow read: if owner() || (signedIn() && exists(/databases/$(database)/documents/odev/$(id)/teslim/$(request.auth.uid)));
+        allow write: if owner();
+      }
+      match /teslim/{uid} {
+        allow read: if isMe(uid) || owner();
+        allow create: if isMe(uid)
+          && request.time >= pencere().baslangic && request.time <= pencere().bitis
+          && request.resource.data.keys().hasOnly(['ad', 'cevaplar', 'sira', 'at'])
+          && request.resource.data.ad is string && request.resource.data.ad.size() > 0 && request.resource.data.ad.size() <= 60
+          && request.resource.data.cevaplar is map && request.resource.data.cevaplar.size() <= 200;
+      }
+    }
+
     // ---------- Canlı yarışma: live/{kod} ----------
     // Öğrenciler hesapsız (misafir/anonim) girer. Doğru cevaplar "key" altında, yalnızca öğretmen okur.
     match /live/{code} {

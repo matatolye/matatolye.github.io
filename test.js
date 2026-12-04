@@ -1,5 +1,6 @@
 // MatAtölye · 3. adım: test oluşturucu (A4 önizleme, A/B kitapçık, cevap anahtarı, PDF)
 import { makePdf } from "./pdfyaz.js";
+import { odevPublishModal } from "./odev.js";
 
 const PW = 210, PH = 297, M = 12, FOOT = 10, NUMW = 7, GAP = 8;   // milimetre
 const PX_PER_MM_SRC = 2000 / 210;                                  // kesme aracının sayfa çözünürlüğü
@@ -19,6 +20,8 @@ function shuffled(arr, seed) {
 }
 
 /* ---------------- Sayfa yerleşimi (mm) ---------------- */
+// Doğru/yanlış ve boşluk soruların altına eklenen cevap alanının yüksekliği (mm)
+const exH = q => q.tur === "dy" ? 9 : q.tur === "bosluk" ? 10 : 0;
 export function layout(T, qs) {
   const headH = T.school || T.exam || T.student || T.timeScore ? 30 : 10;
   const colW = (PW - 2 * M - (T.cols - 1) * GAP) / T.cols, imgMax = colW - NUMW;
@@ -28,13 +31,13 @@ export function layout(T, qs) {
   const bottom = PH - M - FOOT;
   qs.forEach((q, i) => {
     let w = Math.min(imgMax, (q.w / PX_PER_MM_SRC) * T.scale / 100), h = w * q.h / q.w;
-    const maxH = bottom - (M + 8);
+    const ex = exH(q), maxH = bottom - (M + 8) - ex;
     if (h > maxH) { w *= maxH / h; h = maxH; }
-    if (y + h > bottom && y > top) {
+    if (y + h + ex > bottom && y > top) {
       col++; if (col >= T.cols) newPage(); else y = top;
     }
-    page.items.push({ q, n: i + 1, x: M + col * (colW + GAP), y, w, h });
-    y += h + Math.max(4, T.space);
+    page.items.push({ q, n: i + 1, x: M + col * (colW + GAP), y, w, ih: h, h: h + ex, ex });
+    y += h + ex + Math.max(4, T.space);
   });
   return { pages, colW, headH };
 }
@@ -68,7 +71,12 @@ export function drawPage(T, L, pi, book, imgs, k) {
   if (T.cols > 1) { c.lineWidth = 0.2; c.strokeStyle = "#999"; for (let i = 1; i < T.cols; i++) { const x = M + i * (L.colW + GAP) - GAP / 2; c.beginPath(); c.moveTo(x, P.top); c.lineTo(x, PH - M - FOOT); c.stroke(); } c.strokeStyle = "#111"; }
   for (const it of P.items) {
     font(11, 1); c.textAlign = "left"; c.fillText(it.n + ".", it.x, it.y + pt(11) * 0.85);
-    const im = imgs(it.q); if (im) c.drawImage(im, it.x + NUMW, it.y, it.w, it.h);
+    const im = imgs(it.q); if (im) c.drawImage(im, it.x + NUMW, it.y, it.w, it.ih);
+    if (it.ex) { // cevap alanı: D ( ) Y ( ) ya da çizgili boşluk
+      const by = it.y + it.ih + 1, x0 = it.x + NUMW; c.textAlign = "left"; c.lineWidth = 0.25;
+      if (it.q.tur === "dy") { font(11, 1); c.fillText("D ( )", x0 + 2, by + 6); c.fillText("Y ( )", x0 + 30, by + 6); }
+      else { font(9); c.fillText("Cevap:", x0, by + 6); c.beginPath(); c.moveTo(x0 + 13, by + 6.5); c.lineTo(it.x + it.w, by + 6.5); c.stroke(); }
+    }
   }
   font(8.5); c.fillStyle = "#555"; c.textAlign = "center"; c.fillText(`${pi + 1} / ${L.pages.length}`, PW / 2, PH - M + 1);
   if (book1) { c.textAlign = "right"; c.fillText(book1 + " kitapçığı", PW - M, PH - M + 1); }
@@ -90,7 +98,10 @@ export function drawKey(T, books, k) {
         const i = r * per + j; if (i >= list.length) break;
         const x = M + j * cw; c.lineWidth = 0.25; c.strokeRect(x, y, cw, rh);
         c.textAlign = "center"; font(8.5); c.fillStyle = "#666"; c.fillText(i + 1 + ".", x + cw / 2, y + 4.3);
-        font(13, 1); c.fillStyle = list[i].answer ? "#111" : "#b3261e"; c.fillText(list[i].answer || "?", x + cw / 2, y + 10.8); c.fillStyle = "#111";
+        const q = list[i];
+        if (q.tur === "bosluk") { font(7.5, 1); c.fillStyle = q.answer ? "#111" : "#b3261e"; c.fillText(fitText(c, q.answer || "?", cw - 1.5), x + cw / 2, y + 10.8); }
+        else { font(13, 1); c.fillStyle = q.answer ? "#111" : "#b3261e"; c.fillText(q.answer || "?", x + cw / 2, y + 10.8); }
+        c.fillStyle = "#111";
       }
       y += rh;
     }
@@ -109,7 +120,8 @@ export async function testsView(ctx) {
     if (!list.length) { $("#tl").innerHTML = `<div class="drop mu">Henüz kayıtlı testin yok. <a href="#/test/yeni">Yeni test</a> oluştur.</div>`; return; }
     $("#tl").innerHTML = `<div class=tw><table><tr><th>Test</th><th>Soru</th><th>Son değişiklik</th><th></th></tr>${list.map(t => `<tr><td><a href="#/test/${E(t.id)}"><b>${E(t.title || t.exam || "Adsız test")}</b></a><br><span class="mu sm">${E(t.school || "")}</span></td><td>${(t.qs || []).length}</td>
       <td>${t.updatedAt?.seconds ? new Date(t.updatedAt.seconds * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
-      <td class=acts><a class="btn sm" href="#/test/${E(t.id)}">Aç</a><button class="btn sm danger" data-del="${E(t.id)}">Sil</button></td></tr>`).join("")}</table></div>`;
+      <td class=acts><a class="btn sm" href="#/test/${E(t.id)}">Aç</a><button class="btn sm" data-odev="${E(t.id)}">📝 Ödev</button><button class="btn sm danger" data-del="${E(t.id)}">Sil</button></td></tr>`).join("")}</table></div>`;
+    $("#tl").querySelectorAll("[data-odev]").forEach(b => b.onclick = () => run(b, () => odevPublishModal(ctx, list.find(t => t.id === b.dataset.odev))));
     $("#tl").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (!confirm("Bu test silinsin mi? (Bankadaki sorular silinmez.)")) return; run(b, async () => { await fb.deleteTest(uid, b.dataset.del); list = list.filter(t => t.id !== b.dataset.del); toast("Test silindi."); draw(); }); });
   };
   draw();
