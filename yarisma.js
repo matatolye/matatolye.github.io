@@ -147,7 +147,7 @@ function reportPdf(d, title) {
 }
 
 /** Oyunlar sayfasının alt sekmeleri: Yarışma | Jeopardy */
-export const oyunSekmeleri = on => `<div class=row style="margin:.2rem 0 .8rem"><a class="btn sm ${on === "y" ? "primary" : "ghost"}" href="#/yarisma">🏆 Yarışma</a><a class="btn sm ${on === "j" ? "primary" : "ghost"}" href="#/jeopardy">🎯 Jeopardy</a><a class="btn sm ${on === "e" ? "primary" : "ghost"}" href="#/eslestirme">🔗 Eşleştirme</a></div>`;
+export const oyunSekmeleri = on => `<div class=row style="margin:.2rem 0 .8rem"><a class="btn sm ${on === "y" ? "primary" : "ghost"}" href="#/yarisma">🏆 Yarışma</a><a class="btn sm ${on === "j" ? "primary" : "ghost"}" href="#/jeopardy">🎯 Jeopardy</a><a class="btn sm ${on === "e" ? "primary" : "ghost"}" href="#/eslestirme">🔗 Eşleştirme</a><a class="btn sm ${on === "h" ? "primary" : "ghost"}" href="#/hafiza">🧠 Hafıza</a></div>`;
 
 export async function compsView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;

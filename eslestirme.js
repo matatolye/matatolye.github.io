@@ -69,6 +69,7 @@ export async function eslestirmeTahta(ctx, id) {
   let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
   if (!S || S.sol?.length !== C.pairs.length) S = yeni();
   const kaydet = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
+  kaydet();   // yenilemede kart düzeni değişmesin
   const bitti = () => Object.keys(S.eslen).length === C.pairs.length;
 
   function draw() {
