@@ -3,7 +3,7 @@ import { fb } from "./fb.js";
 import { kesView, bankaView, dizinView } from "./soru.js";
 import { testsView, builderView } from "./test.js";
 import { compsView, compBuilder, boardView, joinView } from "./yarisma.js";
-import { jeopardyView, jeopardyBuilder } from "./jeopardy.js";
+import { jeopardyView, jeopardyBuilder, jeopardyTahta } from "./jeopardy.js";
 import { odevOgrenciView, odevListeView, odevSonucView } from "./odev.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
@@ -181,6 +181,7 @@ async function route() {
   if (h.startsWith("/test/")) return builderView(ctx, decodeURIComponent(h.slice(6)));
   if (h === "/yarisma") return compsView(ctx);
   if (h === "/jeopardy") return jeopardyView(ctx);
+  if (h.startsWith("/jeopardy/") && h.endsWith("/tahta")) return jeopardyTahta(ctx, decodeURIComponent(h.slice(10, -6)));
   if (h.startsWith("/jeopardy/")) return jeopardyBuilder(ctx, decodeURIComponent(h.slice(10)));
   if (h === "/odevler") return odevListeView(ctx);
   if (h.startsWith("/odevler/")) return odevSonucView(ctx, decodeURIComponent(h.slice(9)));

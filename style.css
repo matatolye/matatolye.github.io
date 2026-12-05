@@ -329,3 +329,9 @@ body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
 .txtlist{display:flex;flex-wrap:wrap;gap:.3rem .8rem;margin:.4rem 0;font-size:.95rem}
 
 .jtab{border-collapse:collapse;min-width:900px}.jtab th,.jtab td{vertical-align:top;padding:.35rem .4rem;border-bottom:1px solid #e5e5e5;text-align:left}.jtab select{min-width:170px;max-width:230px}.jtab .check{white-space:nowrap}.jtab th select{font-size:.85rem}
+
+.jteams{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}.jtm{border:2px solid #ccc;border-radius:.6rem;padding:.4rem .8rem;background:#fff;font-size:1rem;display:flex;gap:.6rem;align-items:center}.jtm b{font-size:1.2rem}.jtm.sira{border-color:#1b7f5a;box-shadow:0 0 0 3px #1b7f5a33}
+.jkare{min-width:88px;min-height:56px;font-size:1.4rem;font-weight:700;border-radius:.5rem;border:1px solid #1b7f5a;background:#e9f6ef;cursor:pointer}.jkare.bos{background:#eee;border-color:#ddd;color:#999}
+.jcark{display:flex;gap:.6rem;justify-content:center;margin:.8rem 0}.jcark span{width:64px;height:64px;border-radius:50%;border:3px solid #ccc;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.2rem}.jcark span.on{background:#1b7f5a;color:#fff;border-color:#1b7f5a}
+.jtah-t th{font-size:.95rem}
+.jtah-t th{white-space:normal;max-width:180px;font-size:.85rem;line-height:1.25}

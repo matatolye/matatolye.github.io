@@ -47,7 +47,7 @@ export async function jeopardyBuilder(ctx, id) {
   }
 
   function draw() {
-    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🎯 Jeopardy kur</h1><div class=row><a class=btn href="#/jeopardy">Oyunlar</a><button class=btn id=save>💾 Kaydet</button></div></div>
+    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🎯 Jeopardy kur</h1><div class=row><a class=btn href="#/jeopardy">Oyunlar</a>${cid ? `<a class=btn href="#/jeopardy/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class=btn id=save>💾 Kaydet</button></div></div>
       ${oyunSekmeleri("j")}
       <label>Başlık<input id=jt value="${E(C.title)}" maxlength=80 placeholder="Örn. 9-A Mutlak Değer Jeopardy"></label>
       <div class=row><label>Yanlış cevap cezası<select id=jc>${CEZA.map(v => `<option value=${v} ${+C.ceza === v ? "selected" : ""}>${v ? "Kare puanının %" + v + "'i" : "Ceza yok"}</option>`).join("")}</select></label>
@@ -85,6 +85,116 @@ export async function jeopardyBuilder(ctx, id) {
       if (location.hash !== "#/jeopardy/" + cid) history.replaceState(null, "", "#/jeopardy/" + cid);
       toast("Jeopardy kaydedildi.");
     });
+  }
+
+  draw();
+}
+
+/* ====================== TAHTA (öğretmen, tek cihaz) ====================== */
+// Çark ağırlıkları: 1x en sık, 5x en nadir (gizli karedeki kat)
+export const KATLAR = [{ k: 1, w: 45 }, { k: 2, w: 30 }, { k: 3, w: 15 }, { k: 5, w: 10 }];
+export const BAHIS = [10, 25, 50, 100];
+const kat = () => { let r = Math.random() * KATLAR.reduce((t, x) => t + x.w, 0); for (const x of KATLAR) { if ((r -= x.w) < 0) return x.k; } return 1; };
+const yuvarla = n => Math.round(n);
+
+export async function jeopardyTahta(ctx, id) {
+  const { view, $, E, fb, uid, msg, toast } = ctx;
+  view.innerHTML = `<div class="card wide"><p class=mu>Yükleniyor…</p></div>`;
+  let C;
+  try { C = await fb.getComp(uid, id); } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
+  if (!C || C.tip !== "jeopardy") { view.innerHTML = `<div class=card><p class=err>Jeopardy bulunamadı.</p><a href="#/jeopardy">Oyunlar</a></div>`; return; }
+  const KEY = "jep_" + id;
+  const yeni = () => ({ teams: [{ ad: "Grup 1", puan: 0 }, { ad: "Grup 2", puan: 0 }], used: {}, turn: 0 });
+  let S; try { S = JSON.parse(localStorage.getItem(KEY)) || yeni(); } catch { S = yeni(); }
+  const kaydet = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
+  const imgs = {};
+  const img = async qid => imgs[qid] ??= (await fb.getQuestionImg(uid, qid).catch(() => null)) || "";
+  const tamam = () => C.cols.every(c => c.cells.every((h, r) => S.used[kk(c, r)]));
+  const kk = (c, r) => `${C.cols.indexOf(c)}:${r}`;
+
+  function puan(t) { return S.teams[t].puan; }
+
+  function draw() {
+    view.innerHTML = `<div class="board jtah">
+      <div class=bbar><div><a href="#/jeopardy" class="mu sm">← Oyunlar</a> <b class=btitle>${E(C.title)}</b></div>
+        <div class=row><button class="btn sm" id=gekle ${S.teams.length >= 8 ? "disabled" : ""}>＋ Grup</button><button class="btn sm ghost" id=gcik ${S.teams.length <= 2 ? "disabled" : ""}>− Grup</button><button class="btn sm ghost" id=sifirla>Sıfırla</button></div></div>
+      <div class=jteams>${S.teams.map((t, i) => `<button class="jtm ${i === S.turn ? "sira" : ""}" data-t="${i}" title="Adı değiştirmek için dokun">${E(t.ad)}<b>${t.puan}</b></button>`).join("")}</div>
+      <div style="overflow-x:auto"><table class="jtab jtah-t"><thead><tr><th></th>${C.cols.map(c => `<th>${E(etiket(c.kod, true) || "")}</th>`).join("")}</tr></thead>
+        <tbody>${DEGERLER.map((pts, r) => `<tr><th>${pts}</th>${C.cols.map(c => { const h = c.cells[r], u = S.used[kk(c, r)]; return `<td><button class="jkare ${u ? "bos" : ""}" data-c="${C.cols.indexOf(c)}" data-r="${r}" ${u ? "disabled" : ""}>${u ? "✓" : (h.gizli ? "🎲 " : "") + pts}</button></td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+      ${tamam() ? `<p class="hintbox">🏁 Tüm kareler açıldı. Sonuçlar yukarıda.</p>` : ""}</div>`;
+    bind();
+  }
+
+  function bind() {
+    view.querySelectorAll(".jkare").forEach(b => b.onclick = () => soru(+b.dataset.c, +b.dataset.r));
+    view.querySelectorAll(".jtm").forEach(b => b.onclick = () => {
+      const i = +b.dataset.t, ad = prompt("Grup adı:", S.teams[i].ad);
+      if (ad && ad.trim()) { S.teams[i].ad = ad.trim().slice(0, 24); kaydet(); draw(); }
+    });
+    $("#gekle").onclick = () => { S.teams.push({ ad: "Grup " + (S.teams.length + 1), puan: 0 }); kaydet(); draw(); };
+    $("#gcik").onclick = () => { if (S.teams.length > 2 && confirm("Son grup silinsin mi? Puanı da silinir.")) { S.teams.pop(); S.turn = Math.min(S.turn, S.teams.length - 1); kaydet(); draw(); } };
+    $("#sifirla").onclick = () => { if (confirm("Oyun baştan başlasın mı? Tüm puanlar sıfırlanır.")) { S = yeni(); kaydet(); draw(); } };
+  }
+
+  // Bir kare: (gizli ise bahis + çark) → soru → sonuç
+  async function soru(ci, r) {
+    const c = C.cols[ci], h = c.cells[r], q = h.qid;
+    const m = document.createElement("div"); m.className = "modal"; document.body.append(m);
+    const kapat = () => m.remove();
+    const adim1 = () => {
+      m.innerHTML = `<div class="mbox big"><div class=row><h3>${E(etiket(c.kod, true))} · ${h.pts} puan${h.gizli ? " · 🎲 Gizli kare" : ""}</h3><button class="btn ghost" id=mx>Kapat</button></div>
+        ${h.gizli ? `<p class=mu>Hangi grup bu kareyi seçti? Bahis tutarını seç; çark katı belirleyecek.</p>
+          <div class=row><label>Grup<select id=mg>${S.teams.map((t, i) => `<option value=${i} ${i === S.turn ? "selected" : ""}>${E(t.ad)} (${t.puan})</option>`).join("")}</select></label>
+          <label>Bahis (puanın %)<select id=mb>${BAHIS.map(v => `<option value=${v}>%${v}</option>`).join("")}</select></label></div>
+          <div class=row><button class="btn primary" id=mc>🎡 Çarkı çevir</button></div>` :
+          `<p class=mu>Soru açılıyor.</p><div class=row><button class="btn primary" id=mc>Soruyu göster</button></div>`}
+        <div id=mq></div></div>`;
+      m.querySelector("#mx").onclick = kapat;
+      m.querySelector("#mc").onclick = () => h.gizli ? cark() : soruGoster(null, 1);
+    };
+    // Çark: gizli karede bahis tutarı ve kat belirlenir
+    const cark = () => {
+      const g = +m.querySelector("#mg").value, pct = +m.querySelector("#mb").value;
+      const bahis = Math.max(0, yuvarla(Math.max(0, puan(g)) * pct / 100));
+      m.querySelector("#mc").disabled = true;
+      const chips = m.querySelector("#mq");
+      chips.innerHTML = `<div class=jcark>${KATLAR.map(x => `<span data-k="${x.k}">${x.k}x</span>`).join("")}</div><p class=mu id=mkat>Çark dönüyor…</p>`;
+      let n = 0; const tm = setInterval(() => { chips.querySelectorAll("[data-k]").forEach((el, i) => el.classList.toggle("on", i === n % KATLAR.length)); n++; }, 110);
+      setTimeout(() => {
+        clearInterval(tm);
+        const k = kat();
+        chips.querySelectorAll("[data-k]").forEach(el => el.classList.toggle("on", +el.dataset.k === k));
+        chips.querySelector("#mkat").innerHTML = `Kat: <b class=bigans>${k}x</b> · Bahis: <b>${bahis}</b> puan · Kazanırsa <b>+${bahis * k}</b>, kaybederse <b>−${bahis}</b>`;
+        soruGoster({ g, bahis, k }, null);
+      }, 1500);
+    };
+    // Soru görseli ve sonuç düğmeleri
+    const soruGoster = async (gz, _) => {
+      const mq = m.querySelector("#mq") || m.querySelector(".mbox");
+      const src = await img(q);
+      const secenek = gz ? [] : [];
+      mq.insertAdjacentHTML("beforeend", `<div class=prev><img src="${E(src)}" alt="soru" style="max-width:100%"></div>
+        <div class=row><label>${gz ? "Cevap veren: " + E(S.teams[gz.g].ad) : "Cevap veren grup"}${gz ? "" : `<select id=mv><option value="">— kimse bilemedi —</option>${S.teams.map((t, i) => `<option value=${i}>${E(t.ad)}</option>`).join("")}</select>`}</label></div>
+        <div class=row><button class="btn primary" id=dgr>✔ Doğru</button><button class="btn danger" id=ygr>✘ Yanlış</button><button class="btn ghost" id=bos>Kimse bilemedi</button></div>`);
+      const bitir = (sonuc) => {
+        const v = gz ? gz.g : (m.querySelector("#mv")?.value ?? "");
+        if (sonuc !== "bos" && v === "") return toast("Cevap veren grubu seç.", "err");
+        if (gz) {
+          if (sonuc === "dgr") S.teams[gz.g].puan += gz.bahis * gz.k;
+          if (sonuc === "ygr") S.teams[gz.g].puan -= gz.bahis;
+        } else if (v !== "") {
+          const t = +v;
+          if (sonuc === "dgr") S.teams[t].puan += h.pts;
+          if (sonuc === "ygr") S.teams[t].puan -= yuvarla(h.pts * (C.ceza || 0) / 100);
+        }
+        S.used[kk(c, r)] = true; S.turn = (S.turn + 1) % S.teams.length;
+        kaydet(); kapat(); draw();
+      };
+      m.querySelector("#dgr").onclick = () => bitir("dgr");
+      m.querySelector("#ygr").onclick = () => bitir("ygr");
+      m.querySelector("#bos").onclick = () => { if (gz) { S.used[kk(c, r)] = true; kaydet(); kapat(); draw(); } else bitir("bos"); };
+    };
+    adim1();
   }
 
   draw();
