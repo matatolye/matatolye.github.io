@@ -154,7 +154,7 @@ export function tahtaSonucu(fb, uid, tip, title, teams) {
 }
 
 /** Oyunlar sayfasının alt sekmeleri: Yarışma | Jeopardy */
-export const oyunSekmeleri = on => `<div class=row style="margin:.2rem 0 .8rem"><a class="btn sm ${on === "y" ? "primary" : "ghost"}" href="#/yarisma">🏆 Yarışma</a><a class="btn sm ${on === "j" ? "primary" : "ghost"}" href="#/jeopardy">🎯 Jeopardy</a><a class="btn sm ${on === "e" ? "primary" : "ghost"}" href="#/eslestirme">🔗 Eşleştirme</a><a class="btn sm ${on === "h" ? "primary" : "ghost"}" href="#/hafiza">🧠 Hafıza</a><a class="btn sm ${on === "k" ? "primary" : "ghost"}" href="#/kaydirma">🃏 Doğru/Yanlış</a></div>`;
+export const oyunSekmeleri = on => `<div class=row style="margin:.2rem 0 .8rem"><a class="btn sm ghost" href="#/oyunlar">← Oyunlar</a><a class="btn sm ${on === "y" ? "primary" : "ghost"}" href="#/yarisma">🏆 Yarışma</a><a class="btn sm ${on === "j" ? "primary" : "ghost"}" href="#/jeopardy">🎯 Jeopardy</a><a class="btn sm ${on === "e" ? "primary" : "ghost"}" href="#/eslestirme">🔗 Eşleştirme</a><a class="btn sm ${on === "h" ? "primary" : "ghost"}" href="#/hafiza">🧠 Hafıza</a><a class="btn sm ${on === "k" ? "primary" : "ghost"}" href="#/kaydirma">🃏 Doğru/Yanlış</a></div>`;
 
 export async function compsView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;

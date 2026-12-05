@@ -106,6 +106,19 @@ function homeView() {
   <div class=tiles>${tools.map(([i, t, d, href]) => href ? `<a class=tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>` : `<div class="tile soon"><div class=ic>${i}</div><b>${t}</b><p>${d}</p><span class=chip>Yakında</span></div>`).join("")}</div>`, true);
 }
 
+function oyunlarView() {
+  const oyunlar = [
+    ["🏆", "Yarışma", "Grup ya da bireysel, QR ile katılımlı canlı sınıf yarışması.", "#/yarisma"],
+    ["🎯", "Jeopardy", "Kategoriler ve puan değerli kareler; tahtada gruplar sırayla açar.", "#/jeopardy"],
+    ["🔗", "Eşleştirme", "Terim-tanım ya da işlem-sonuç çiftlerini sırayla eşleştirin.", "#/eslestirme"],
+    ["🧠", "Hafıza", "Kartları açıp aynı çiftleri bulun, eşleşen çift puan kazandırır.", "#/hafiza"],
+    ["🃏", "Doğru mu, Yanlış mı?", "İfadeleri sınıfla birlikte çözün; süre, oy ve açıklama ile.", "#/kaydirma"]
+  ];
+  view.innerHTML = shell(`<h1>🎮 Oyunlar</h1>
+  <p class=mu>Bir oyun seçin. Oyunu kurmak, tahtada oynamak ve geçmiş sonuçları görmek için ilgili sayfaya geçersiniz.</p>
+  <div class=tiles>${oyunlar.map(([i, t, d, href]) => `<a class=tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>`).join("")}</div>`, true);
+}
+
 async function adminView() {
   view.innerHTML = shell(`<h1>Yönetici paneli</h1><div class=tabs><button class="tab on" data-t=pending>Bekleyen başvurular</button><button class=tab data-t=all>Tüm öğretmenler</button></div><div id=list class=mu>Yükleniyor…</div>`, true);
   let tab = "pending";
@@ -148,7 +161,7 @@ function kvkkView() {
 function nav() {
   const n = $("#nav");
   if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/yarisma">Oyunlar</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/oyunlar">Oyunlar</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
   $("#logout").onclick = logout;
 }
 
@@ -182,6 +195,7 @@ async function route() {
   if (h === "/konular") return dizinView(ctx);
   if (h === "/test") return testsView(ctx);
   if (h.startsWith("/test/")) return builderView(ctx, decodeURIComponent(h.slice(6)));
+  if (h === "/oyunlar") return oyunlarView();
   if (h === "/yarisma") return compsView(ctx);
   if (h === "/jeopardy") return jeopardyView(ctx);
   if (h.startsWith("/jeopardy/") && h.endsWith("/tahta")) return jeopardyTahta(ctx, decodeURIComponent(h.slice(10, -6)));
