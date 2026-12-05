@@ -99,7 +99,7 @@ function homeView() {
     ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
     ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
     ["📝", "Test oluşturucu", "A4 test kâğıdı, A/B kitapçık ve cevap anahtarını PDF olarak hazırla.", "#/test"],
-    ["🏆", "Yarışma modu", "Grup ya da bireysel, QR ile katılımlı canlı sınıf yarışması.", "#/yarisma"]
+    ["🎮", "Oyunlar", "Yarışma, Jeopardy, eşleştirme, hafıza ve doğru mu yanlış mı oyunları.", "#/oyunlar"]
   ];
   view.innerHTML = shell(`<h1>Hoş geldin, ${E(profile?.name || user.email)}</h1>
   <p class=mu>${E(profile?.school || "")}</p>
