@@ -1,13 +1,14 @@
 // MatAtölye · 2. adım: kesme aracı ve soru bankam
 import { openFile, cutRegion, encode, thumb } from "./pdfmotor.js";
 import { KONU, SINIFLAR, etiket, oner, seciciHTML, seciciBagla, durum, bul } from "./konular.js";
+import { manuelForm } from "./manuel.js";
 
 const LEVELS = [["kolay", "Kolay"], ["orta", "Orta"], ["zor", "Zor"]];
 const LV = Object.fromEntries(LEVELS);
 // Soru türleri: çoktan seçmeli (varsayılan), doğru/yanlış (D/Y), boşluk doldurma (yazılı cevap)
-const TUR = { coktan: "Çoktan seçmeli", dy: "Doğru / Yanlış", bosluk: "Boşluk doldurma" };
+const TUR = { coktan: "Çoktan seçmeli", dy: "Doğru / Yanlış", bosluk: "Boşluk doldurma", acik: "Açık uçlu" };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const secenek = tur => tur === "dy" ? ["D", "Y"] : tur === "bosluk" ? [] : ["A", "B", "C", "D", "E"];
+const secenek = tur => tur === "dy" ? ["D", "Y"] : (tur === "bosluk" || tur === "acik") ? [] : ["A", "B", "C", "D", "E"];
 const cevapHTML = (tur, ans, id) => tur === "bosluk"
   ? `<input id=${id} class=ansin maxlength=60 placeholder="Doğru cevap (ör. 12)" value="${esc(ans)}">`
   : `<div class="seg ans" id=${id}>${secenek(tur).map(c => `<button data-a=${c} class="${ans === c ? "on" : ""}">${c}</button>`).join("")}</div>`;
@@ -223,10 +224,11 @@ export function kesView(ctx) {
 /* ====================== SORU BANKAM ====================== */
 export async function bankaView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
-  view.innerHTML = `<div class="card full"><div class=row><h1>🗂️ Soru bankam</h1><a class="btn primary" href="#/kes">✂️ Yeni soru kes</a></div>
+  view.innerHTML = `<div class="card full"><div class=row><h1>🗂️ Soru bankam</h1><span class=row><button class="btn" id=elle>✍️ Elle soru ekle</button><a class="btn primary" href="#/kes">✂️ Yeni soru kes</a></span></div>
     <div id=bank class=mu>Yükleniyor…</div></div>`;
   let all;
   try { all = await fb.listQuestions(uid); } catch (e) { $("#bank").innerHTML = `<p class=err>${E(msg(e))}</p>`; return; }
+  $("#elle").onclick = async () => { const q = await manuelForm(ctx, { st: store.get("kg", "") ? { g: store.get("kg", "") } : {} }); if (q && !q.tmp) { all.unshift({ ...q, createdAt: { seconds: Math.floor(Date.now() / 1000) } }); draw(); } };
   // Süzgeç: sınıf → tema → alt başlık (TYMM), "yok" = konusu atanmamış sorular
   const F = Object.assign({ g: "", t: "", a: "", yok: false, level: "" }, store.get("fK", {}));
   let bulk = null; // toplu konu atama: seçilen soru kimlikleri

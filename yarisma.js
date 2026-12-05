@@ -1,6 +1,7 @@
 // MatAtölye · 4. adım: yarışma modu (kurulum, tahta, öğrenci/grup telefonu)
 import { QR } from "./qr.js";
 import { makePdf } from "./pdfyaz.js";
+import { manuelForm, soruEkleSecimi } from "./manuel.js";
 
 const L5 = "ABCDE";
 const SPD = [15, 10, 5];
@@ -229,7 +230,7 @@ export async function compBuilder(ctx, id) {
         else if (d.l != null && +d.l > 0) { read(); [S.qs[+d.l - 1], S.qs[+d.l]] = [S.qs[+d.l], S.qs[+d.l - 1]]; draw(); }
         else if (d.r != null && +d.r < S.qs.length - 1) { read(); [S.qs[+d.r + 1], S.qs[+d.r]] = [S.qs[+d.r], S.qs[+d.r + 1]]; draw(); }
         else if (d.x != null) { read(); S.qs.splice(+d.x, 1); draw(); }
-        else if (d.add != null) { read(); picker(s); }
+        else if (d.add != null) { read(); soruEkleSecimi(E, () => picker(s), async () => { const q = await manuelForm(ctx, { st: {} }); if (!q) return; bank.unshift(q); byId[q.id] = q; if (q.tur && q.tur !== "coktan") toast("Bu soru bankaya eklendi; yarışmada şimdilik yalnızca çoktan seçmeli sorular oynanır.", "err"); else { S.qs.push(q.id); draw(); } }); }
       };
     });
     $("#addst").onclick = () => { read(); const n = C.stages.length + 1; C.stages.push({ name: n + ". Aşama", pts: 100 * n, time: C.flow === "soru" ? 30 : 8, qs: [] }); draw(); };
@@ -283,7 +284,7 @@ export async function compBuilder(ctx, id) {
     // Görseller aynı anda (paralel) indirilir; tek tek beklemekten çok daha hızlı
     for (let s = 0; s < st.length; s++) for (let i = 0; i < st[s].qs.length; i++) {
       const q = byId[st[s].qs[i]]; key[kOf(s, i)] = q.answer;
-      jobs.push(fb.getQuestionImg(uid, q.id).catch(() => null).then(img => (step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h }))));
+      jobs.push((q.tmpImg ? Promise.resolve(q.tmpImg) : fb.getQuestionImg(uid, q.id)).catch(() => null).then(img => (step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h }))));
     }
     await Promise.all(jobs); mark("indir");
     const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,

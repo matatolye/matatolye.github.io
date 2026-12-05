@@ -4,10 +4,10 @@ import { QR } from "./qr.js";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const fmt = ms => new Date(ms).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
 const loc = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); // datetime-local değeri
-const SECENEK = { dy: ["D", "Y"], bosluk: [], coktan: ["A", "B", "C", "D", "E"] };
+const SECENEK = { dy: ["D", "Y"], bosluk: [], acik: [], coktan: ["A", "B", "C", "D", "E"] };
 const norm = s => String(s ?? "").trim().toLocaleLowerCase("tr-TR").replace(/\s+/g, "");
 // true: doğru, false: yanlış, null: cevap anahtarında cevap yok (puanlanmaz)
-const dogruMu = (tur, verilen, cevap) => !cevap ? null : tur === "bosluk" ? norm(verilen) === norm(cevap) : String(verilen ?? "") === String(cevap);
+const dogruMu = (tur, verilen, cevap) => !cevap || tur === "acik" ? null : tur === "bosluk" ? norm(verilen) === norm(cevap) : String(verilen ?? "") === String(cevap);
 const GORUNUM = { yok: "Sonuç gösterilmesin", puan: "Sadece puanı göster", dogru: "Puanı ve doğru cevapları göster" };
 const linkOf = id => `${location.href.split("#")[0]}#/odev/${id}`;
 const karisik = n => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -138,7 +138,7 @@ export async function odevOgrenciView(ctx, id) {
     const son = Math.min(bit, o.sure ? s.t0 + o.sure * 60000 : bit);
     kutu(`<div class=row><h2>${E(o.title)}</h2><b id=okal class=mu></b></div><p class="mu sm">${E(s.ad)}</p>
       <div class=odevlist>${s.sira.map((i, n) => `<div class=oq><div class=ono>${n + 1}.</div>${sorular[i]?.img ? `<img src="${E(sorular[i].img)}" alt="">` : ""}
-        ${sorular[i]?.tur === "bosluk" ? `<input class=ansin data-i="${i}" maxlength=60 placeholder="Cevabın" value="${E(s.c[i] || "")}">`
+        ${(sorular[i]?.tur === "bosluk" || sorular[i]?.tur === "acik") ? `<input class=ansin data-i="${i}" maxlength=60 placeholder="Cevabın" value="${E(s.c[i] || "")}">`
           : `<div class="seg ans" data-i="${i}">${(SECENEK[sorular[i]?.tur] || SECENEK.coktan).map(c => `<button data-a="${c}" class="${s.c[i] === c ? "on" : ""}">${c}</button>`).join("")}</div>`}</div>`).join("")}</div>
       <div class=row style="margin-top:14px"><button class="btn primary" id=oteslim>Teslim et</button></div>`);
     const cur = () => oku();
