@@ -110,7 +110,7 @@ export function manuelForm(ctx, opts = {}) {
         const c = soruCiz(d);
         const big = encode(c), th = thumb(c);
         const kod = st.a || st.t || "";
-        const meta = { thumb: th, w: big.w, h: big.h, answer, tur: t, kod, topic: etiket(kod, true), grade: st.g ? String(st.g) : "", level: m.querySelector("#mlv").value, source: "Elle yazıldı", page: null, no: null, manual: true };
+        const meta = { thumb: th, w: big.w, h: big.h, answer, tur: t, kod, topic: etiket(kod, true), grade: st.g ? String(st.g) : "", level: m.querySelector("#mlv").value, source: "Elle yazıldı", page: null, no: null, manual: true, metin: d.metin, secenekler: d.secenekler };
         const kaydet = m.querySelector("#mbk").checked;
         let id;
         if (kaydet) id = await fb.addQuestion(uid, meta, big.img);
