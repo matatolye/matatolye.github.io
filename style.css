@@ -323,3 +323,7 @@ body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
 .okc{color:#1b7a43;font-weight:800}.noc{color:var(--no,#c0392b);font-weight:800}
 
 .dz,.dzt{margin:.35rem 0}.dz>summary,.dzt>summary{cursor:pointer;padding:.45rem .2rem}.dza{margin:.2rem 0 .6rem 1.2rem;padding:0;line-height:1.6}
+
+.txa{width:100%;font-size:1.05rem;padding:.6rem .7rem;border-radius:.5rem;border:1px solid var(--line,#ccc);box-sizing:border-box;margin:.4rem 0}
+.mk.pend{background:#fff6dc;border-color:#d9a400}
+.txtlist{display:flex;flex-wrap:wrap;gap:.3rem .8rem;margin:.4rem 0;font-size:.95rem}

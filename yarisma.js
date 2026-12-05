@@ -9,6 +9,13 @@ const SITE = () => location.href.split("#")[0];
 const joinURL = code => `${SITE()}#/katil/${code}`;
 const now = () => Date.now();
 const kOf = (s, i) => `${s}_${i}`;
+// Soru türü yardımcıları: türler yalnızca canlı yarışmanın "types" haritasında tutulur (yoksa çoktan seçmeli)
+const tipOf = (L, k) => L?.types?.[k] || "coktan";
+const TXT = t => t === "bosluk" || t === "acik";                      // yazılı cevap
+const OPTS = (t, n) => t === "dy" ? ["D", "Y"] : L5.slice(0, n).split(""); // seçenek harfleri
+const normT = v => String(v ?? "").toLocaleLowerCase("tr-TR").replace(/\s+/g, "").replace(",", ".");
+const cevapGoster = (t, a) => t === "dy" ? ({ D: "Doğru", Y: "Yanlış" }[a] || a) : a;
+const gecerliCevap = (L, k, a) => TXT(tipOf(L, k)) ? typeof a === "string" && a.trim().length > 0 : OPTS(tipOf(L, k), L.choices).includes(a);
 const fmtT = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 const clean = v => String(v ?? "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
 const hintCost = (pts, w) => Math.round(pts * (w === 3 ? 0.35 : 0.25));
@@ -59,14 +66,18 @@ export function computeScores(live, key, B, players) {
     for (let i = 0; i < S.n; i++) {
       const k = kOf(s, i), correct = [];
       ids.forEach(id => {
-        const a = B.ans[id]?.[k], ov = B.ov[id]?.[k];
-        const ok = ov != null ? ov : (a != null && a === key[k]);
+        const a = B.ans[id]?.[k], ov = B.ov[id]?.[k], t = live.types?.[k] || "coktan";
+        let auto = false, pend = false;
+        if (t === "acik") { auto = !!key[k] && a != null && normT(a) === normT(key[k]); pend = !auto && a != null && ov == null; }
+        else if (t === "bosluk") auto = a != null && normT(a) === normT(key[k]);
+        else auto = a != null && a === key[k];
+        const ok = ov != null ? ov : auto;
         const w = B.wheel[id]?.[s], hn = B.hint[id]?.[k] ? 1 : 0;
         let hc = 0; if (hn) hc = B.free[id]?.[s] === k ? 0 : hintCost(S.pts, w);
         let p = -hc;
         if (ok) { p += S.pts; if (a != null) correct.push(id); }
-        else if (a != null) p -= Math.round(S.pts * (live.penalty || 0) / 100);
-        out[id].per[k] = { a: a ?? null, ok: !!ok, pts: p, hint: hn, spd: 0 };
+        else if (a != null && !pend) p -= Math.round(S.pts * (live.penalty || 0) / 100);
+        out[id].per[k] = { a: a ?? null, ok: !!ok, pts: p, hint: hn, spd: 0, pend };
         out[id].tot += p;
       });
       if (live.speed) correct.sort((x, y) => (B.arr[x]?.[k] || 0) - (B.arr[y]?.[k] || 0)).slice(0, 3).forEach((id, r) => { out[id].per[k].spd = SPD[r]; out[id].per[k].pts += SPD[r]; out[id].tot += SPD[r]; });
@@ -230,7 +241,7 @@ export async function compBuilder(ctx, id) {
         else if (d.l != null && +d.l > 0) { read(); [S.qs[+d.l - 1], S.qs[+d.l]] = [S.qs[+d.l], S.qs[+d.l - 1]]; draw(); }
         else if (d.r != null && +d.r < S.qs.length - 1) { read(); [S.qs[+d.r + 1], S.qs[+d.r]] = [S.qs[+d.r], S.qs[+d.r + 1]]; draw(); }
         else if (d.x != null) { read(); S.qs.splice(+d.x, 1); draw(); }
-        else if (d.add != null) { read(); soruEkleSecimi(E, () => picker(s), async () => { const q = await manuelForm(ctx, { st: {} }); if (!q) return; bank.unshift(q); byId[q.id] = q; if (q.tur && q.tur !== "coktan") toast("Bu soru bankaya eklendi; yarışmada şimdilik yalnızca çoktan seçmeli sorular oynanır.", "err"); else { S.qs.push(q.id); draw(); } }); }
+        else if (d.add != null) { read(); soruEkleSecimi(E, () => picker(s), async () => { const q = await manuelForm(ctx, { st: {} }); if (!q) return; bank.unshift(q); byId[q.id] = q; S.qs.push(q.id); draw(); }); }
       };
     });
     $("#addst").onclick = () => { read(); const n = C.stages.length + 1; C.stages.push({ name: n + ". Aşama", pts: 100 * n, time: C.flow === "soru" ? 30 : 8, qs: [] }); draw(); };
@@ -246,12 +257,12 @@ export async function compBuilder(ctx, id) {
     const topics = [...new Set(bank.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
     const dr = () => {
       const list = bank.filter(q => !F.topic || q.topic === F.topic);
-      const ok = q => q.answer && (!q.tur || q.tur === "coktan");
+      const ok = q => q.answer || q.tur === "acik";
       m.innerHTML = `<div class="mbox big"><div class=row><h3>${E(S.name)} · soru seç</h3><button class="btn primary" id=pk>Tamam (${S.qs.length})</button></div>
         <label>Konu<select id=pt><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
         ${bank.length ? "" : `<p class=mu>Bankan boş. Önce <a href="#/kes">kesme aracıyla</a> soru kes.</p>`}
         <div class=rnd><span>🎲 Konudan rastgele:</span><input id=rn type=number min=1 max=50 value=5 style="width:64px"> soru <button class="btn sm" id=rgo>Çek</button> <span class="mu sm">(Yukarıdaki konu seçilmişse yalnızca o konudan; boş seçili alanda her konudan)</span></div>
-        <div class="qgrid pick">${list.map(q => { const n = S.qs.indexOf(q.id) + 1, other = !n && used.has(q.id); return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${ok(q) ? "" : `disabled title='${q.answer ? "Yarışma yalnızca çoktan seçmeli soruları alır" : "Cevabı işaretlenmemiş"}'`}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`; }).join("")}</div></div>`;
+        <div class="qgrid pick">${list.map(q => { const n = S.qs.indexOf(q.id) + 1, other = !n && used.has(q.id); return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${ok(q) ? "" : `disabled title='Cevabı işaretlenmemiş'`}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`; }).join("")}</div></div>`;
       m.querySelector("#pt").onchange = e => { F.topic = e.target.value; dr(); };
       m.querySelector("#pk").onclick = () => { m.remove(); draw(); };
       m.querySelector("#rgo").onclick = () => {
@@ -271,7 +282,7 @@ export async function compBuilder(ctx, id) {
     read();
     const st = C.stages.filter(S => S.qs.length);
     if (!st.length) return toast("Önce en az bir aşamaya soru ekle.", "err");
-    if (st.some(S => S.qs.some(q => !byId[q].answer))) return toast("Cevabı işaretlenmemiş sorular var.", "err");
+    if (st.some(S => S.qs.some(q => !byId[q].answer && byId[q].tur !== "acik"))) return toast("Cevabı işaretlenmemiş sorular var.", "err");
     // Hangi adımın ne kadar sürdüğünü ölç (tahtada küçük yazıyla gösterilir)
     const btn = $("#live"), tm = [], t0 = now(); let tp = t0;
     const step = (txt) => { btn.textContent = txt; };
@@ -284,12 +295,13 @@ export async function compBuilder(ctx, id) {
     // Görseller aynı anda (paralel) indirilir; tek tek beklemekten çok daha hızlı
     for (let s = 0; s < st.length; s++) for (let i = 0; i < st[s].qs.length; i++) {
       const q = byId[st[s].qs[i]]; key[kOf(s, i)] = q.answer;
-      jobs.push((q.tmpImg ? Promise.resolve(q.tmpImg) : fb.getQuestionImg(uid, q.id)).catch(() => null).then(img => (step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h }))));
+      jobs.push((q.tmpImg ? Promise.resolve(q.tmpImg) : fb.getQuestionImg(uid, q.id)).catch(() => null).then(img => (step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h, tur: q.tur || "coktan" }))));
     }
     await Promise.all(jobs); mark("indir");
+    const types = Object.fromEntries(qs.map(x => [x.k, x.tur]));
     const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,
       stages: st.map(S => ({ name: S.name, n: S.qs.length, pts: S.pts, time: S.time * (C.flow === "soru" ? 1000 : 60000) })),
-      phase: "ready", st: 0, qi: 0, run: false, left: 0, roster: {}, res: {}, rev: 0, compId };
+      phase: "ready", st: 0, qi: 0, run: false, left: 0, roster: {}, res: {}, rev: 0, compId, types };
     live.left = live.stages[0].time;
     step("3/3 Canlı yarışma kuruluyor…");
     // Kodun boş olup olmadığını ayrıca sormuyoruz (yavaş bir okuma); başkasına aitse kurallar reddeder, yeni kodla tekrar dener
@@ -404,7 +416,7 @@ export async function boardView(ctx, code) {
     list.forEach(p => {
       if (!act.has(p.id)) return;
       for (const [k, a] of Object.entries(p.a || {})) {
-        if (B.ans[p.id]?.[k] != null || !open.has(k) || !L5.slice(0, L.choices).includes(a)) continue;
+        if (B.ans[p.id]?.[k] != null || !open.has(k) || !gecerliCevap(L, k, a)) continue;
         (B.ans[p.id] ??= {})[k] = a; (B.arr[p.id] ??= {})[k] = t; dirty = true;
       }
       if (L.phase === "run" && (L.run || closing) && !B.first?.[wkey()] && win().every(k => B.ans[p.id]?.[k] != null)) {
@@ -412,7 +424,7 @@ export async function boardView(ctx, code) {
         pub({ first: { ...(L.first || {}), [wkey()]: p.id } });
       }
       for (const k of Object.keys(p.h || {})) {
-        if (!L.hint || B.hint[p.id]?.[k] || !open.has(k) || B.ans[p.id]?.[k] != null) continue;
+        if (!L.hint || tipOf(L, k) !== "coktan" || B.hint[p.id]?.[k] || !open.has(k) || B.ans[p.id]?.[k] != null) continue;
         const wrong = L5.slice(0, L.choices).split("").filter(c => c !== key[k]).sort(() => Math.random() - .5).slice(0, 2).sort();
         (B.hint[p.id] ??= {})[k] = wrong; const s = +k.split("_")[0];
         if (B.wheel[p.id]?.[s] === 1 && !(B.free[p.id] ??= {})[s]) B.free[p.id][s] = k;
@@ -526,16 +538,16 @@ export async function boardView(ctx, code) {
       const k = win();
       const done = p => k.filter(x => B.ans[p.id]?.[x] != null).length;
       m.innerHTML = `<div class=brun><div class=btrow><div class=btime><span id=bt class="${L.run ? "" : "paused"}">${fmtT(leftMs())}</span>${L.run ? "" : "<small>⏸ duraklatıldı</small>"}</div><h2>${E(S().name)}${L.flow === "soru" ? ` · Soru ${L.qi + 1} / ${S().n}` : ` · ${S().n} soru`}</h2></div>
-        ${L.flow === "soru" ? `<div class=bq><img src="${E(qimg[k[0]]?.img || "")}" alt=""><div class=bopts>${L5.slice(0, L.choices).split("").map(c => `<span>${c}</span>`).join("")}</div></div>` : ""}
+        ${L.flow === "soru" ? `<div class=bq><img src="${E(qimg[k[0]]?.img || "")}" alt="">${TXT(tipOf(L, k[0])) ? `<span class=mu>✎ Yazılı cevap</span>` : `<div class=bopts>${OPTS(tipOf(L, k[0]), L.choices).map(c => `<span>${c}</span>`).join("")}</div>`}</div>` : ""}
         ${L.kind === "grup" ? gcards() : ""}<div class=gstat ${L.kind === "grup" ? "hidden" : ""}>${act.map(p => `<div class="gs ${online(p) ? "" : "off"}" ${L.kind === "grup" ? `style="--c:${GCOL[p.slot % 8]}"` : ""}><b>${E(nm(p))}</b><em class="pres ${online(p) ? "y" : "n"}">${presTxt(p)}</em><span>${done(p) === k.length ? "Hepsi kilitli 🔒" : done(p) ? `${done(p)}/${k.length} kilitli` : B.wheel[p.id]?.[L.st] != null && !done(p) ? "🎡 çevirdi" : "düşünüyor…"}</span><div class=dots>${k.map(x => `<i class="${B.ans[p.id]?.[x] != null ? "lk" : ""} ${B.hint[p.id]?.[x] ? "hn" : ""}"></i>`).join("")}</div></div>`).join("")}</div></div>`;
     } else if (L.phase === "reveal") {
       const ks = win(), sc = computeScores(L, key, B, act);
       const rows = Math.ceil(ks.length / Math.min(ks.length, 3));
       m.innerHTML = `<div class=brev style="--cols:${Math.min(ks.length, 3)};--rows:${rows}"><div class=revl><h2>✅ Çözüm · ${E(S().name)}${L.flow === "soru" ? ` · Soru ${L.qi + 1}` : ""}</h2>
         <div class=solgrid>${ks.map(k => { const cnt = {}; act.forEach(p => { const a = B.ans[p.id]?.[k]; if (a) cnt[a] = (cnt[a] || 0) + 1; }); const mx = Math.max(1, ...Object.values(cnt));
-          return `<div class=sol><img src="${E(qimg[k]?.img || "")}" alt=""><div class=dist>${L5.slice(0, L.choices).split("").map(c => `<div class="${c === key[k] ? "ok" : ""}"><span>${c}</span><i style="height:calc(${(cnt[c] || 0) / mx} * var(--bh) + 4px)"></i><small>${cnt[c] || 0}</small></div>`).join("")}</div>
-          <p class=dc>Doğru cevap: <b class=bigans>${key[k]}</b></p>
-          <div class=marks>${act.map(p => { const o = sc[p.id].per[k]; return `<button class="mk ${o.ok ? "ok" : o.a ? "no" : "nil"}" data-p="${E(p.id)}" data-k=${k} title="Değiştirmek için dokun">${E(nm(p))}: ${o.a || "—"} ${o.ok ? "✔" : "✘"} <b>${o.pts > 0 ? "+" : ""}${o.pts}</b>${o.spd ? ` ⚡` : ""}${o.hint ? " 💡" : ""}</button>`; }).join("")}</div></div>`; }).join("")}</div>
+          return `<div class=sol><img src="${E(qimg[k]?.img || "")}" alt="">${TXT(tipOf(L, k)) ? `<div class=txtlist>${act.map(p => B.ans[p.id]?.[k] != null ? `<span>${E(nm(p))}: <b>${E(B.ans[p.id][k])}</b></span>` : "").join("")}</div>` : ""}<div class=dist>${(TXT(tipOf(L, k)) ? [] : OPTS(tipOf(L, k), L.choices)).map(c => `<div class="${c === key[k] ? "ok" : ""}"><span>${c}</span><i style="height:calc(${(cnt[c] || 0) / mx} * var(--bh) + 4px)"></i><small>${cnt[c] || 0}</small></div>`).join("")}</div>
+          <p class=dc>${tipOf(L, k) === "acik" && !key[k] ? "Model cevap yok · öğretmen değerlendirir" : `Doğru cevap: <b class=bigans>${E(cevapGoster(tipOf(L, k), key[k]))}</b>`}</p>
+          <div class=marks>${act.map(p => { const o = sc[p.id].per[k]; return `<button class="mk ${o.pend ? "pend" : o.ok ? "ok" : o.a ? "no" : "nil"}" data-p="${E(p.id)}" data-k=${k} title="Değiştirmek için dokun">${E(nm(p))}: ${E(o.a || "—")} ${o.pend ? "⏳" : o.ok ? "✔" : "✘"} <b>${o.pts > 0 ? "+" : ""}${o.pts}</b>${o.spd ? ` ⚡` : ""}${o.hint ? " 💡" : ""}</button>`; }).join("")}</div></div>`; }).join("")}</div>
         </div><div class=revr>${scoreTable(true)}</div></div>`;
       m.querySelectorAll(".mk").forEach(b => b.onclick = () => {
         const p = b.dataset.p, k = b.dataset.k, cur = sc[p].per[k].ok;
@@ -690,8 +702,8 @@ export async function joinView(ctx, codeIn) {
     const q = qs?.[k];
     return `<div class="pq ${locked ? "locked" : ""}" data-k=${k}><div class=pqh><b>${+k.split("_")[1] + 1}. soru</b>${locked ? `<span class=lk>🔒 ${locked}</span>` : ""}</div>
       ${q ? `<img src="${E(q.img)}" alt="soru">` : `<p class=mu>Soru yükleniyor…</p>`}
-      <div class=popts>${L5.slice(0, L.choices).split("").map(c => `<button data-c=${c} class="${(locked || sel[k]) === c ? "on" : ""}" ${locked || elim.includes(c) || !canAns() ? "disabled" : ""}>${c}</button>`).join("")}</div>
-      ${locked ? "" : `<div class=pqa>${L.hint ? (P?.h?.[k] ? (elim.length ? `<span class=mu>💡 ${elim.join(", ")} elendi</span>` : `<span class=mu>💡 İpucu bekleniyor…</span>`) : `<button class="btn sm" data-hint ${canAns() ? "" : "disabled"}>💡 Yarı yarıya (${hintTxt})</button>`) : "<span></span>"}
+      ${TXT(tipOf(L, k)) ? `<input class=txa data-tx="${k}" maxlength=120 placeholder="Cevabını yaz" value="${E(locked || sel[k] || "")}" ${locked || !canAns() ? "disabled" : ""}>` : `<div class=popts>${OPTS(tipOf(L, k), L.choices).map(c => `<button data-c=${c} class="${(locked || sel[k]) === c ? "on" : ""}" ${locked || elim.includes(c) || !canAns() ? "disabled" : ""}>${c}</button>`).join("")}</div>`}
+      ${locked ? "" : `<div class=pqa>${L.hint && tipOf(L, k) === "coktan" ? (P?.h?.[k] ? (elim.length ? `<span class=mu>💡 ${elim.join(", ")} elendi</span>` : `<span class=mu>💡 İpucu bekleniyor…</span>`) : `<button class="btn sm" data-hint ${canAns() ? "" : "disabled"}>💡 Yarı yarıya (${hintTxt})</button>`) : "<span></span>"}
         <button class="btn primary" data-lock ${sel[k] && canAns() ? "" : "disabled"}>🔒 Kilitle</button></div>`}</div>`;
   }
   function draw() {
@@ -719,6 +731,7 @@ export async function joinView(ctx, codeIn) {
   function bindPlay() {
     const sp = $("#spin"); if (sp) sp.onclick = async () => { sp.disabled = true; try { await fb.updatePlayer(code, pid, { ["spin." + L.st]: true }); P.spin = { ...P.spin, [L.st]: true }; draw(); } catch (e) { toast(msg(e), "err"); sp.disabled = false; } };
     const rn = $("#rn"); if (rn) rn.onclick = async () => { const name = clean($("#jn").value); try { await fb.updatePlayer(code, pid, { name }); P.name = name; $("#jn").blur(); toast("Grup adı kaydedildi."); draw(); } catch (e) { toast(msg(e), "err"); } };
+    root.querySelectorAll(".txa").forEach(inp => { inp.oninput = () => { const k = inp.dataset.tx; sel[k] = inp.value.trim(); const lk = inp.closest(".pq")?.querySelector("[data-lock]"); if (lk) lk.disabled = !sel[k] || !canAns(); }; });
     root.querySelectorAll(".pq").forEach(el => {
       const k = el.dataset.k;
       el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { sel[k] = b.dataset.c; draw(); });
