@@ -114,9 +114,7 @@ function oyunlarView() {
     ["🧠", "Hafıza", "Kartları açıp aynı çiftleri bulun, eşleşen çift puan kazandırır.", "#/hafiza"],
     ["🃏", "Doğru mu, Yanlış mı?", "İfadeleri sınıfla birlikte çözün; süre, oy ve açıklama ile.", "#/kaydirma"]
   ];
-  view.innerHTML = shell(`<h1>🎮 Oyunlar</h1>
-  <p class=mu>Bir oyun seçin. Oyunu kurmak, tahtada oynamak ve geçmiş sonuçları görmek için ilgili sayfaya geçersiniz.</p>
-  <div class=tiles>${oyunlar.map(([i, t, d, href]) => `<a class=tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>`).join("")}</div>`, true);
+  view.innerHTML = shell(`<div class=oyun-tiles>${oyunlar.map(([i, t, d, href]) => `<a class=oyun-tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>`).join("")}</div>`, true);
 }
 
 async function adminView() {
