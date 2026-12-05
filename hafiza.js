@@ -1,6 +1,6 @@
 // MatAtölye · Hafıza kartları: kartlar kapalı başlar; sıradaki grup iki kart açar.
 // Eşleşirse puan alır ve devam eder; eşleşmezse kartlar kapanır ve sıra geçer.
-import { oyunSekmeleri } from "./yarisma.js";
+import { oyunSekmeleri, tahtaSonucu } from "./yarisma.js";
 
 export const CIFT_MAX = 8;          // 8 çift = 16 kart (tahtada 4 sütun)
 export const PUAN_SECENEK = [5, 10, 20];
@@ -73,6 +73,7 @@ export async function hafizaTahta(ctx, id) {
 
   function draw() {
     if (bitti()) {
+      if (!S.kayit) { S.kayit = true; kaydet(); tahtaSonucu(fb, uid, "Hafıza", C.title, S.teams); }
       const sirali = S.teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.puan - a.puan);
       view.innerHTML = `<div class="board"><div class=bbar><div><a href="#/hafiza" class="mu sm">← Oyunlar</a> <b class=btitle>${E(C.title)}</b></div></div>
         <div class="drop"><h2>🏁 Bitti</h2>${sirali.map((t, k) => `<p><b>${["🥇", "🥈", "🥉"][k] || ""} ${E(t.ad)}</b> · ${t.puan} puan</p>`).join("")}

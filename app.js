@@ -5,6 +5,7 @@ import { testsView, builderView } from "./test.js";
 import { compsView, compBuilder, boardView, joinView } from "./yarisma.js";
 import { jeopardyView, jeopardyBuilder, jeopardyTahta } from "./jeopardy.js";
 import { eslestirmeView, eslestirmeBuilder, eslestirmeTahta } from "./eslestirme.js";
+import { kaydirmaView, kaydirmaBuilder, kaydirmaTahta } from "./kaydirma.js";
 import { hafizaView, hafizaBuilder, hafizaTahta } from "./hafiza.js";
 import { odevOgrenciView, odevListeView, odevSonucView } from "./odev.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
@@ -186,6 +187,9 @@ async function route() {
   if (h.startsWith("/jeopardy/") && h.endsWith("/tahta")) return jeopardyTahta(ctx, decodeURIComponent(h.slice(10, -6)));
   if (h.startsWith("/jeopardy/")) return jeopardyBuilder(ctx, decodeURIComponent(h.slice(10)));
   if (h === "/eslestirme") return eslestirmeView(ctx);
+  if (h === "/kaydirma") return kaydirmaView(ctx);
+  if (h.startsWith("/kaydirma/") && h.endsWith("/tahta")) return kaydirmaTahta(ctx, decodeURIComponent(h.slice(10, -6)));
+  if (h.startsWith("/kaydirma/")) return kaydirmaBuilder(ctx, decodeURIComponent(h.slice(10)));
   if (h === "/hafiza") return hafizaView(ctx);
   if (h.startsWith("/hafiza/") && h.endsWith("/tahta")) return hafizaTahta(ctx, decodeURIComponent(h.slice(8, -6)));
   if (h.startsWith("/hafiza/")) return hafizaBuilder(ctx, decodeURIComponent(h.slice(8)));

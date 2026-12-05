@@ -1,5 +1,5 @@
 // MatAtölye · Eşleştirme oyunu: öğretmen çiftleri yazar; tahtada gruplar sırayla bir sol ve bir sağ kart seçer.
-import { oyunSekmeleri } from "./yarisma.js";
+import { oyunSekmeleri, tahtaSonucu } from "./yarisma.js";
 
 export const CIFT_MAX = 12;
 export const PUAN_SECENEK = [5, 10, 20];
@@ -74,6 +74,7 @@ export async function eslestirmeTahta(ctx, id) {
 
   function draw() {
     if (bitti()) {
+      if (!S.kayit) { S.kayit = true; kaydet(); tahtaSonucu(fb, uid, "Eşleştirme", C.title, S.teams); }
       const sirali = S.teams.map((t, i) => ({ ...t, i })).sort((a, b) => b.puan - a.puan);
       view.innerHTML = `<div class="board"><div class=bbar><div><a href="#/eslestirme" class="mu sm">← Oyunlar</a> <b class=btitle>${E(C.title)}</b></div></div>
         <div class="drop"><h2>🏁 Bitti</h2>${sirali.map((t, k) => `<p><b>${["🥇", "🥈", "🥉"][k] || ""} ${E(t.ad)}</b> · ${t.puan} puan</p>`).join("")}

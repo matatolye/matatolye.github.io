@@ -1,7 +1,7 @@
 // MatAtölye · Jeopardy: kurulum ekranı (sütunlar = alt başlık, satırlar = değer, her kare bir soru, gizli kare işareti).
 // Oyunun tahtadaki akışı (kare seçimi, bahis, çark, cevap) sonraki adımda eklenecek.
 import { KONU, SINIFLAR, etiket } from "./konular.js";
-import { oyunSekmeleri } from "./yarisma.js";
+import { oyunSekmeleri, tahtaSonucu } from "./yarisma.js";
 
 export const DEGERLER = [100, 200, 300, 400, 500];
 export const CEZA = [0, 10, 20, 25, 50];
@@ -115,6 +115,7 @@ export async function jeopardyTahta(ctx, id) {
   function puan(t) { return S.teams[t].puan; }
 
   function draw() {
+    if (tamam() && !S.kayit) { S.kayit = true; kaydet(); tahtaSonucu(fb, uid, "Jeopardy", C.title, S.teams); }
     view.innerHTML = `<div class="board jtah">
       <div class=bbar><div><a href="#/jeopardy" class="mu sm">← Oyunlar</a> <b class=btitle>${E(C.title)}</b></div>
         <div class=row><button class="btn sm" id=gekle ${S.teams.length >= 8 ? "disabled" : ""}>＋ Grup</button><button class="btn sm ghost" id=gcik ${S.teams.length <= 2 ? "disabled" : ""}>− Grup</button><button class="btn sm ghost" id=sifirla>Sıfırla</button></div></div>
