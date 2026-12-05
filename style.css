@@ -339,9 +339,8 @@ body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
 .hgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-top:.8rem}.hkart{min-height:84px;border-radius:.6rem;border:2px solid #1b7f5a;background:#1b7f5a;color:#fff;font-size:1.3rem;font-weight:700;cursor:pointer;padding:.4rem}.hkart.acik{background:#fff;color:#111;border-color:#1b7f5a}.hkart.eslen{background:#ddd;border-color:#ccc;color:#999;text-decoration:line-through}.hkart:disabled{cursor:default}
 
 /* Doğru mu, Yanlış mı? (kaydırma) */
-.kay-kart{background:#fff;border:3px solid var(--ln);border-radius:18px;padding:28px 24px;max-width:820px;margin:14px auto;text-align:center;transition:transform .32s ease,opacity .32s ease,background .2s,border-color .2s;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:10px}
-.kay-kart.ok{border-color:#1b7f5a;background:#e9f7f0}.kay-kart.no{border-color:#c0392b;background:#fdeeee}
-.kay-kart.git-sag{transform:translateX(130%) rotate(12deg);opacity:0}.kay-kart.git-sol{transform:translateX(-130%) rotate(-12deg);opacity:0}
+.kay-kart{background:#fff;border:3px solid var(--ln);border-radius:18px;padding:28px 24px;max-width:820px;margin:14px auto;text-align:center;transition:background .25s,border-color .25s,color .25s;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.kay-kart.ok{border-color:#1b7f5a;background:#1b7f5a;color:#fff}.kay-kart.no{border-color:#c0392b;background:#c0392b;color:#fff}.kay-kart.bos{border-color:#7f8c8d;background:#7f8c8d;color:#fff}.kay-kart{touch-action:none;user-select:none;cursor:grab}.kay-gr{display:inline-flex;gap:.3rem;align-items:center}
 .kay-ifade{font-size:1.6rem;line-height:1.4}.kay-cevap{font-size:1.1rem}.kay-cevap b{font-size:1.3rem}
 .kay-sayac{font-size:2.6rem;font-weight:700;text-align:center;margin:4px 0}.kay-sayac.az{color:#c0392b}
 .kay-oylar{display:flex;flex-direction:column;gap:.5rem;align-items:center}
