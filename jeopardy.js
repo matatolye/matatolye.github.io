@@ -136,63 +136,73 @@ export async function jeopardyTahta(ctx, id) {
     $("#sifirla").onclick = () => { if (confirm("Oyun baştan başlasın mı? Tüm puanlar sıfırlanır.")) { S = yeni(); kaydet(); draw(); } };
   }
 
-  // Bir kare: (gizli ise bahis + çark) → soru → sonuç
+  // Bir kare. Kareyi sıradaki grup seçer (1-A).
+  // Gizli kare: yalnız seçen grup cevaplar, bahis uygulanır.
+  // Normal kare: seçen grup cevaplar; yanlış ya da "bilemedi" olursa soru sıradaki gruba geçer (2-B).
   async function soru(ci, r) {
-    const c = C.cols[ci], h = c.cells[r], q = h.qid;
+    const c = C.cols[ci], h = c.cells[r], q = h.qid, n = S.teams.length, secen = S.turn;
     const m = document.createElement("div"); m.className = "modal"; document.body.append(m);
     const kapat = () => m.remove();
+    const ad = i => E(S.teams[i].ad);
+    const bitir = () => { S.used[kk(c, r)] = true; S.turn = (secen + 1) % n; kaydet(); kapat(); draw(); };
+    const baslik = `<div class=row><h3>${E(etiket(c.kod, true))} · ${h.pts} puan${h.gizli ? " · 🎲 Gizli kare" : ""}</h3><button class="btn ghost" id=mx>Kapat</button></div>
+      <p class=mu>Kareyi seçen: <b>${ad(secen)}</b></p>`;
     const adim1 = () => {
-      m.innerHTML = `<div class="mbox big"><div class=row><h3>${E(etiket(c.kod, true))} · ${h.pts} puan${h.gizli ? " · 🎲 Gizli kare" : ""}</h3><button class="btn ghost" id=mx>Kapat</button></div>
-        ${h.gizli ? `<p class=mu>Hangi grup bu kareyi seçti? Bahis tutarını seç; çark katı belirleyecek.</p>
-          <div class=row><label>Grup<select id=mg>${S.teams.map((t, i) => `<option value=${i} ${i === S.turn ? "selected" : ""}>${E(t.ad)} (${t.puan})</option>`).join("")}</select></label>
-          <label>Bahis (puanın %)<select id=mb>${BAHIS.map(v => `<option value=${v}>%${v}</option>`).join("")}</select></label></div>
-          <div class=row><button class="btn primary" id=mc>🎡 Çarkı çevir</button></div>` :
-          `<p class=mu>Soru açılıyor.</p><div class=row><button class="btn primary" id=mc>Soruyu göster</button></div>`}
+      m.innerHTML = `<div class="mbox big">${baslik}
+        ${h.gizli ? `<p class=mu>Bahis tutarını seç; çark katı belirleyecek. Soru yalnızca ${ad(secen)} grubuna gider.</p>
+          <div class=row><label>Bahis (puanın %)<select id=mb>${BAHIS.map(v => `<option value=${v}>%${v}</option>`).join("")}</select></label><button class="btn primary" id=mc>🎡 Çarkı çevir</button></div>`
+          : `<div class=row><button class="btn primary" id=mc>Soruyu göster</button></div>`}
         <div id=mq></div></div>`;
       m.querySelector("#mx").onclick = kapat;
-      m.querySelector("#mc").onclick = () => h.gizli ? cark() : soruGoster(null, 1);
+      m.querySelector("#mc").onclick = () => h.gizli ? cark() : soruGoster(null);
     };
-    // Çark: gizli karede bahis tutarı ve kat belirlenir
     const cark = () => {
-      const g = +m.querySelector("#mg").value, pct = +m.querySelector("#mb").value;
-      const bahis = Math.max(0, yuvarla(Math.max(0, puan(g)) * pct / 100));
+      const pct = +m.querySelector("#mb").value;
+      const bahis = Math.max(0, yuvarla(Math.max(0, puan(secen)) * pct / 100));
       m.querySelector("#mc").disabled = true;
-      const chips = m.querySelector("#mq");
-      chips.innerHTML = `<div class=jcark>${KATLAR.map(x => `<span data-k="${x.k}">${x.k}x</span>`).join("")}</div><p class=mu id=mkat>Çark dönüyor…</p>`;
-      let n = 0; const tm = setInterval(() => { chips.querySelectorAll("[data-k]").forEach((el, i) => el.classList.toggle("on", i === n % KATLAR.length)); n++; }, 110);
+      const mq = m.querySelector("#mq");
+      mq.innerHTML = `<div class=jcark>${KATLAR.map(x => `<span data-k="${x.k}">${x.k}x</span>`).join("")}</div><p class=mu id=mkat>Çark dönüyor…</p>`;
+      let t = 0; const tm = setInterval(() => { mq.querySelectorAll("[data-k]").forEach((el, i) => el.classList.toggle("on", i === t % KATLAR.length)); t++; }, 110);
       setTimeout(() => {
         clearInterval(tm);
         const k = kat();
-        chips.querySelectorAll("[data-k]").forEach(el => el.classList.toggle("on", +el.dataset.k === k));
-        chips.querySelector("#mkat").innerHTML = `Kat: <b class=bigans>${k}x</b> · Bahis: <b>${bahis}</b> puan · Kazanırsa <b>+${bahis * k}</b>, kaybederse <b>−${bahis}</b>`;
-        soruGoster({ g, bahis, k }, null);
+        mq.querySelectorAll("[data-k]").forEach(el => el.classList.toggle("on", +el.dataset.k === k));
+        mq.querySelector("#mkat").innerHTML = `Kat: <b class=bigans>${k}x</b> · Bahis: <b>${bahis}</b> puan · Doğru <b>+${bahis * k}</b>, yanlış <b>−${bahis}</b>`;
+        soruGoster({ bahis, k });
       }, 1500);
     };
-    // Soru görseli ve sonuç düğmeleri
-    const soruGoster = async (gz, _) => {
-      const mq = m.querySelector("#mq") || m.querySelector(".mbox");
-      const src = await img(q);
-      const secenek = gz ? [] : [];
-      mq.insertAdjacentHTML("beforeend", `<div class=prev><img src="${E(src)}" alt="soru" style="max-width:100%"></div>
-        <div class=row><label>${gz ? "Cevap veren: " + E(S.teams[gz.g].ad) : "Cevap veren grup"}${gz ? "" : `<select id=mv><option value="">— kimse bilemedi —</option>${S.teams.map((t, i) => `<option value=${i}>${E(t.ad)}</option>`).join("")}</select>`}</label></div>
-        <div class=row><button class="btn primary" id=dgr>✔ Doğru</button><button class="btn danger" id=ygr>✘ Yanlış</button><button class="btn ghost" id=bos>Kimse bilemedi</button></div>`);
-      const bitir = (sonuc) => {
-        const v = gz ? gz.g : (m.querySelector("#mv")?.value ?? "");
-        if (sonuc !== "bos" && v === "") return toast("Cevap veren grubu seç.", "err");
+    // Soru ve cevap düğmeleri. Normal karede aday grup sırayla değişir.
+    const soruGoster = gz => {
+      const mq = m.querySelector("#mq");
+      let akt = secen; const denenen = [];
+      const sonraki = () => { for (let j = 1; j < n; j++) { const i = (secen + j) % n; if (!denenen.includes(i)) return i; } return -1; };
+      mq.insertAdjacentHTML("beforeend", `<div class=prev id=mprev></div><div id=mdurum></div><div class=row id=mdg></div>`);
+      fb.getQuestionImg(uid, q).catch(() => null).then(s => { const el = mq.querySelector("#mprev"); if (el) el.innerHTML = `<img src="${E(s || "")}" alt="soru" style="max-width:100%">`; });
+      const durum = () => {
+        const d = mq.querySelector("#mdurum"), g = mq.querySelector("#mdg");
         if (gz) {
-          if (sonuc === "dgr") S.teams[gz.g].puan += gz.bahis * gz.k;
-          if (sonuc === "ygr") S.teams[gz.g].puan -= gz.bahis;
-        } else if (v !== "") {
-          const t = +v;
-          if (sonuc === "dgr") S.teams[t].puan += h.pts;
-          if (sonuc === "ygr") S.teams[t].puan -= yuvarla(h.pts * (C.ceza || 0) / 100);
+          d.innerHTML = `<p>Cevap veren: <b>${ad(secen)}</b></p>`;
+          g.innerHTML = `<button class="btn primary" id=dgr>✔ Doğru</button><button class="btn danger" id=ygr>✘ Yanlış</button><button class="btn ghost" id=bos>Bilemedi (bahis iade)</button>`;
+          g.querySelector("#dgr").onclick = () => { S.teams[secen].puan += gz.bahis * gz.k; bitir(); };
+          g.querySelector("#ygr").onclick = () => { S.teams[secen].puan -= gz.bahis; bitir(); };
+          g.querySelector("#bos").onclick = () => bitir();
+          return;
         }
-        S.used[kk(c, r)] = true; S.turn = (S.turn + 1) % S.teams.length;
-        kaydet(); kapat(); draw();
+        d.innerHTML = `<p>Cevap veren: <b>${ad(akt)}</b>${denenen.length ? ` <span class=mu>· denenen: ${denenen.map(i => ad(i)).join(", ")}</span>` : ""}</p>`;
+        g.innerHTML = `<button class="btn primary" id=dgr>✔ Doğru</button><button class="btn danger" id=ygr>✘ Yanlış (ceza)</button><button class="btn ghost" id=bos>⏭ Bilemedi (ceza yok)</button><button class="btn ghost" id=kap>Kimse bilemedi, kapat</button>`;
+        const gecis = (cezali) => {
+          if (cezali) S.teams[akt].puan -= yuvarla(h.pts * (C.ceza || 0) / 100);
+          denenen.push(akt);
+          const nx = sonraki();
+          if (nx < 0) return bitir();
+          akt = nx; durum();
+        };
+        g.querySelector("#dgr").onclick = () => { S.teams[akt].puan += h.pts; bitir(); };
+        g.querySelector("#ygr").onclick = () => gecis(true);
+        g.querySelector("#bos").onclick = () => gecis(false);
+        g.querySelector("#kap").onclick = () => bitir();
       };
-      m.querySelector("#dgr").onclick = () => bitir("dgr");
-      m.querySelector("#ygr").onclick = () => bitir("ygr");
-      m.querySelector("#bos").onclick = () => { if (gz) { S.used[kk(c, r)] = true; kaydet(); kapat(); draw(); } else bitir("bos"); };
+      durum();
     };
     adim1();
   }
