@@ -4,6 +4,7 @@ import { kesView, bankaView, dizinView } from "./soru.js";
 import { testsView, builderView } from "./test.js";
 import { compsView, compBuilder, boardView, joinView } from "./yarisma.js";
 import { jeopardyView, jeopardyBuilder, jeopardyTahta } from "./jeopardy.js";
+import { eslestirmeView, eslestirmeBuilder, eslestirmeTahta } from "./eslestirme.js";
 import { odevOgrenciView, odevListeView, odevSonucView } from "./odev.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
@@ -183,6 +184,9 @@ async function route() {
   if (h === "/jeopardy") return jeopardyView(ctx);
   if (h.startsWith("/jeopardy/") && h.endsWith("/tahta")) return jeopardyTahta(ctx, decodeURIComponent(h.slice(10, -6)));
   if (h.startsWith("/jeopardy/")) return jeopardyBuilder(ctx, decodeURIComponent(h.slice(10)));
+  if (h === "/eslestirme") return eslestirmeView(ctx);
+  if (h.startsWith("/eslestirme/") && h.endsWith("/tahta")) return eslestirmeTahta(ctx, decodeURIComponent(h.slice(12, -6)));
+  if (h.startsWith("/eslestirme/")) return eslestirmeBuilder(ctx, decodeURIComponent(h.slice(12)));
   if (h === "/odevler") return odevListeView(ctx);
   if (h.startsWith("/odevler/")) return odevSonucView(ctx, decodeURIComponent(h.slice(9)));
   if (h.startsWith("/yarisma/")) return compBuilder(ctx, decodeURIComponent(h.slice(9)));
