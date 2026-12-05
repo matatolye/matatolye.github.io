@@ -1,6 +1,6 @@
 // MatAtölye · giriş, kayıt, e-posta doğrulama, onay bekleme, yönetici paneli + araçlara yönlendirme
 import { fb } from "./fb.js";
-import { kesView, bankaView } from "./soru.js";
+import { kesView, bankaView, dizinView } from "./soru.js";
 import { testsView, builderView } from "./test.js";
 import { compsView, compBuilder, boardView, joinView } from "./yarisma.js";
 import { odevOgrenciView, odevListeView, odevSonucView } from "./odev.js";
@@ -144,7 +144,7 @@ function kvkkView() {
 function nav() {
   const n = $("#nav");
   if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/test">Testlerim</a><a href="#/yarisma">Yarışmalarım</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/yarisma">Yarışmalarım</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
   $("#logout").onclick = logout;
 }
 
@@ -175,6 +175,7 @@ async function route() {
   const ctx = { view, $, E, toast, run, msg, fb, uid: user.uid, profile };
   if (h === "/kes") return kesView(ctx);
   if (h === "/banka") return bankaView(ctx);
+  if (h === "/konular") return dizinView(ctx);
   if (h === "/test") return testsView(ctx);
   if (h.startsWith("/test/")) return builderView(ctx, decodeURIComponent(h.slice(6)));
   if (h === "/yarisma") return compsView(ctx);

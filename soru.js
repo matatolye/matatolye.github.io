@@ -307,3 +307,21 @@ export async function bankaView(ctx) {
   }
   draw();
 }
+
+/* ---------- Konu dizini: TYMM sınıf → tema → alt başlık, her birinde banktaki soru sayısı ---------- */
+export async function dizinView(ctx) {
+  const { view, $, E, fb, uid, msg } = ctx;
+  view.innerHTML = `<div class="card full"><div class=row><h1>📚 Konu dizini</h1><a class="btn ghost" href="#/banka">🗂️ Soru bankam</a></div>
+    <p class=mu>TYMM matematik konuları. Sayılar, bu hesabın soru bankasındaki kayıtlı soru sayısıdır.</p><div id=dizin class=mu>Yükleniyor…</div></div>`;
+  let qs;
+  try { qs = await fb.listQuestions(uid); } catch (e) { $("#dizin").innerHTML = `<p class=err>${E(msg(e))}</p>`; return; }
+  const alt = k => qs.filter(q => q.kod === k).length;
+  const tema = k => qs.filter(q => q.kod === k || String(q.kod || "").startsWith(k + ".")).length;
+  $("#dizin").innerHTML = SINIFLAR.map(g => `<details class=dz ${g === SINIFLAR[0] ? "open" : ""}>
+      <summary><b>${g}. sınıf</b> <span class=mu>· ${tema(String(g)) || ""}</span></summary>
+      ${KONU[g].map((t, i) => `<details class=dzt>
+        <summary>${i + 1}. ${E(t.ad)} <span class="mu sm">(${tema(t.id)})</span></summary>
+        <ul class=dza>${t.altlar.map(a => `<li>${E(a.ad)} <span class="mu sm">· ${alt(a.id)} soru</span></li>`).join("")}</ul>
+      </details>`).join("")}
+    </details>`).join("");
+}

@@ -321,3 +321,5 @@ body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
 .oq .ono{font-weight:800;font-size:1.1em}
 .oq .seg,.oq input.ansin{grid-column:2}
 .okc{color:#1b7a43;font-weight:800}.noc{color:var(--no,#c0392b);font-weight:800}
+
+.dz,.dzt{margin:.35rem 0}.dz>summary,.dzt>summary{cursor:pointer;padding:.45rem .2rem}.dza{margin:.2rem 0 .6rem 1.2rem;padding:0;line-height:1.6}
