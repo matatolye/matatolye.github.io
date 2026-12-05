@@ -2,7 +2,7 @@
 import { fb } from "./fb.js";
 import { kesView, bankaView, dizinView } from "./soru.js";
 import { testsView, builderView } from "./test.js";
-import { compsView, compBuilder, boardView, joinView } from "./yarisma.js";
+import { compsView, compBuilder, boardView, joinView, jeopardyView } from "./yarisma.js";
 import { odevOgrenciView, odevListeView, odevSonucView } from "./odev.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
@@ -144,7 +144,7 @@ function kvkkView() {
 function nav() {
   const n = $("#nav");
   if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/yarisma">Yarışmalarım</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/yarisma">Oyunlar</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
   $("#logout").onclick = logout;
 }
 
@@ -179,6 +179,7 @@ async function route() {
   if (h === "/test") return testsView(ctx);
   if (h.startsWith("/test/")) return builderView(ctx, decodeURIComponent(h.slice(6)));
   if (h === "/yarisma") return compsView(ctx);
+  if (h === "/jeopardy") return jeopardyView(ctx);
   if (h === "/odevler") return odevListeView(ctx);
   if (h.startsWith("/odevler/")) return odevSonucView(ctx, decodeURIComponent(h.slice(9)));
   if (h.startsWith("/yarisma/")) return compBuilder(ctx, decodeURIComponent(h.slice(9)));

@@ -146,9 +146,18 @@ function reportPdf(d, title) {
   return makePdf(bytes, W, H);
 }
 
+/** Oyunlar sayfasının alt sekmeleri: Yarışma | Jeopardy */
+export const oyunSekmeleri = on => `<div class=row style="margin:.2rem 0 .8rem"><a class="btn sm ${on === "y" ? "primary" : "ghost"}" href="#/yarisma">🏆 Yarışma</a><a class="btn sm ${on === "j" ? "primary" : "ghost"}" href="#/jeopardy">🎯 Jeopardy</a></div>`;
+
+/** Jeopardy sayfası (yer tutucu: oyun henüz yazılmadı) */
+export function jeopardyView(ctx) {
+  const { view } = ctx;
+  view.innerHTML = `<div class="card wide"><div class=row><h1>🎮 Oyunlar</h1></div>${oyunSekmeleri("j")}<div class="drop mu">🎯 Jeopardy yakında. Kurulum ve tahta ekranı bu sayfada olacak.</div></div>`;
+}
+
 export async function compsView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
-  view.innerHTML = `<div class="card wide"><div class=row><h1>🏆 Yarışmalarım</h1><a class="btn primary" href="#/yarisma/yeni">＋ Yeni yarışma</a></div><div id=cl class=mu>Yükleniyor…</div><div id=rl></div></div>`;
+  view.innerHTML = `<div class="card wide"><div class=row><h1>🎮 Oyunlar</h1><a class="btn primary" href="#/yarisma/yeni">＋ Yeni yarışma</a></div>${oyunSekmeleri("y")}<div id=cl class=mu>Yükleniyor…</div><div id=rl></div></div>`;
   let list; try { list = await fb.listComps(uid); } catch (e) { $("#cl").innerHTML = `<p class=err>${E(msg(e))}</p>`; return; }
   const draw = () => {
     if (!list.length) { $("#cl").innerHTML = `<div class="drop mu">Henüz yarışma kurmadın. <a href="#/yarisma/yeni">Yeni yarışma</a> oluştur; sorularını bankandan seç.</div>`; return; }
