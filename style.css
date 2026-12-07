@@ -1,4 +1,4 @@
-:root{--bg:#faf6ee;--card:#fff;--tx:#14233d;--mu:#5a6b85;--ln:#d3deee;--ac:#14305a;--ac2:#dfe8f5;--no:#b42318;--warn:#9a6700}
+:root{--bg:#faf6ee;--card:#fffdf8;--tx:#14233d;--mu:#5a6b85;--ln:#d3deee;--ac:#14305a;--ac2:#dfe8f5;--no:#b42318;--warn:#9a6700}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#faf6ee;color:var(--tx);font:17px/1.5 -apple-system,"Segoe UI",system-ui,sans-serif}
 a{color:var(--ac)}
@@ -357,13 +357,13 @@ body.yz.tahta .bready .gcards.many .gcard{font-size:clamp(11px,1.5vh,17px)}
 .oyun-tile p{color:var(--mu);font-size:1.05em;margin:0;line-height:1.4}
 
 /* Tema: oyunsu ve renkli (tüm site) */
-.card{box-shadow:0 6px 20px #1d4c8f14;border-color:transparent}
+.card{box-shadow:0 2px 12px #14305a12;border:1px solid #ece6d8}
 .btn.primary{background:linear-gradient(90deg,#1d4c8f,#2b6cb0);border-color:transparent;box-shadow:0 3px 0 #14305a}
 .btn.primary:hover{filter:brightness(1.08)}
-.tile{background:#fff;border:2px solid transparent;border-radius:20px;box-shadow:0 4px 0 #d3deee;transition:transform .15s}
+.tile{background:#fff;border:2px solid transparent;border-radius:20px;box-shadow:0 2px 10px #14305a1a;border:1px solid #ece6d8;transition:transform .15s}
 .tile:hover{transform:translateY(-3px);border-color:var(--ac)}
 .tile:nth-child(1){background:#fff}.tile:nth-child(2){background:#fff}.tile:nth-child(3){background:#fff}.tile:nth-child(4){background:#fff}
-.oyun-tile{border-radius:22px;box-shadow:0 5px 0 #d3deee;border:2px solid transparent}
+.oyun-tile{border-radius:22px;box-shadow:0 2px 10px #14305a1a;border:1px solid #ece6d8;border:2px solid transparent}
 .oyun-tile:nth-child(1){background:#fff}.oyun-tile:nth-child(2){background:#fff}.oyun-tile:nth-child(3){background:#fff}.oyun-tile:nth-child(4){background:#fff}.oyun-tile:nth-child(5){background:#fff}
 .oyun-tile:hover{border-color:var(--ac)}
 h1{color:#14305a}
@@ -392,3 +392,8 @@ body.tam #nav .btn{margin-top:0}
   #nav .btn{margin-top:0}
   main{margin-left:0;padding:24px 16px}
 }
+
+/* Düzeltmeler: menü çıkış düğmesi görünür, kartlar daha yumuşak */
+#nav .btn{color:#fff;background:transparent;border-color:rgba(255,255,255,.5)}
+#nav .btn:hover{background:#1f4378}
+.tile,.oyun-tile{background:var(--card)}

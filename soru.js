@@ -321,7 +321,7 @@ export async function dizinView(ctx) {
   const tema = k => qs.filter(q => q.kod === k || String(q.kod || "").startsWith(k + ".")).length;
   const ac = el => { store.set("fK", { g: +el.dataset.g, t: el.dataset.t, a: el.dataset.a || "", yok: false, level: "" }); location.hash = "#/banka"; };
   const kur = () => $("#dizin").querySelectorAll("li.dzk").forEach(el => el.onclick = () => ac(el));   // alt başlık → bankada o konu; tema başlığı açılır/kapanır
-  $("#dizin").innerHTML = SINIFLAR.map(g => `<details class=dz ${g === SINIFLAR[0] ? "open" : ""}>
+  $("#dizin").innerHTML = SINIFLAR.map(g => `<details class=dz>
       <summary><b>${g}. sınıf</b> <span class=mu>· ${tema(String(g)) || ""}</span></summary>
       ${KONU[g].map((t, i) => `<details class=dzt>
         <summary data-g="${g}" data-t="${t.id}">${i + 1}. ${E(t.ad)} <span class="mu sm">(${tema(t.id)})</span></summary>
