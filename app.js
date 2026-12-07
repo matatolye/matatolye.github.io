@@ -160,12 +160,16 @@ function nav() {
   const n = $("#nav");
   if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
   n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/oyunlar">Oyunlar</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  // Bulunulan sayfanın bağlantısı vurgulanır
+  const h0 = location.hash || "#/";
+  n.querySelectorAll("a").forEach(a => { const k = a.getAttribute("href"); a.classList.toggle("on", k === "#/" ? h0 === "#/" : (h0 === k || h0.startsWith(k + "/"))); });
   $("#logout").onclick = logout;
 }
 
 async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   document.body.classList.remove("yz", "tahta");   // yarışma teması yalnızca tahta ve telefon ekranında
+  document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
   if (h === "/kvkk") return kvkkView();
   user = fb.user();
   // Öğrenciler hesapsız (misafir) katılır
