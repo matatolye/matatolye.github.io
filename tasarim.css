@@ -1,0 +1,44 @@
+/* ==== Tasarım iyileştirmeleri (1: tek renk paleti, 2: renkli kartlar, 4: odak ve etkileşim) ====
+   Bu dosya style.css'ten SONRA yüklenir. Beğenilmezse index.html'deki tasarim.css satırını silmek yeterli. */
+:root{--ac-mid:#2b6cb0;--ac-soft:#e6eefa;--focus:#2b6cb0}
+.top{--focus:#ffd84d}
+body.yz{--focus:#ffd84d}
+
+/* ---- 1. Tek renk paleti ---- */
+a.tile:hover{box-shadow:0 6px 18px #14305a22}
+body:not(.yz) .jtm.sira{border-color:var(--ac);box-shadow:0 0 0 3px #14305a33}
+body:not(.yz) .jkare{border-color:var(--ac-mid);background:var(--ac-soft);color:var(--ac);transition:transform .12s,background .15s}
+body:not(.yz) .jkare:hover:not(.bos){background:#d4e2f6;transform:translateY(-2px)}
+body:not(.yz) .jcark span.on{background:var(--ac);border-color:var(--ac)}
+body:not(.yz) .ekart{border-color:var(--ac-mid);background:var(--ac-soft);color:var(--ac);transition:background .15s,transform .12s}
+body:not(.yz) .ekart:hover:not(.eslen):not(.secili){background:#d4e2f6}
+body:not(.yz) .ekart.secili{background:var(--ac);border-color:var(--ac);color:#fff}
+body:not(.yz) .hkart{background:var(--ac);border-color:var(--ac);transition:transform .12s,background .15s}
+body:not(.yz) .hkart:hover:not(:disabled){transform:translateY(-2px);background:var(--ac-mid)}
+body:not(.yz) .hkart.acik{background:#fff;color:#111;border-color:var(--ac)}
+
+/* ---- 2. Renkli kategori kartları ---- */
+.tile,.oyun-tile{--k:#2b6cb0;--kb:#e6eefa;background:var(--card);border:1px solid #ece6d8;border-top:6px solid var(--k);transition:transform .15s,box-shadow .15s,border-color .15s}
+.tile:nth-child(6n+1),.oyun-tile:nth-child(6n+1){--k:#2b6cb0;--kb:#e6eefa}
+.tile:nth-child(6n+2),.oyun-tile:nth-child(6n+2){--k:#e8590c;--kb:#fff0e6}
+.tile:nth-child(6n+3),.oyun-tile:nth-child(6n+3){--k:#2f9e44;--kb:#e6f6ea}
+.tile:nth-child(6n+4),.oyun-tile:nth-child(6n+4){--k:#7048e8;--kb:#efeafd}
+.tile:nth-child(6n+5),.oyun-tile:nth-child(6n+5){--k:#d6336c;--kb:#fdebf1}
+.tile:nth-child(6n+6),.oyun-tile:nth-child(6n+6){--k:#0c8599;--kb:#e3f5f8}
+.tile:hover,.oyun-tile:hover,.oyun-tile:focus-visible{border-color:var(--k);transform:translateY(-3px);box-shadow:0 10px 24px #14305a1f}
+.tile .ic,.oyun-tile .ic{display:inline-grid;place-items:center;width:1.7em;height:1.7em;border-radius:.42em;background:var(--kb);line-height:1;align-self:flex-start}
+.oyun-tile .ic{font-size:2.6em}
+.tile b,.oyun-tile b{color:var(--tx)}
+.tile .chip{background:var(--kb);color:var(--k)}
+
+/* ---- 4. Erişilebilirlik ve etkileşim ---- */
+a:focus-visible,button:focus-visible,.btn:focus-visible,select:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+#nav a:focus-visible{outline-offset:0}
+.btn{transition:transform .1s,filter .15s,box-shadow .15s,border-color .15s,background .15s}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.primary:active:not(:disabled){box-shadow:0 1px 0 #14305a}
+body:not(.yz) main .btn:not(.primary):not(.danger):hover:not(:disabled){border-color:var(--ac);background:var(--ac-soft)}
+body:not(.yz) main .btn.danger:hover:not(:disabled){background:#fdecea}
+.tab{transition:color .15s,background .15s;border-radius:10px 10px 0 0}
+.tab:hover:not(.on){color:var(--tx);background:var(--ac-soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.tile:hover,.oyun-tile:hover{transform:none}}
