@@ -4,7 +4,7 @@ import { ADMIN_EMAIL } from "./config.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signOut, sendEmailVerification, sendPasswordResetEmail, reload, signInAnonymously
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
@@ -12,7 +12,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+// E-posta/şifre ve anonim giriş için popup/redirect iframe'i gerekmiyor.
+const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence]
+});
 auth.languageCode = "tr";
 const db = getFirestore(app);
 
@@ -32,7 +35,15 @@ export const fb = {
   // Doğrulama başka sekmede/cihazda yapıldıysa eldeki kimlik anahtarı eski kalır; veritabanı için tazele.
   syncToken: async () => { const u = auth.currentUser; if (!u || !u.emailVerified) return; const r = await u.getIdTokenResult(); if (!r.claims.email_verified) await u.getIdToken(true); },
   resetPw: email => sendPasswordResetEmail(auth, email),
-  getProfile: async uid => { const s = await getDoc(doc(db, "users", uid)); return s.exists() ? { id: s.id, ...s.data() } : null; },
+  getProfile: async uid => {
+    const session = C;
+    const load = async () => {
+      const s = await getDocFromServer(doc(db, "users", uid));
+      return s.exists() ? { id: s.id, ...s.data() } : null;
+    };
+    // Aynı oturumdaki eşzamanlı profil kontrolleri birleşir; onay durumu kalıcı önbellekten okunmaz.
+    return session.uid === uid ? session.fetching.read("profile",load) : load();
+  },
   createProfile: (uid, data) => setDoc(doc(db, "users", uid), { ...data, status: "pending", role: "teacher", createdAt: serverTimestamp() }),
   updateProfile: (uid, data) => updateDoc(doc(db, "users", uid), data),
   listUsers: async (force = false) => {

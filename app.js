@@ -6,7 +6,7 @@ import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 const $ = s => document.querySelector(s);
 const E = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let view = $("#view");
-let routeGeneration = 0;
+let routeGeneration = 0, authReady = false;
 let user = null, profile = null, profUid = null, busy = false;
 
 const logout = async () => { await fb.signOut(); location.hash = "#/giris" };
@@ -95,8 +95,7 @@ function homeView() {
     ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
     ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
     ["📝", "Test oluşturucu", "A4 test kâğıdı, A/B kitapçık ve cevap anahtarını PDF olarak hazırla.", "#/test"],
-    ["🎮", "Oyunlar", "Yarışma, Jeopardy, eşleştirme, hafıza ve doğru mu yanlış mı oyunları.", "#/oyunlar"],
-    ["💬", "Öneri / istek kutusu", "Fikrini, isteğini veya karşılaştığın hatayı bildir.", "#/oneri"]
+    ["🎮", "Oyunlar", "Yarışma, Jeopardy, eşleştirme, hafıza ve doğru mu yanlış mı oyunları.", "#/oyunlar"]
   ];
   view.innerHTML = shell(`<h1>Hoş geldin, ${E(profile?.name || user.email)}</h1>
   <p class=mu>${E(profile?.school || "")}</p>
@@ -126,7 +125,7 @@ function kvkkView() {
 function nav() {
   const n = $("#nav");
   if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/oyunlar">Oyunlar</a><a href="#/odevler">Ödevler</a><a href="#/oneri">Öneri / istek</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/oyunlar">Oyunlar</a><a href="#/odevler">Ödevler</a>` : ""}<div class="nav-bottom">${profile?.status === "approved" ? '<a class="support-link" href="#/oneri">💬 Öneri / istek</a>' : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button></div>`;
   // Bulunulan sayfanın bağlantısı vurgulanır
   const h0 = location.hash || "#/";
   n.querySelectorAll("a").forEach(a => { const k = a.getAttribute("href"); a.classList.toggle("on", k === "#/" ? h0 === "#/" : (h0 === k || h0.startsWith(k + "/"))); });
@@ -134,6 +133,7 @@ function nav() {
 }
 
 async function route() {
+  if (!authReady) return;
   const generation = ++routeGeneration;
   const target = view.cloneNode(false);
   view.replaceWith(target); view = target;
@@ -163,12 +163,25 @@ async function route() {
   // Profil her sayfa geçişinde yeniden indirilmez: onaylı kullanıcıda oturum boyunca bellekte kalır
   const knownAdminRoute = isAdmin() && profUid === user.uid && (h === "/yonetici" || h === "/yonetici/oneri");
   if (!knownAdminRoute && !(profile && profUid === user.uid && profile.status === "approved")) {
-    const who = user.uid;
+    const who = user.uid, adminRoute = isAdmin() && (h === "/yonetici" || h === "/yonetici/oneri");
+    target.innerHTML = shell('<p class=mu>Oturum doğrulanıyor…</p>');
     try { await fb.syncToken() } catch (e) { console.error(e) }
     if (!current()) return;
-    let nextProfile;
-    try { nextProfile = await fb.getProfile(who); } catch (e) { nextProfile = null; console.error(e) }
+    // Yöneticiye Firestore kuralları doğrulanmış yönetici e-postasıyla izin verir.
+    // Öğretmen profili sonucu beklenmeden yönetici ekranı açılır; profil yalnız menüyü tamamlar.
+    if (adminRoute) {
+      nav();
+      fb.getProfile(who).then(next => {
+        if (current() && fb.user()?.uid === who) { profile = next; profUid = who; nav(); }
+      }).catch(e => console.error(e));
+      return h === "/yonetici" ? adminView({...scope,uid:who})
+        : openTool(() => import("./feedback.js"), "feedbackView", {...scope,uid:who}, true);
+    }
+    target.innerHTML = shell('<p class=mu>Profil bilgileri kontrol ediliyor…</p>');
+    let nextProfile, profileError = null;
+    try { nextProfile = await fb.getProfile(who); } catch (e) { profileError = e; console.error(e) }
     if (!current() || fb.user()?.uid !== who) return;
+    if (profileError) { nav(); return statusView("Profil kontrol edilemedi", "Bağlantını kontrol edip durumu yenile. Hesabın silinmiş veya reddedilmiş sayılmaz."); }
     profile = nextProfile; profUid = who;
   }
   nav();
@@ -206,5 +219,7 @@ async function route() {
   return homeView();
 }
 
+const bootStatus = $("#bootStatus");
+if (bootStatus) bootStatus.textContent = "Oturum açılıyor…";
 addEventListener("hashchange", route);
-fb.onAuth(() => route());
+fb.onAuth(() => { authReady = true; route(); });
