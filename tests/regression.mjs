@@ -50,7 +50,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=28',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=29',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -169,7 +169,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=28');
+   assert.equal(imports[m[1]],m[1]+'?v=29');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -261,4 +261,33 @@ test('Öneri kutusu: gönderim, boş mesaj reddi, güvenli metin ve yönetici du
  assert.match($('#feedbackList').textContent,/t@example.org/);
  $('[data-status]').value='done';$('[data-status]').dispatchEvent(new window.Event('change'));
  await until(()=>$('#feedbackList').textContent.includes('Tamamlandı'));assert.equal(status,'done');
+});
+
+test('Yönetici öneri önbelleği: arka plan okumasını paylaşır, 30 sn sonra ve yenilemede günceller', async()=>{
+ const {shortCache}=await import('../perf.js');
+ let now=0, reads=0, finish;
+ const c=shortCache(30000,()=>now), first=()=>{reads++;return new Promise(r=>finish=r)};
+ const prefetched=c.read(first), opened=c.read(first);
+ await tick();assert.equal(reads,1);finish(['a']);
+ assert.deepEqual(await prefetched,['a']);assert.deepEqual(await opened,['a']);
+ const fetch=async()=>[++reads];
+ now=29999;assert.deepEqual(await c.read(fetch),['a']);assert.equal(reads,1);
+ now=30000;assert.deepEqual(await c.read(fetch),[2]);
+ assert.deepEqual(await c.read(fetch,true),[3]);
+ c.invalidate();assert.deepEqual(await c.read(fetch),[4]);
+ const other=shortCache(30000,()=>now);assert.deepEqual(await other.read(fetch),[5]);
+ let release;const late=c.read(()=>new Promise(r=>release=r),true);await tick();
+ c.invalidate();release(['eski']);await late;assert.deepEqual(await c.read(fetch),[6]);
+});
+test('Gelen öneriler: durum ve silme işlemi listeyi tekrar indirmez, Yenile sunucu okuması ister',async()=>{
+ let reads=0, forced=[], rows=[{id:'f',kind:'istek',message:'Deneme',email:'t@example.org',status:'new'}];
+ const {ctx}=context({
+   feedbackList:async(uid,admin,force)=>{reads++;forced.push(force);return rows.map(r=>({...r}));},
+   feedbackStatus:async(id,status)=>{rows[0].status=status;},feedbackDelete:async()=>{rows=[];}
+ });
+ await feedbackView(ctx,true);assert.equal(reads,1);
+ $('[data-status]').value='done';$('[data-status]').dispatchEvent(new window.Event('change'));
+ await until(()=>$('#feedbackList').textContent.includes('Tamamlandı'));assert.equal(reads,1);
+ $('#feedbackRefresh').click();await until(()=>reads===2&&!$('#feedbackRefresh').disabled);assert.equal(forced[1],true);
+ $('[data-remove]').click();await until(()=>$('#feedbackList').textContent.includes('Henüz mesaj yok'));assert.equal(reads,2);
 });

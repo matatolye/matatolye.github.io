@@ -84,3 +84,17 @@ export function onDetach(root, cleanup) {
   if (!root.isConnected) stop();
   return stop;
 }
+
+// Başarılı listeyi kısa süre sakla; aynı anda açılan ekranlar tek isteği paylaşır.
+// Yenileme eski sonucu atar, yazma sonrasında invalidate() bekleyen eski sonucu da geçersiz kılar.
+export function shortCache(ttl = 30000, clock = Date.now) {
+  const data = memo({maxEntries:1});
+  return {
+    async read(loader, force = false) {
+      const entry = data.get("list");
+      if (entry && (force || clock() - entry.at >= ttl)) data.delete("list");
+      return (await data.read("list", async () => ({ rows: await loader(), at: clock() }))).rows;
+    },
+    invalidate() { data.clear(); }
+  };
+}
