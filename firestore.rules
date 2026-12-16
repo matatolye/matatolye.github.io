@@ -54,7 +54,8 @@ service cloud.firestore {
     match /odev/{id} {
       function hw() { return get(/databases/$(database)/documents/odev/$(id)).data; }
       function owner() { return signedIn() && hw().owner == request.auth.uid && isApproved(); }
-      function ready() { return hw().get('published', true); }
+      function deleting() { return hw().get('deleting', false) == true; }
+      function ready() { return !deleting() && hw().get('published', true); }
       function windowOpen() { return ready() && request.time >= hw().baslangic && request.time <= hw().bitis; }
       function started() {
         return get(/databases/$(database)/documents/odev/$(id)/starts/$(request.auth.uid)).data.at;
@@ -64,44 +65,73 @@ service cloud.firestore {
           && request.time <= hw().bitis + duration.value(grace,'s')
           && (hw().sure == 0 || request.time <= started() + duration.value(int(hw().sure * 60000),'ms') + duration.value(grace,'s'));
       }
-      allow get: if signedIn() && (resource.data.get('published', true) || resource.data.owner == request.auth.uid);
+      allow get: if signedIn() && ((!resource.data.get('deleting', false) && resource.data.get('published', true)) || resource.data.owner == request.auth.uid);
       allow list: if isApproved() && resource.data.owner == request.auth.uid;
       allow create: if isApproved() && request.resource.data.owner == request.auth.uid
+        && !request.resource.data.keys().hasAny(['deleting','deleted'])
         && request.resource.data.published == false && request.resource.data.createdAt == request.time
         && request.resource.data.gorunum in ['puan','yok','dogru']
         && request.resource.data.n is int && request.resource.data.n > 0 && request.resource.data.n <= 200
         && request.resource.data.sure is number && request.resource.data.sure >= 0 && request.resource.data.sure <= 600
         && request.resource.data.baslangic is timestamp && request.resource.data.bitis is timestamp
         && request.resource.data.bitis > request.resource.data.baslangic;
-      allow update: if owner() && !ready() && request.resource.data.published == true
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published']);
+      allow update: if owner() && (
+        (!deleting() && !ready() && request.resource.data.published == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published']))
+        || (!deleting() && request.resource.data.deleting == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleting']))
+        || (deleting() && request.resource.data.keys().hasOnly(['owner','deleting','deleted'])
+          && request.resource.data.owner == resource.data.owner
+          && request.resource.data.deleting == true && request.resource.data.deleted == true));
+      // Üst belge silinmez: eski bağlantının tekrar kullanılması ve kalan alt kayıtların açılması engellenir.
+      match /{bucket}/{item} {
+        allow list, delete: if owner() && deleting()
+          && bucket in ['starts','sorular','anahtar','puan','teslim'];
+      }
       match /starts/{uid} {
-        allow get: if isMe(uid);
+        allow get: if isMe(uid) && ready();
         allow create: if isMe(uid) && windowOpen() && request.resource.data.keys().hasOnly(['at'])
           && request.resource.data.at == request.time;
       }
       match /sorular/{k} {
         allow get: if owner() || (signedIn() && within(0));
-        allow write: if owner() && !ready();
+        allow write: if owner() && !deleting() && !ready();
       }
       match /anahtar/{k} {
         allow get: if owner() || (signedIn() && ready() && hw().gorunum == 'dogru' && request.time > hw().bitis + duration.value(10,'s')
           && exists(/databases/$(database)/documents/odev/$(id)/teslim/$(request.auth.uid)));
-        allow write: if owner() && !ready();
+        allow write: if owner() && !deleting() && !ready();
       }
       match /puan/{uid} {
-        allow get: if isMe(uid) && hw().gorunum == 'puan';
-        allow create, update: if owner() && hw().gorunum == 'puan'
+        allow get: if isMe(uid) && ready() && hw().gorunum == 'puan';
+        allow create, update: if owner() && ready() && hw().gorunum == 'puan'
           && request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is int
           && request.resource.data.d >= 0 && request.resource.data.d <= hw().n;
       }
       match /teslim/{uid} {
-        allow read: if isMe(uid) || owner();
+        allow read: if (isMe(uid) && ready()) || owner();
         allow create: if isMe(uid) && within(10) && request.resource.data.at == request.time
           && request.resource.data.keys().hasOnly(['ad','cevaplar','at'])
           && okText(request.resource.data.ad,60) && request.resource.data.cevaplar is map
           && request.resource.data.cevaplar.size() <= hw().n;
       }
+    }
+
+    // ---------- Öneri / istek kutusu ----------
+    match /feedback/{id} {
+      allow read: if isAdmin() || (isMe(resource.data.uid) && isApproved());
+      allow create: if isApproved()
+        && request.resource.data.keys().hasOnly(['uid','email','kind','message','status','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.kind in ['oneri','istek','hata']
+        && okText(request.resource.data.message, 1500)
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new','review','done'];
+      allow delete: if isAdmin();
     }
 
     // ---------- Canlı yarışma: live/{kod} ----------
