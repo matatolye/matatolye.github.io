@@ -7,7 +7,7 @@ import {
   signOut, sendEmailVerification, sendPasswordResetEmail, reload, signInAnonymously
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, orderBy, writeBatch, deleteDoc, onSnapshot
+  getFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, collection, query, where, getDocs, getDocsFromServer, limit, serverTimestamp, orderBy, writeBatch, deleteDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
@@ -124,7 +124,39 @@ export const fb = {
   }),
   puanOku: async (id, uid) => (await getDocFromServer(doc(db, "odev", id, "puan", uid))).data()?.d,
   odevGet: async id => { const s = await getDoc(doc(db, "odev", id)); return s.exists() ? { id, ...s.data() } : null; },
-  odevListe: async uid => (await getDocs(query(collection(db, "odev"), where("owner", "==", uid)))).docs.filter(d => d.data().published !== false).map(d => ({ id: d.id, ...d.data() })),
+  odevListe: async uid => (await getDocsFromServer(query(collection(db, "odev"), where("owner", "==", uid)))).docs.filter(d => !d.data().deleted && (d.data().published !== false || d.data().deleting)).map(d => ({ id: d.id, ...d.data() })),
+  // İki aşama: önce erişimi kapat, sonra alt belgeleri sil. Kesilirse devam edilebilir.
+  odevSil: async (id, uid) => {
+    const ref = doc(db, "odev", id);
+    const snap = await getDocFromServer(ref);
+    if (!snap.exists() || snap.data().owner !== uid) throw new Error("Bu ödev sana ait değil.");
+    if (snap.data().deleted) return;
+    if (!snap.data().deleting) await updateDoc(ref, { deleting: true });
+    for (const bucket of ["starts", "sorular", "anahtar", "puan", "teslim"]) {
+      while (true) {
+        const page = await getDocsFromServer(query(collection(db, "odev", id, bucket), limit(20)));
+        if (page.empty) break;
+        // Kurallar belge başına iki erişim kullanabilir; güvenli küçük paketler.
+        for (let i = 0; i < page.docs.length; i += 8) {
+          const batch = writeBatch(db);
+          page.docs.slice(i, i + 8).forEach(d => batch.delete(d.ref));
+          await batch.commit();
+        }
+      }
+    }
+    // Eski ödev kimliği tekrar oluşturulamasın. İçerik ve teslim bilgisi tutulmaz.
+    await setDoc(ref, { owner: uid, deleting: true, deleted: true });
+  },
+  feedbackSend: (uid, kind, message) => setDoc(doc(collection(db, "feedback")), {
+    uid, kind, message, email: auth.currentUser.email, status: "new", createdAt: serverTimestamp()
+  }),
+  feedbackList: async (uid, admin = false) => {
+    const ref = collection(db, "feedback");
+    const q = admin ? ref : query(ref, where("uid", "==", uid));
+    return (await getDocsFromServer(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  feedbackStatus: (id, status) => updateDoc(doc(db, "feedback", id), { status }),
+  feedbackDelete: id => deleteDoc(doc(db, "feedback", id)),
   odevSorular: async (id, n) => {
     const qs = (await Promise.all(Array.from({ length: n }, (_, i) => getDocFromServer(doc(db, "odev", id, "sorular", String(i)))))).map(s => s.data());
     if (qs.some(q => !q?.img)) throw new Error("Ödevde eksik soru var. Öğretmenine bildir.");

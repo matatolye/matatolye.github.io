@@ -71,14 +71,23 @@ export async function odevPublishModal(ctx, test) {
 
 /* ---------- Öğretmen: ödev listesi ---------- */
 export async function odevListeView(ctx) {
-  const { view, $, E, msg, fb, uid, toast } = ctx;
+  const { view, $, E, msg, fb, uid, toast, run } = ctx;
   view.innerHTML = `<div class="card wide"><div class=row><h1>📝 Ödevler</h1><a class="btn" href="#/test">Testlerimden ödev yayınla</a></div><div id=ol class=mu>Yükleniyor…</div></div>`;
   try {
     const list = (await fb.odevListe(uid)).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     $("#ol").innerHTML = list.length ? `<div class=tw><table><tr><th>Ödev</th><th>Başlangıç</th><th>Bitiş</th><th>Öğrenci sonucu</th><th></th></tr>${list.map(o => `<tr><td><b>${E(o.title)}</b><br><span class="mu sm">${o.n} soru${o.sure ? ` · ${o.sure} dk` : ""}${o.karistir ? " · karışık" : ""}</span></td>
       <td class=sm>${fmt(o.baslangic.toMillis())}</td><td class=sm>${fmt(o.bitis.toMillis())}</td><td class=sm>${E(GORUNUM[o.gorunum] || "")}</td>
-      <td class=acts><a class="btn sm primary" href="#/odevler/${E(o.id)}">Sonuçlar</a><button class="btn sm" data-link="${E(o.id)}">Bağlantı</button></td></tr>`).join("")}</table></div>` : `<div class="drop mu">Henüz ödev yayınlamadın. Testlerimden bir testi “📝 Ödev” olarak yayınlayabilirsin.</div>`;
+      <td class=acts>${o.deleting ? '<span class=mu>Silme tamamlanmadı</span>' : `<a class="btn sm primary" href="#/odevler/${E(o.id)}">Sonuçlar</a><button class="btn sm" data-link="${E(o.id)}">Bağlantı</button>`}<button class="btn sm danger" data-delete="${E(o.id)}">${o.deleting ? "Silmeyi tamamla" : "Sil"}</button></td></tr>`).join("")}</table></div>` : `<div class="drop mu">Henüz ödev yayınlamadın. Testlerimden bir testi “📝 Ödev” olarak yayınlayabilirsin.</div>`;
     $("#ol").querySelectorAll("[data-link]").forEach(b => b.onclick = () => { navigator.clipboard?.writeText(linkOf(b.dataset.link)); toast("Bağlantı kopyalandı."); });
+    $("#ol").querySelectorAll("[data-delete]").forEach(b => b.onclick = () => {
+      const o = list.find(x => x.id === b.dataset.delete);
+      if (!confirm(`"${o.title}" ödevi, öğrenci teslimleri ve puanları kalıcı olarak silinecek. Özgün test ve soru bankan korunacak. Emin misin?`)) return;
+      run(b, async () => {
+        try { await fb.odevSil(o.id, uid); toast("Ödev silindi."); }
+        catch (e) { toast("Silme tamamlanamadı; yeniden deneyebilirsin. " + msg(e), "err"); }
+        if (view.isConnected) await odevListeView(ctx);
+      });
+    });
   } catch (e) { $("#ol").innerHTML = `<p class=err>${E(msg(e))}</p>`; }
 }
 
@@ -88,7 +97,7 @@ export async function odevSonucView(ctx, id) {
   view.innerHTML = `<div class="card wide"><div class=row><h1>Ödev sonuçları</h1><a class="btn" href="#/odevler">← Ödevler</a></div><div id=os class=mu>Yükleniyor…</div></div>`;
   try {
     const o = await fb.odevGet(id);
-    if (!o || o.owner !== uid) { $("#os").innerHTML = `<p class=err>Bu ödev bulunamadı ya da sana ait değil.</p>`; return; }
+    if (!o || o.deleting || o.owner !== uid) { $("#os").innerHTML = `<p class=err>Bu ödev bulunamadı ya da sana ait değil.</p>`; return; }
     const [key, tl] = await Promise.all([fb.odevAnahtar(id, o.n), fb.odevTeslimler(id)]);
     const rows = tl.map(t => {
       const ok = key.map((k, i) => dogruMu(k.tur, t.cevaplar?.[i], k.cevap));
@@ -142,9 +151,9 @@ export async function odevOgrenciView(ctx, id) {
   view.innerHTML = `<div class="card wide" id=oc><p class=mu>Ödev yükleniyor…</p></div>`;
   const panel = $("#oc");
   let o;
-  try { o = await waitFor(fb.odevGet(id)); } catch (e) { return retryScreen(msg(e), () => location.reload()); }
+  try { o = await waitFor(fb.odevGet(id)); } catch (e) { if (e?.code === "permission-denied") return kutu(`<h2>Ödev açık değil</h2><p class=mu>Bu ödev kaldırılmış veya henüz yayımlanmamış olabilir. Öğretmenine danış.</p>`); return retryScreen(msg(e), () => location.reload()); }
   if (!panel.isConnected) return;
-  if (!o) return kutu(`<h2>Ödev bulunamadı</h2><p class=mu>Bağlantıyı öğretmeninden kontrol et.</p>`);
+  if (!o || o.deleting) return kutu(`<h2>Ödev bulunamadı</h2><p class=mu>Bağlantıyı öğretmeninden kontrol et.</p>`);
   const bas = o.baslangic.toMillis(), bit = o.bitis.toMillis();
 
   // Daha önce teslim edilmişse yalnızca sonuç gösterilir

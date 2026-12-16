@@ -50,7 +50,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=27',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=28',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -169,7 +169,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=27');
+   assert.equal(imports[m[1]],m[1]+'?v=28');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -230,4 +230,35 @@ test('Canlılık: aralık, görünürlük, bitiş, kopuş süresi ve ekran temiz
  const root=document.createElement('div');document.body.append(root);
  let ended=0;const stop=onDetach(root,()=>ended++);root.innerHTML='<p>oyun</p>';await tick();assert.equal(ended,0);
  root.remove();await until(()=>ended===1,1500);assert.equal(ended,1);stop();assert.equal(ended,1);
+});
+
+const {odevListeView}=await import('../odev.js');
+const {feedbackView}=await import('../feedback.js');
+test('Ödev silme: onay yoksa işlem yok; kesilen silme tekrar denenir; test bankası etkilenmez',async()=>{
+ let state={id:'a',title:'Deneme',baslangic:{toMillis:()=>0},bitis:{toMillis:()=>1000},gorunum:'puan',n:1}, calls=0;
+ const {ctx}=context({odevListe:async()=>state?[state]:[],odevSil:async (id,uid)=>{
+   assert.equal(id,'a');assert.equal(uid,'t');calls++;
+   if(calls===1){state.deleting=true;throw Error('offline');}state=null;
+ }});
+ await odevListeView(ctx);
+ globalThis.confirm=()=>false; $('[data-delete]').click();await tick();assert.equal(calls,0);
+ globalThis.confirm=()=>true; $('[data-delete]').click();await until(()=>document.body.textContent.includes('Silmeyi tamamla'));
+ assert.equal(calls,1);assert.equal($('[data-link]'),null);
+ $('[data-delete]').click();await until(()=>document.body.textContent.includes('Henüz ödev yayınlamadın'));
+ assert.equal(calls,2);
+});
+test('Öneri kutusu: gönderim, boş mesaj reddi, güvenli metin ve yönetici durum değişikliği',async()=>{
+ const items=[];let status;
+ const {ctx}=context({feedbackSend:async (uid,kind,message)=>{assert.equal(uid,'t');items.push({id:'f',uid,kind,message,email:'t@example.org',status:'new'});},feedbackList:async()=>items,feedbackStatus:async(id,v)=>{status=v;items[0].status=v;}});
+ await feedbackView(ctx);
+ const form=$('#feedbackForm');
+ form.elements.message.value='  ';form.dispatchEvent(new window.Event('submit',{cancelable:true}));await tick();assert.equal(items.length,0);
+ form.elements.kind.value='istek';form.elements.message.value='<script>test</script>';
+ form.dispatchEvent(new window.Event('submit',{cancelable:true}));await until(()=>$('#feedbackList').textContent.includes('<script>test</script>'));
+ assert.equal($('#feedbackList script'),null);assert.equal(items.length,1);
+ assert.equal($('#feedbackList').textContent.includes('t@example.org'),false);
+ await feedbackView(ctx,true);
+ assert.match($('#feedbackList').textContent,/t@example.org/);
+ $('[data-status]').value='done';$('[data-status]').dispatchEvent(new window.Event('change'));
+ await until(()=>$('#feedbackList').textContent.includes('Tamamlandı'));assert.equal(status,'done');
 });

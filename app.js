@@ -92,7 +92,8 @@ function homeView() {
     ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
     ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
     ["📝", "Test oluşturucu", "A4 test kâğıdı, A/B kitapçık ve cevap anahtarını PDF olarak hazırla.", "#/test"],
-    ["🎮", "Oyunlar", "Yarışma, Jeopardy, eşleştirme, hafıza ve doğru mu yanlış mı oyunları.", "#/oyunlar"]
+    ["🎮", "Oyunlar", "Yarışma, Jeopardy, eşleştirme, hafıza ve doğru mu yanlış mı oyunları.", "#/oyunlar"],
+    ["💬", "Öneri / istek kutusu", "Fikrini, isteğini veya karşılaştığın hatayı bildir.", "#/oneri"]
   ];
   view.innerHTML = shell(`<h1>Hoş geldin, ${E(profile?.name || user.email)}</h1>
   <p class=mu>${E(profile?.school || "")}</p>
@@ -111,7 +112,7 @@ function oyunlarView() {
 }
 
 async function adminView() {
-  view.innerHTML = shell(`<h1>Yönetici paneli</h1><div class=tabs><button class="tab on" data-t=pending>Bekleyen başvurular</button><button class=tab data-t=all>Tüm öğretmenler</button></div><div id=list class=mu>Yükleniyor…</div>`, true);
+  view.innerHTML = shell(`<div class=row><h1>Yönetici paneli</h1><a class="btn" href="#/yonetici/oneri">💬 Gelen öneriler</a></div><div class=tabs><button class="tab on" data-t=pending>Bekleyen başvurular</button><button class=tab data-t=all>Tüm öğretmenler</button></div><div id=list class=mu>Yükleniyor…</div>`, true);
   let tab = "pending";
   const draw = async () => {
     const box = $("#list"); box.textContent = "Yükleniyor…";
@@ -153,7 +154,7 @@ function kvkkView() {
 function nav() {
   const n = $("#nav");
   if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/oyunlar">Oyunlar</a><a href="#/odevler">Ödevler</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
+  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/oyunlar">Oyunlar</a><a href="#/odevler">Ödevler</a><a href="#/oneri">Öneri / istek</a>` : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button>`;
   // Bulunulan sayfanın bağlantısı vurgulanır
   const h0 = location.hash || "#/";
   n.querySelectorAll("a").forEach(a => { const k = a.getAttribute("href"); a.classList.toggle("on", k === "#/" ? h0 === "#/" : (h0 === k || h0.startsWith(k + "/"))); });
@@ -199,11 +200,13 @@ async function route() {
   }
   nav();
   if (h === "/yonetici" && isAdmin()) return adminView();
+  if (h === "/yonetici/oneri" && isAdmin()) return openTool(() => import("./feedback.js"), "feedbackView", {...scope, uid:user.uid}, true);
   if (!profile) return statusView("Profil bulunamadı", "Hesabına ait profil bilgisi yok. Çıkış yapıp yeniden kayıt olmayı dene ya da yöneticiye yaz.");
   if (profile.status === "pending") return isAdmin() ? adminView() : statusView("Onay bekleniyor ⏳", "Kaydın alındı. Yönetici onayladıktan sonra tüm araçları kullanabileceksin. Onaylandığında bu sayfayı yenilemen yeterli.");
   if (profile.status === "rejected") return statusView("Başvuru onaylanmadı", "Kaydın şu an için onaylanmadı. Bir yanlışlık olduğunu düşünüyorsan yöneticiyle iletişime geç.");
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
   const ctx = { ...scope, uid: user.uid, profile };
+  if (h === "/oneri") return openTool(() => import("./feedback.js"), "feedbackView", ctx);
   if (h === "/kes") return openTool(() => import("./soru.js"), "kesView", ctx);
   if (h === "/banka") return openTool(() => import("./soru.js"), "bankaView", ctx);
   if (h === "/konular") return openTool(() => import("./soru.js"), "dizinView", ctx);

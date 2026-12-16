@@ -45,3 +45,19 @@ elle doğrulanmalıdır.
 Kontroller: importmap, A4 sayfa sınırları, çok sayfalı A/B anahtarı,
 görsel hatası ve bellek sınırı, sayfalar arası soru parçaları, tekrar deneme
 ve teslim doğrulaması. Firebase güvenlik kuralları bu sürümde değişmedi.
+
+
+## Sürüm 28: ödev silme ve öneri kutusu
+
+Önce bu sürümdeki firestore.rules dosyasını Firebase Console'da (Rules)
+yayınlayın; ardından v28 web değişikliklerini yayınlayın. Eski sürüm ile
+v28 kuralları uyumludur. Aktif bir ödevi silmek tüm teslimleri ve puanları
+kalıcı olarak kaldırır; eski bağlantıyı tekrar kullanılmaz kılan yalnızca
+sahip kimliği ve silme işaretleri tutulur. Silme yarıda kalırsa ödev
+listesinde Silmeyi tamamla ile devam edilebilir. Test ve soru bankası
+değişmez. Silme işlemi Firestore'da okuma/silme kotası tüketir.
+
+Öneriler onaylı öğretmenler tarafından gönderilebilir, yalnız gönderen
+ve yönetici okuyabilir, durum güncelleme ve mesaj silme yöneticidedir.
+Öğretmenin doğrulanmış e-postası mesajla birlikte saklanır. Mesajlara
+öğrenci kişisel bilgileri yazılmamalıdır.

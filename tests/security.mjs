@@ -1,5 +1,5 @@
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
-import {doc,setDoc,getDoc,updateDoc,collection,getDocs,serverTimestamp,setLogLevel,query,where} from 'firebase/firestore';
+import {doc,setDoc,getDoc,updateDoc,deleteDoc,collection,getDocs,serverTimestamp,setLogLevel,query,where} from 'firebase/firestore';
 import {readFileSync} from 'node:fs';
 setLogLevel('silent');
 const env = await initializeTestEnvironment({projectId:'demo-mat',firestore:{
@@ -82,4 +82,56 @@ try {
   await check(false,getDoc(S('odev/a/teslim/other')));
   await check(false,updateDoc(T('odev/a'),{owner:'s'}));
   await check(false,getDoc(doc(env.unauthenticatedContext().firestore(),'odev/a')));
+  // Öğretmenlerin birbirine ait ödevleri kapatması veya silmesi yasak.
+  await env.withSecurityRulesDisabled(async ctx=>{
+    await setDoc(doc(ctx.firestore(),'users/other'),{status:'approved',role:'teacher'});
+  });
+  const other=env.authenticatedContext('other',{email_verified:true,email:'other@example.org'}).firestore();
+  const admin=env.authenticatedContext('admin',{email_verified:true,email:'kalmehmet33@gmail.com'}).firestore();
+  const O=path=>doc(other,path), A=path=>doc(admin,path);
+  await check(false,deleteDoc(T('odev/a')));
+  await check(false,deleteDoc(T('odev/a/teslim/s')));
+  await check(false,updateDoc(O('odev/a'),{deleting:true}));
+  await check(false,updateDoc(S('odev/a'),{deleting:true}));
+  await check(false,updateDoc(T('odev/a'),{deleting:true,owner:'other'}));
+  await check(true,updateDoc(T('odev/a'),{deleting:true}));
+  await check(false,updateDoc(T('odev/a'),{deleting:false}));
+  await check(false,updateDoc(T('odev/a'),{published:true}));
+  await check(false,getDoc(S('odev/a')));
+  await check(false,getDoc(S('odev/a/teslim/s')));
+  await check(false,getDoc(S('odev/a/starts/s')));
+  await check(false,getDoc(S('odev/a/puan/s')));
+  await check(false,getDoc(S('odev/a/sorular/0')));
+  await check(false,setDoc(S('odev/a/teslim/s'),submission));
+  await check(false,setDoc(T('odev/a/puan/s'),{d:0}));
+  await check(false,setDoc(T('odev/a/sorular/1'),{img:'y'}));
+  for(const path of ['starts/s','sorular/0','anahtar/0','puan/s','teslim/s']){
+    await check(false,deleteDoc(O('odev/a/'+path)));
+    await check(true,getDocs(collection(teacher,'odev/a/'+path.split('/')[0])));
+    await check(true,deleteDoc(T('odev/a/'+path)));
+  }
+  await check(true,setDoc(T('odev/a'),{owner:'t',deleting:true,deleted:true}));
+  await check(false,setDoc(O('odev/a'),{...hw,owner:'other'}));
+  await check(false,setDoc(T('odev/a'),hw));
+  await check(false,getDoc(S('odev/a')));
+  // Öneri kutusu: kimlik sahteciliği, rol yükseltme, başka öğretmenin kaydı.
+  const idea={uid:'t',email:'teacher@example.org',kind:'oneri',message:'Yeni bir araç',status:'new',createdAt:serverTimestamp()};
+  await check(true,setDoc(T('feedback/f'),idea));
+  await check(false,setDoc(S('feedback/x'),idea));
+  await check(false,setDoc(T('feedback/x'),{...idea,uid:'other'}));
+  await check(false,setDoc(T('feedback/x'),{...idea,email:'other@example.org'}));
+  await check(false,setDoc(T('feedback/x'),{...idea,status:'done'}));
+  await check(false,setDoc(T('feedback/x'),{...idea,message:'x'.repeat(1501)}));
+  await check(true,getDoc(T('feedback/f')));
+  await check(false,getDoc(O('feedback/f')));
+  await check(false,getDocs(collection(teacher,'feedback')));
+  await check(true,getDocs(query(collection(teacher,'feedback'),where('uid','==','t'))));
+  await check(true,getDocs(collection(admin,'feedback')));
+  await check(false,updateDoc(T('feedback/f'),{status:'done'}));
+  await check(false,deleteDoc(T('feedback/f')));
+  await check(false,updateDoc(A('feedback/f'),{message:'changed'}));
+  await check(true,updateDoc(A('feedback/f'),{status:'review'}));
+  await check(true,updateDoc(A('feedback/f'),{status:'done'}));
+  await check(true,deleteDoc(A('feedback/f')));
+
 } finally {await env.cleanup();}
