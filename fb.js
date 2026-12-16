@@ -6,7 +6,7 @@ import {
   signOut, sendEmailVerification, sendPasswordResetEmail, reload, signInAnonymously
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, orderBy, writeBatch, deleteDoc, onSnapshot
+  getFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, collection, query, where, getDocs, serverTimestamp, orderBy, writeBatch, deleteDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
@@ -85,14 +85,30 @@ export const fb = {
   // ---------- Canlı yarışma: live/{kod} ----------
   // Ödevler (dijital test): öğretmen yayınlar; öğrenci hesapsız çözer; cevap anahtarı yalnızca teslimden sonra okunur
   odevYayinla: async (uid, meta, items) => {
+    if (!items.length || items.length > 200) throw new Error("Ödev 1–200 soru içermeli.");
     const ref = doc(collection(db, "odev"));
-    await setDoc(ref, { ...meta, owner: uid, n: items.length, createdAt: serverTimestamp() });
+    await setDoc(ref, { ...meta, published: false, owner: uid, n: items.length, createdAt: serverTimestamp() });
     await Promise.all(items.map((it, i) => setDoc(doc(db, "odev", ref.id, "sorular", String(i)), { img: it.img, tur: it.tur })));
     await Promise.all(items.map((it, i) => setDoc(doc(db, "odev", ref.id, "anahtar", String(i)), { cevap: it.cevap, tur: it.tur })));
+    await updateDoc(ref, { published: true });
     return ref.id;
   },
+  odevBaslat: async (id, uid) => {
+    const ref = doc(db, "odev", id, "starts", uid);
+    let snap = await getDocFromServer(ref);
+    if (!snap.exists()) {
+      try { await setDoc(ref, { at: serverTimestamp() }); }
+      catch (error) {
+        if (!(await getDocFromServer(ref)).exists()) throw error;
+      }
+      snap = await getDocFromServer(ref);
+    }
+    return snap.data().at.toMillis();
+  },
+  puanKaydet: (id, uid, d) => setDoc(doc(db, "odev", id, "puan", uid), { d }),
+  puanOku: async (id, uid) => (await getDoc(doc(db, "odev", id, "puan", uid))).data()?.d,
   odevGet: async id => { const s = await getDoc(doc(db, "odev", id)); return s.exists() ? { id, ...s.data() } : null; },
-  odevListe: async uid => (await getDocs(query(collection(db, "odev"), where("owner", "==", uid)))).docs.map(d => ({ id: d.id, ...d.data() })),
+  odevListe: async uid => (await getDocs(query(collection(db, "odev"), where("owner", "==", uid)))).docs.filter(d => d.data().published !== false).map(d => ({ id: d.id, ...d.data() })),
   odevSorular: async (id, n) => (await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, "odev", id, "sorular", String(i)))))).map(s => s.data() || {}),
   odevAnahtar: async (id, n) => (await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, "odev", id, "anahtar", String(i)))))).map(s => s.data() || {}),
   odevTeslim: async (id, uid) => { const s = await getDoc(doc(db, "odev", id, "teslim", uid)); return s.exists() ? s.data() : null; },
@@ -108,6 +124,7 @@ export const fb = {
   },
   watchLive: (code, cb, err) => onSnapshot(doc(db, "live", code), s => { if (!s.exists()) return cb(null); const d = s.data({ serverTimestamps: "estimate" }); d.at = d.at?.toMillis?.() || null; cb(d); }, err),
   updateLive: (code, patch, stamp) => updateDoc(doc(db, "live", code), stamp ? { ...patch, at: serverTimestamp() } : patch),
+  liveQuestions: (code, keys) => Promise.all(keys.map(async k => (await getDoc(doc(db, "live", code, "q", k))).data())),
   getLiveQs: async code => (await getDocs(collection(db, "live", code, "q"))).docs.map(d => d.data()),
   getKey: async code => (await getDoc(doc(db, "live", code, "key", "ans"))).data() || {},
   getBoard: async code => (await getDoc(doc(db, "live", code, "key", "board"))).data() || null,
@@ -115,7 +132,10 @@ export const fb = {
   watchPlayers: (code, cb, err) => onSnapshot(collection(db, "live", code, "p"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data(), beat: typeof d.data().beat === "number" ? d.data().beat : d.data().beat?.toMillis?.() || 0 })), s.docChanges().map(c => c.doc.id)), err),
   getPlayer: async (code, pid) => { const s = await getDoc(doc(db, "live", code, "p", pid)); if (!s.exists()) return null; const d = s.data(); d.beat = typeof d.beat === "number" ? d.beat : d.beat?.toMillis?.() || 0; return d; },
   joinLive: (code, pid, data) => setDoc(doc(db, "live", code, "p", pid), { ...data, a: {}, h: {}, spin: {}, beat: serverTimestamp() }),
-  updatePlayer: (code, pid, patch) => updateDoc(doc(db, "live", code, "p", pid), patch),
+  updatePlayer: (code, pid, patch) => {
+    const move = Object.keys(patch).find(k => /^(a|h|spin)\./.test(k));
+    return updateDoc(doc(db, "live", code, "p", pid), move ? { ...patch, last: move.split(".")[1] } : patch);
+  },
   beat: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: serverTimestamp() }),
   away: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: -1 }),   // sekmeden/uygulamadan çıktı
   // Sayfa arka plana geçerken normal yazma bazen gönderilemez (iPhone ağı hemen dondurur).

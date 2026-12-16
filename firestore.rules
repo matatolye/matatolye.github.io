@@ -43,67 +43,116 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       // Öğretmenin soruları, klasörleri ve testleri (2. ve 3. adım): yalnızca onaylı sahibi erişir.
-      match /{sub=**} {
-        allow read, write: if isMe(uid) && isApproved();
+      match /{bucket}/{item} {
+        allow read, write: if isMe(uid) && isApproved()
+          && bucket in ['questions','qimg','tests','comps','results','folders'];
       }
     }
 
     // ---------- Ödevler: odev/{id} (dijital test) ----------
     // Öğretmen yayınlar (sahibi). Öğrenci hesapsız (anonim) çözer; teslim yalnızca başlangıç-bitiş aralığında, bir kez.
-    // Cevap anahtarı, öğrenci teslim ettikten sonra okunabilir.
     match /odev/{id} {
-      function owner() { return signedIn() && get(/databases/$(database)/documents/odev/$(id)).data.owner == request.auth.uid; }
-      function pencere() { return get(/databases/$(database)/documents/odev/$(id)).data; }
-      allow read: if signedIn();
+      function hw() { return get(/databases/$(database)/documents/odev/$(id)).data; }
+      function owner() { return signedIn() && hw().owner == request.auth.uid && isApproved(); }
+      function ready() { return hw().get('published', true); }
+      function windowOpen() { return ready() && request.time >= hw().baslangic && request.time <= hw().bitis; }
+      function started() {
+        return get(/databases/$(database)/documents/odev/$(id)/starts/$(request.auth.uid)).data.at;
+      }
+      function within(grace) {
+        return ready() && started() >= hw().baslangic
+          && request.time <= hw().bitis + duration.value(grace,'s')
+          && (hw().sure == 0 || request.time <= started() + duration.value(int(hw().sure * 60000),'ms') + duration.value(grace,'s'));
+      }
+      allow get: if signedIn() && (resource.data.get('published', true) || resource.data.owner == request.auth.uid);
+      allow list: if isApproved() && resource.data.owner == request.auth.uid;
       allow create: if isApproved() && request.resource.data.owner == request.auth.uid
-        && request.resource.data.baslangic is timestamp && request.resource.data.bitis is timestamp;
-      allow update, delete: if owner();
-
+        && request.resource.data.published == false && request.resource.data.createdAt == request.time
+        && request.resource.data.gorunum in ['puan','yok','dogru']
+        && request.resource.data.n is int && request.resource.data.n > 0 && request.resource.data.n <= 200
+        && request.resource.data.sure is number && request.resource.data.sure >= 0 && request.resource.data.sure <= 600
+        && request.resource.data.baslangic is timestamp && request.resource.data.bitis is timestamp
+        && request.resource.data.bitis > request.resource.data.baslangic;
+      allow update: if owner() && !ready() && request.resource.data.published == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published']);
+      match /starts/{uid} {
+        allow get: if isMe(uid);
+        allow create: if isMe(uid) && windowOpen() && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+      }
       match /sorular/{k} {
-        allow read: if owner() || (signedIn() && request.time >= pencere().baslangic);
-        allow write: if owner();
+        allow get: if owner() || (signedIn() && within(0));
+        allow write: if owner() && !ready();
       }
       match /anahtar/{k} {
-        allow read: if owner() || (signedIn() && exists(/databases/$(database)/documents/odev/$(id)/teslim/$(request.auth.uid)));
-        allow write: if owner();
+        allow get: if owner() || (signedIn() && ready() && hw().gorunum == 'dogru' && request.time > hw().bitis + duration.value(10,'s')
+          && exists(/databases/$(database)/documents/odev/$(id)/teslim/$(request.auth.uid)));
+        allow write: if owner() && !ready();
+      }
+      match /puan/{uid} {
+        allow get: if isMe(uid) && hw().gorunum == 'puan';
+        allow create, update: if owner() && hw().gorunum == 'puan'
+          && request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is int
+          && request.resource.data.d >= 0 && request.resource.data.d <= hw().n;
       }
       match /teslim/{uid} {
         allow read: if isMe(uid) || owner();
-        allow create: if isMe(uid)
-          && request.time >= pencere().baslangic && request.time <= pencere().bitis
-          && request.resource.data.keys().hasOnly(['ad', 'cevaplar', 'sira', 'at'])
-          && request.resource.data.ad is string && request.resource.data.ad.size() > 0 && request.resource.data.ad.size() <= 60
-          && request.resource.data.cevaplar is map && request.resource.data.cevaplar.size() <= 200;
+        allow create: if isMe(uid) && within(10) && request.resource.data.at == request.time
+          && request.resource.data.keys().hasOnly(['ad','cevaplar','at'])
+          && okText(request.resource.data.ad,60) && request.resource.data.cevaplar is map
+          && request.resource.data.cevaplar.size() <= hw().n;
       }
     }
 
     // ---------- Canlı yarışma: live/{kod} ----------
     // Öğrenciler hesapsız (misafir/anonim) girer. Doğru cevaplar "key" altında, yalnızca öğretmen okur.
     match /live/{code} {
-      function isOwner() { return signedIn() && get(/databases/$(database)/documents/live/$(code)).data.owner == request.auth.uid; }
+      function game() { return get(/databases/$(database)/documents/live/$(code)).data; }
+      function current(k) {
+        let g = game();
+        return g.phase == 'run' && g.run && request.time <= g.at + duration.value(int(g.left),'ms')
+          && k in g.types && k.matches(string(g.st) + '_[0-9]+')
+          && (g.flow != 'soru' || k == string(g.st) + '_' + string(g.qi));
+      }
+      function isOwner() { return signedIn() && get(/databases/$(database)/documents/live/$(code)).data.owner == request.auth.uid && isApproved(); }
       allow get: if signedIn();          // kodu bilen okuyabilir; tüm yarışmaları listelemek yasak
       allow create: if isApproved() && request.resource.data.owner == request.auth.uid;
-      allow update, delete: if signedIn() && resource.data.owner == request.auth.uid;
+      allow update: if isOwner() && isApproved() && request.resource.data.owner == resource.data.owner;
+      allow delete: if isOwner() && isApproved();
 
-      match /q/{k} { allow read: if signedIn(); allow write: if isOwner(); }
+      match /q/{k} {
+        allow read: if isOwner();
+        allow get: if signedIn() && current(k) && exists(/databases/$(database)/documents/live/$(code)/p/$(request.auth.uid)); allow write: if isOwner(); }
       match /key/{k} { allow read, write: if isOwner(); }
       match /priv/{pid} { allow read: if isMe(pid) || isOwner(); allow write: if isOwner(); }
 
       match /p/{pid} {
         function okPlayer(d) {
-          return d.keys().hasOnly(['name', 'slot', 'joined', 'a', 'h', 'spin', 'beat'])
+          return d.keys().hasOnly(['name', 'slot', 'joined', 'a', 'h', 'spin', 'beat', 'last'])
+            && game().phase != 'end' && d.joined is number && (d.beat == request.time || d.beat == -1 || (resource != null && d.beat == resource.data.beat))
+            && (game().kind == 'grup' ? (d.slot is int && d.slot >= 0 && d.slot < game().groups) : (d.slot == null && d.name.size() > 0))
             && d.name is string && d.name.size() <= 24 && d.a is map && d.h is map && d.spin is map
             && d.a.size() <= 200 && d.h.size() <= 200 && d.spin.size() <= 50;
         }
         // Kilitlenen cevap, istenen ipucu ve çark isteği sonradan değiştirilemez ya da silinemez
-        function onlyAdds(f) {
-          return request.resource.data[f].diff(resource.data[f]).changedKeys().size() == 0
-            && request.resource.data[f].diff(resource.data[f]).removedKeys().size() == 0;
+        function validMove(f) {
+          let d = request.resource.data;
+          let delta = d[f].diff(resource.data[f]);
+          let k = d.get('last','');
+          return delta.affectedKeys().size() == 0 || (
+            delta.addedKeys().hasOnly([k]) && delta.addedKeys().size() == 1 && delta.affectedKeys().size() == 1
+            && (game().kind != 'grup' || game().roster[string(d.slot)] == pid)
+            && (f == 'spin'
+              ? game().wheel && game().wheelBy != 'tahta' && k == string(game().st) && d[f][k] == true
+                && (game().phase == 'ready' || (game().run && request.time <= game().at + duration.value(int(game().left),'ms')))
+              : current(k) && (f == 'a' ? okText(d[f][k],120) : game().hint && d[f][k] == 1))
+          );
         }
         allow read: if isMe(pid) || isOwner();
         allow create: if isMe(pid) && okPlayer(request.resource.data)
           && request.resource.data.a.size() == 0 && request.resource.data.h.size() == 0 && request.resource.data.spin.size() == 0;
-        allow update: if isMe(pid) && okPlayer(request.resource.data) && onlyAdds('a') && onlyAdds('h') && onlyAdds('spin');
+        allow update: if isMe(pid) && okPlayer(request.resource.data) && request.resource.data.joined == resource.data.joined
+          && validMove('a') && validMove('h') && validMove('spin');
         allow delete: if isOwner();
       }
     }

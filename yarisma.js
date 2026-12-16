@@ -646,11 +646,24 @@ export async function joinView(ctx, codeIn) {
     if (prev && L.phase === "run" && prev.phase !== "run") SFX.gong();
     if (L.first && Object.keys(L.first).some(k => L.first[k] === pid && prev?.first?.[k] !== pid)) SFX.first();
     if (prev && (prev.phase !== L.phase || prev.st !== L.st || prev.qi !== L.qi)) sel = {};
-    if (L.phase === "run" && !qs) loadQs();
+    if (P && L.phase === "run" && L.run) loadQs();
     draw();
   }, e => { $("#pm").innerHTML = `<p class=err>${E(msg(e))}</p>`; });
   const stopV = fb.watchPriv(code, pid, d => { if (!alive()) { stopV(); return; } priv = d || {}; draw(); });
-  async function loadQs() { qs = {}; try { (await fb.getLiveQs(code)).forEach(q => qs[q.k] = q); } catch (e) { qs = null; toast(msg(e), "err"); } draw(); }
+  const pending = new Set();
+  async function loadQs() {
+    qs ||= {};
+    const keys = win().filter(k => !qs[k] && !pending.has(k));
+    if (!keys.length) return;
+    keys.forEach(k => pending.add(k));
+    try {
+      const items = await fb.liveQuestions(code, keys);
+      items.forEach((q, i) => { if (q) qs[keys[i]] = q; });
+    } catch (e) {
+      if (alive() && L?.run) toast(msg(e), "err");
+    } finally { keys.forEach(k => pending.delete(k)); }
+    if (alive() && L) draw();
+  }
   // Canlılık sinyali: grup yarışmasında 8 sn'de bir (proje1 gibi), bireyselde kota için 15 sn'de bir
   fb.prepToken();
   const hb = setInterval(() => { if (!alive()) { clearInterval(hb); return; } if (P && document.visibilityState === "visible" && (L?.kind === "grup" || ++hbN % 2 === 0)) { fb.beat(code, pid).catch(() => { }); fb.prepToken(); } }, 8000);
@@ -677,7 +690,7 @@ export async function joinView(ctx, codeIn) {
         <label>Grubunuzun adı (isteğe bağlı)<input id=jn maxlength=24 value="${E(P?.name || "")}" placeholder="Örn. Asal Avcıları"></label><button class="btn primary wide" id=jgo>Katıl</button>
         ${P && P.slot != null && !mine() ? `<p class=mu>Bekleniyor… Bu grup başka bir cihazda açıksa başka bir grup seç.</p>` : ""}</div>`;
     }
-    return `<div class="card phone"><h2>Adını yaz</h2><label>Ad soyad<input id=jn maxlength=24 value="${E(P?.name || "")}" autocomplete=name></label><button class="btn primary wide" id=jgo>Katıl</button></div>`;
+    return `<div class="card phone"><h2>Takma adını yaz</h2><label>Gerçek adını kullanma<input id=jn maxlength=24 value="${E(P?.name || "")}" autocomplete=off></label><button class="btn primary wide" id=jgo>Katıl</button></div>`;
   }
   function bindJoin() {
     let g = P?.slot ?? null;
@@ -686,11 +699,12 @@ export async function joinView(ctx, codeIn) {
     go.onclick = async () => {
       const name = clean($("#jn").value);
       if (L.kind === "grup" && g == null) return toast("Önce grubunu seç.", "err");
-      if (L.kind !== "grup" && !name) return toast("Adını yaz.", "err");
+      if (L.kind !== "grup" && !name) return toast("Takma adını yaz.", "err");
       go.disabled = true;
       try {
         if (P) { await fb.updatePlayer(code, pid, { name, slot: L.kind === "grup" ? g : null }); P = { ...P, name, slot: L.kind === "grup" ? g : null }; }
         else { const d = { name, slot: L.kind === "grup" ? g : null, joined: Date.now() }; await fb.joinLive(code, pid, d); P = { ...d, a: {}, h: {}, spin: {} }; syncClock(); }
+        if (L.run) loadQs();
         draw();
       } catch (e) { toast(msg(e), "err"); go.disabled = false; }
     };
@@ -710,10 +724,10 @@ export async function joinView(ctx, codeIn) {
     const locked = P?.a?.[k], elim = priv.h?.[k] || [], s = +k.split("_")[0], pts = L.stages[s].pts, w = priv.w?.[s];
     const hintTxt = w === 1 && !Object.keys(priv.h || {}).some(x => x.startsWith(s + "_") && x !== k) ? "ücretsiz" : "−" + hintCost(pts, w);
     const q = qs?.[k];
-    return `<div class="pq ${locked ? "locked" : ""}" data-k=${k}><div class=pqh><b>${+k.split("_")[1] + 1}. soru</b>${locked ? `<span class=lk>🔒 ${locked}</span>` : ""}</div>
+    return `<div class="pq ${locked ? "locked" : ""}" data-k=${k}><div class=pqh><b>${+k.split("_")[1] + 1}. soru</b>${locked ? `<span class=lk>🔒 ${E(locked)}</span>` : ""}</div>
       ${q ? `<img src="${E(q.img)}" alt="soru">` : `<p class=mu>Soru yükleniyor…</p>`}
       ${TXT(tipOf(L, k)) ? `<input class=txa data-tx="${k}" maxlength=120 placeholder="Cevabını yaz" value="${E(locked || sel[k] || "")}" ${locked || !canAns() ? "disabled" : ""}>` : `<div class=popts>${OPTS(tipOf(L, k), L.choices).map(c => `<button data-c=${c} class="${(locked || sel[k]) === c ? "on" : ""}" ${locked || elim.includes(c) || !canAns() ? "disabled" : ""}>${c}</button>`).join("")}</div>`}
-      ${locked ? "" : `<div class=pqa>${L.hint && tipOf(L, k) === "coktan" ? (P?.h?.[k] ? (elim.length ? `<span class=mu>💡 ${elim.join(", ")} elendi</span>` : `<span class=mu>💡 İpucu bekleniyor…</span>`) : `<button class="btn sm" data-hint ${canAns() ? "" : "disabled"}>💡 Yarı yarıya (${hintTxt})</button>`) : "<span></span>"}
+      ${locked ? "" : `<div class=pqa>${L.hint && tipOf(L, k) === "coktan" ? (P?.h?.[k] ? (elim.length ? `<span class=mu>💡 ${E(elim.join(", "))} elendi</span>` : `<span class=mu>💡 İpucu bekleniyor…</span>`) : `<button class="btn sm" data-hint ${canAns() ? "" : "disabled"}>💡 Yarı yarıya (${hintTxt})</button>`) : "<span></span>"}
         <button class="btn primary" data-lock ${sel[k] && canAns() ? "" : "disabled"}>🔒 Kilitle</button></div>`}</div>`;
   }
   function draw() {
@@ -729,7 +743,7 @@ export async function joinView(ctx, codeIn) {
       m.innerHTML = `${!L.run ? `<p class="hint center">⏸ Süre durduruldu. Öğretmen devam ettirince cevap verebilirsin.</p>` : !canAns() ? `<p class="hint center">⌛ Süre doldu.</p>` : ""}${wheelBox()}${win().map(qCard).join("")}`;
     } else if (L.phase === "reveal") {
       const r = L.res?.[pid];
-      m.innerHTML = `<div class="card phone center"><h2>Sonuç</h2>${r ? `${Object.entries(r.last || {}).map(([k, o]) => o ? `<div class="pres ${o.ok ? "ok" : "no"}">${+k.split("_")[1] + 1}. soru: ${o.ok ? "✔ Doğru" : "✘ Yanlış"} <b>${o.pts > 0 ? "+" : ""}${o.pts}</b>${o.spd ? ` ⚡+${o.spd}` : ""}<br><small>Doğru cevap: ${o.c}</small></div>` : "").join("")}
+      m.innerHTML = `<div class="card phone center"><h2>Sonuç</h2>${r ? `${Object.entries(r.last || {}).map(([k, o]) => o ? `<div class="pres ${o.ok ? "ok" : "no"}">${+k.split("_")[1] + 1}. soru: ${o.ok ? "✔ Doğru" : "✘ Yanlış"} <b>${o.pts > 0 ? "+" : ""}${o.pts}</b>${o.spd ? ` ⚡+${o.spd}` : ""}<br><small>Doğru cevap: ${E(o.c)}</small></div>` : "").join("")}
         ${r.wv ? `<div class=pres>🎡 Çark: <b>${r.wv > 0 ? "+" : ""}${r.wv}</b></div>` : ""}<p class=big>Toplam <b>${r.tot}</b> puan · <b>${r.rank}.</b> sıradasın</p>` : `<p class=mu>Sonuçlar hesaplanıyor…</p>`}<p class=mu>Tahtadaki çözüme bak.</p></div>`;
     } else {
       const r = L.res?.[pid];

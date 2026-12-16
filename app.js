@@ -150,8 +150,9 @@ function actions(r) {
 
 function kvkkView() {
   view.innerHTML = shell(`<h1>Aydınlatma metni (taslak)</h1>
-  <p>${SITE_NAME}, öğretmen hesaplarını yönetmek için ad soyad, okul, branş ve e-posta bilgilerini saklar. Öğrencilere ait kişisel veri tutulmaz.</p>
-  <p>Kestiğin sorular ve hazırladığın testler yalnızca senin hesabında saklanır ve başkalarına gösterilmez. Hesabını silmek istediğinde tüm verilerin silinir.</p>
+  <p>${SITE_NAME}, öğretmen hesaplarını yönetmek için ad soyad, okul, branş ve e-posta bilgilerini saklar.</p>
+  <p>Ödev ve yarışmalarda katılımcı adı, oturum kimliği, cevaplar, zaman bilgileri ve sonuçlar Firebase üzerinde saklanabilir. Gerçek ad yerine öğretmenin tanıyacağı bir takma ad kullan. Yarışmadaki takma ad ve puanlar tahtada görünebilir.</p>
+  <p>Öğretmen sonuçları inceleyebilir ve dışa aktarabilir. Ödev bağlantısı veya yarışma kodu paylaşıldığında sorular katılımcılara açılır. Ödev taslağı bu cihazda tutulur. Ortak cihazda kişisel bilgi girme.</p>
   <p class=mu>Bu metin taslaktır; yayına çıkmadan önce bir hukukçuya okutulacaktır.</p>`);
 }
 
