@@ -13,9 +13,12 @@ const white = (w, h) => { const c = document.createElement("canvas"); c.width = 
 export async function openFile(file, width = 2000) {
   if (file.type.startsWith("image/")) {
     const url = URL.createObjectURL(file);
-    const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Resim açılamadı.")); i.src = url; });
-    const w = Math.min(width, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth);
-    const c = white(w, h); c.getContext("2d").drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url);
+    let im;
+    try { im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("Resim açılamadı.")); i.src = url; }); }
+    finally { URL.revokeObjectURL(url); }
+    const factor = Math.min(1, width / im.naturalWidth, 8192 / im.naturalHeight, Math.sqrt(12e6 / (im.naturalWidth * im.naturalHeight)));
+    const w = Math.max(1, Math.round(im.naturalWidth * factor)), h = Math.max(1, Math.round(im.naturalHeight * factor));
+    const c = white(w, h); c.getContext("2d").drawImage(im, 0, 0, w, h);
     return { numPages: 1, title: "", page: async () => ({ canvas: c, boxes: [], texts: [] }) };
   }
   const L = await pdfjs();
@@ -23,11 +26,11 @@ export async function openFile(file, width = 2000) {
   let title = "";
   try { title = (await doc.getMetadata())?.info?.Title || ""; } catch { }
   return {
-    numPages: doc.numPages, title,
+    numPages: doc.numPages, title, close: () => doc.destroy(),
     async page(n) {
       const p = await doc.getPage(n);
       const v1 = p.getViewport({ scale: 1 });
-      const vp = p.getViewport({ scale: width / v1.width });
+      const vp = p.getViewport({ scale: Math.min(width / v1.width, 8192 / v1.height, Math.sqrt(12e6 / (v1.width * v1.height))) });
       const c = white(Math.round(vp.width), Math.round(vp.height));
       await p.render({ canvasContext: c.getContext("2d"), canvas: c, viewport: vp, background: "#ffffff" }).promise;
       let boxes = [], texts = [];
@@ -122,16 +125,24 @@ export function cutRegion(src, sel) {
   return out;
 }
 
-const scaleTo = (c, w) => { const h = Math.max(1, Math.round(c.height * w / c.width)); const o = white(w, h); const x = o.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, w, h); return o; };
+const resize = (c, w, h = Math.max(1, Math.round(c.height * w / c.width))) => { const o = white(w, h); const x = o.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(c, 0, 0, w, h); return o; };
 
 /** Kaydetmek için sıkıştır: PNG ya da JPEG'den hangisi küçükse. Firestore belge sınırının altında kalır. */
 export function encode(c, maxW = 1400, maxChars = 850000) {
-  if (c.width > maxW) c = scaleTo(c, maxW);
-  for (; ;) {
-    const png = c.toDataURL("image/png"), jpg = c.toDataURL("image/jpeg", 0.86);
-    const img = png.length <= jpg.length ? png : jpg;
-    if (img.length <= maxChars || c.width < 300) return { img, w: c.width, h: c.height };
-    c = scaleTo(c, Math.round(c.width * 0.8));
+  if (!c.width || !c.height) throw new Error("Görsel boş.");
+  const scale = Math.min(1, maxW / c.width, 8192 / c.height, Math.sqrt(12e6 / (c.width * c.height)));
+  if (scale < 1) c = resize(c, Math.max(1, Math.floor(c.width * scale)), Math.max(1, Math.floor(c.height * scale)));
+  for (;;) {
+    const candidates = [c.toDataURL("image/png"), c.toDataURL("image/jpeg", 0.86)].filter(x => /^data:image\/(png|jpeg);base64,.+/.test(x));
+    const img = candidates.sort((a, b) => a.length - b.length)[0];
+    if (img && img.length <= maxChars) return { img, w: c.width, h: c.height };
+    const w = Math.max(1, Math.floor(c.width * 0.8)), h = Math.max(1, Math.floor(c.height * 0.8));
+    if (w === c.width && h === c.height) throw new Error("Görsel kaydedilemeyecek kadar büyük. Daha küçük bir alan seç.");
+    c = resize(c, w, h);
   }
 }
-export const thumb = c => (c.width > 360 ? scaleTo(c, 360) : c).toDataURL("image/jpeg", 0.75);
+export const thumb = c => {
+  const scale = Math.min(1, 360 / c.width, 1800 / c.height);
+  const cv = scale < 1 ? resize(c, Math.max(1, Math.floor(c.width * scale)), Math.max(1, Math.floor(c.height * scale))) : c;
+  return encode(cv, 360, 120000).img;
+};

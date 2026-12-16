@@ -27,8 +27,9 @@ const rememberTopic = t => { if (!t) return; const a = store.get("topics", []).f
 // Parçaları alt alta tek görsele çevirir (iki sütuna bölünmüş sorular için: önce bir parça, sonra devamı)
 function stackCv(cvs) {
   const gap = 14, W = Math.max(...cvs.map(c => c.width)), H = cvs.reduce((s, c) => s + c.height, 0) + gap * (cvs.length - 1);
-  const o = document.createElement("canvas"); o.width = W; o.height = H;
-  const x = o.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  const scale = Math.min(1, 8192 / Math.max(W, H), Math.sqrt(12e6 / (W * H)));
+  const o = document.createElement("canvas"); o.width = Math.max(1, Math.round(W * scale)); o.height = Math.max(1, Math.round(H * scale));
+  const x = o.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, o.width, o.height); x.scale(scale, scale);
   let y = 0; for (const c of cvs) { x.drawImage(c, (W - c.width) / 2, y); y += c.height + gap; }
   return o;
 }
@@ -38,7 +39,7 @@ const niceTitle = s => { s = String(s || "").replace(/\.(pdf|png|jpe?g|heic|webp
 export function kesView(ctx) {
   const { view, $, E, toast, run, fb, uid } = ctx;
   const touch = matchMedia("(pointer: coarse)").matches;
-  const S = { doc: null, name: "", pageNo: 1, canvas: null, boxes: [], done: new Set(), sel: null, cut: null, answer: "", tur: "coktan", parts: [], mode: "ciz", saved: 0,
+  const S = { doc: null, name: "", pageNo: 1, canvas: null, boxes: [], done: new Set(), sel: null, cut: null, answer: "", tur: "coktan", parts: [], saving: false, rendering: false, mode: "ciz", saved: 0,
     k: { g: store.get("kg", ""), t: "", a: "" }, sug: [], texts: [], level: "" };
 
   view.innerHTML = `<div class="card full kes">
@@ -58,22 +59,45 @@ export function kesView(ctx) {
     </div></div>`;
 
   const stage = $("#stage"), side = $("#side");
-  $("#file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) run(null, () => load(f)); };
+  $("#file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f && !S.saving && (!S.parts.length || confirm("Biriktirilen parçalar yeni dosyaya geçince silinecek. Devam edilsin mi?"))) run(null, () => load(f)); };
 
   async function load(f) {
     $("#empty").innerHTML = "Dosya açılıyor…";
-    S.doc = await openFile(f); S.name = f.name; S.done = new Set(); S.saved = 0;
+    let doc, first;
+    S.rendering = true; stage.style.pointerEvents = side.style.pointerEvents = "none";
+    try { doc = await openFile(f); first = await doc.page(1); }
+    catch (e) {
+      await doc?.close?.().catch(console.warn);
+      if (stage.isConnected) $("#empty").textContent = "Dosya açılamadı. Başka bir PDF ya da resim seç.";
+      throw e;
+    } finally { S.rendering = false; stage.style.pointerEvents = side.style.pointerEvents = ""; }
+    if (!stage.isConnected) { await doc.close?.(); return; }
+    await S.doc?.close?.().catch(console.warn);
+    S.doc = doc; S.name = f.name; S.done = new Set(); S.saved = 0; S.parts = []; S.answer = "";
     $("#empty").hidden = true; $("#work").hidden = false;
-    await showPage(1);
+    await showPage(1, first);
   }
 
-  async function showPage(n) {
-    S.pageNo = n; S.sel = null; S.cut = null; S.parts = [];
+  async function showPage(n, prepared = null) {
+    if (!S.doc || S.rendering || S.saving || n < 1 || n > S.doc.numPages) return;
+    S.rendering = true; drag = null;
+    const previous = S.pageNo;
+    $("#pgno").disabled = $("#prev").disabled = $("#next").disabled = true;
+    side.style.pointerEvents = stage.style.pointerEvents = "none";
+    let result;
+    try { result = prepared || await S.doc.page(n); }
+    catch (e) { if (stage.isConnected) { $("#pgno").value = previous; toast("Sayfa açılamadı. Tekrar dene.", "err"); } throw e; }
+    finally {
+      S.rendering = false; side.style.pointerEvents = stage.style.pointerEvents = "";
+      if (stage.isConnected) { $("#pgno").disabled = false; $("#prev").disabled = previous <= 1; $("#next").disabled = previous >= S.doc.numPages; }
+    }
+    if (!stage.isConnected) { result.canvas.width = result.canvas.height = 0; return; }
+    S.pageNo = n; S.sel = null; S.cut = null;
+    if (!S.parts.length) S.answer = "";
     $("#pgno").value = n; $("#pgno").max = S.doc.numPages; $("#pgn").textContent = S.doc.numPages;
     $("#prev").disabled = n <= 1; $("#next").disabled = n >= S.doc.numPages;
-    stage.innerHTML = `<p class="mu pad">Sayfa hazırlanıyor…</p>`;
-    if (S.canvas) { S.canvas.width = 0; S.canvas.height = 0; } // iPad belleğini boşalt
-    const { canvas, boxes, texts } = await S.doc.page(n); S.texts = texts || [];
+    const { canvas, boxes, texts } = result; S.texts = texts || [];
+    if (S.canvas && S.canvas !== canvas) { S.canvas.width = 0; S.canvas.height = 0; }
     S.canvas = canvas; S.boxes = boxes;
     canvas.className = "pagecv"; stage.innerHTML = ""; stage.append(canvas);
     stage.insertAdjacentHTML("beforeend", `<div id=ov class=ov></div>`);
@@ -109,7 +133,7 @@ export function kesView(ctx) {
   }
 
   function pick(b) {
-    S.sel = { x: b.x, y: b.y, w: b.w, h: b.h, no: b.no, mask: b.mask }; S.answer = ""; drawOverlay(); refreshCut();
+    S.sel = { x: b.x, y: b.y, w: b.w, h: b.h, no: b.no, mask: b.mask }; if (!S.parts.length) S.answer = ""; drawOverlay(); refreshCut();
     const el = $("#ov .sel"), r = el?.getBoundingClientRect();
     if (r && (r.top < 0 || r.top > innerHeight * 0.45)) scrollTo({ top: scrollY + r.top - 80, behavior: "smooth" });
   }
@@ -121,7 +145,7 @@ export function kesView(ctx) {
   let drag = null;
   const pt = e => { const r = stage.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)), cx: e.clientX, cy: e.clientY }; };
   stage.addEventListener("pointerdown", e => {
-    if (!S.canvas || e.button > 0) return;
+    if (!S.canvas || S.rendering || S.saving || e.button > 0) return;
     const p = pt(e), h = e.target.dataset?.h;
     if (h) drag = { type: "resize", h, p0: p, s0: { ...S.sel } };
     else if (e.target.closest(".sel")) drag = { type: "move", p0: p, s0: { ...S.sel } };
@@ -153,7 +177,7 @@ export function kesView(ctx) {
       return;
     }
     if (d.type === "draw" && S.sel && (S.sel.w < .02 || S.sel.h < .01)) { S.sel = null; drawOverlay(); }
-    if (d.type !== "tap") { if (d.type === "draw") S.answer = ""; refreshCut(); }
+    if (d.type !== "tap") { if (d.type === "draw" && !S.parts.length) S.answer = ""; refreshCut(); }
   };
   stage.addEventListener("pointerup", end);
   stage.addEventListener("pointercancel", () => { drag = null; });
@@ -162,8 +186,8 @@ export function kesView(ctx) {
   // Parça birleştirme: soru iki yere bölünmüşse her parçayı sırayla kes, sonra tek soru olarak kaydet
   const partsHTML = () => `<div class=partbar><button class="btn sm" id=addpart>➕ Devamını ekle</button>${S.parts.length ? `<span class="mu sm">🧩 ${S.parts.length} parça hazır</span> <button class="btn sm ghost" id=clrparts>Parçaları sil</button>` : ""}</div>`;
   function bindParts() {
-    const ap = $("#addpart"); if (ap) ap.onclick = () => { if (!S.cut) return toast("Önce soruyu ya da bölgeyi seç."); S.parts.push({ cv: S.cut, no: S.sel?.no || null }); S.sel = null; S.cut = null; drawOverlay(); panel(); toast("Parça eklendi. Sorunun devamını seç."); };
-    const cp = $("#clrparts"); if (cp) cp.onclick = () => { S.parts = []; panel(); };
+    const ap = $("#addpart"); if (ap) ap.onclick = () => { if (S.saving || S.rendering) return; if (!S.cut) return toast("Önce soruyu ya da bölgeyi seç."); S.parts.push({ cv: S.cut, no: S.sel?.no || null, page: S.pageNo }); S.sel = null; S.cut = null; drawOverlay(); panel(); toast("Parça eklendi. Sorunun devamını seç."); };
+    const cp = $("#clrparts"); if (cp) cp.onclick = () => { if (S.saving || S.rendering) return; S.parts = []; panel(); };
   }
   function panel() {
     const left = S.boxes.filter(b => !S.done.has(key(b))).length;
@@ -190,24 +214,30 @@ export function kesView(ctx) {
     $("#lvl").onclick = e => { const l = e.target.dataset?.l; if (!l) return; S.level = S.level === l ? "" : l; $("#lvl").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.l === S.level)); };
     seciciBagla(side, S.k, (st, redraw) => { store.set("kg", st.g); if (redraw) panel(); });
     side.querySelectorAll(".sugb").forEach(b => b.onclick = () => { S.k = durum(b.dataset.k); store.set("kg", S.k.g); S.sug = S.sug.filter(x => x !== b.dataset.k); panel(); });
-    $("#cancel").onclick = () => { S.sel = null; S.cut = null; S.parts = []; drawOverlay(); panel(); };
+    $("#cancel").onclick = () => { if (S.saving || S.rendering) return; S.sel = null; S.cut = null; S.parts = []; drawOverlay(); panel(); };
     bindParts();
     $("#save").onclick = () => run($("#save"), save);
   }
 
   async function save() {
+    if (!S.cut || S.saving || S.rendering) return;
     if (!S.answer && !confirm(S.tur === "bosluk" ? "Doğru cevabı yazmadın. Yine de kaydedilsin mi?" : "Doğru cevabı işaretlemedin. Yine de kaydedilsin mi?")) return;
+    S.saving = true; side.style.pointerEvents = stage.style.pointerEvents = "none";
+    try {
     const cut = S.parts.length ? stackCv([...S.parts.map(p => p.cv), S.cut]) : S.cut;
+    const firstPart = S.parts[0];
     const big = encode(cut);
-    const meta = { thumb: thumb(cut), w: big.w, h: big.h, answer: S.answer, tur: S.tur, kod: S.k.a || S.k.t || "", topic: etiket(S.k.a || S.k.t, true), grade: S.k.g ? String(S.k.g) : "", level: S.level, source: S.name.slice(0, 120), page: S.pageNo, no: S.sel.no || null };
+    const meta = { thumb: thumb(cut), w: big.w, h: big.h, answer: S.answer, tur: S.tur, kod: S.k.a || S.k.t || "", topic: etiket(S.k.a || S.k.t, true), grade: S.k.g ? String(S.k.g) : "", level: S.level, source: S.name.slice(0, 120), page: firstPart?.page ?? S.pageNo, no: firstPart ? firstPart.no : (S.sel.no || null) };
     await fb.addQuestion(uid, meta, big.img);
+    if (!stage.isConnected) return;
     S.saved++;
     const no = S.sel.no; if (no) S.done.add(S.pageNo + ":" + no);
-    S.parts.forEach(p => { if (p.no) S.done.add(S.pageNo + ":" + p.no); }); S.parts = [];
+    S.parts.forEach(p => { if (p.no) S.done.add(p.page + ":" + p.no); }); S.parts = [];
     toast(`${no ? no + ". soru" : "Soru"} bankana kaydedildi.`);
     S.sel = null; S.cut = null;
     const next = S.boxes.find(b => !S.done.has(key(b)));
     if (next) pick(next); else { drawOverlay(); panel(); }
+    } finally { S.saving = false; side.style.pointerEvents = stage.style.pointerEvents = ""; }
   }
 
   // Klavye kısayolları (bilgisayarda): A–E cevap, Enter kaydet
@@ -255,7 +285,7 @@ export async function bankaView(ctx) {
       ${nYok ? `<div class="hintbox row"><span>📌 <b>${nYok}</b> sorunun konusu henüz TYMM yapısına göre atanmamış.</span><span class=row><button class="btn sm" id=fyok>${F.yok ? "Tümünü göster" : "Sadece onları göster"}</button>${bulk ? "" : `<button class="btn sm primary" id=bon>Toplu konu ata</button>`}</span></div>` : bulk ? "" : `<div class=row style="justify-content:flex-end"><button class="btn sm" id=bon>☑️ Toplu konu ata</button></div>`}
       ${bulk ? `<div class=bulkbar><b>${bulk.size} soru seçildi</b> <button class="btn sm" id=ball>Görünenlerin hepsini seç</button>${seciciHTML(K, "b")}<span class=row><button class="btn primary" id=bok ${bulk.size && K.t ? "" : "disabled"}>Seçilenlere uygula</button><button class="btn ghost" id=bx>Vazgeç</button></span></div>` : ""}
       <div class=qgrid>${list.map(q => `<button class="qc ${bulk?.has(q.id) ? "chosen" : ""}" data-id="${E(q.id)}">${bulk ? `<span class=ord>${bulk.has(q.id) ? "✓" : ""}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy>
-        <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.tur === "bosluk" ? (q.answer ? "✎ " + esc(q.answer) : "?") : (q.answer || "?")}</b>${q.tur && q.tur !== "coktan" ? `<span class=turb>${TUR[q.tur]}</span>` : ""}${q.kod ? `<span class=gr>${bul(q.kod)?.g || ""}</span>` : ""}<span class=tp title="${E(etiket(q.kod) || q.topic || "")}">${E(q.kod ? etiket(q.kod, true) : q.topic ? q.topic + " (eski)" : "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
+        <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.tur === "bosluk" ? (q.answer ? "✎ " + esc(q.answer) : "?") : E(q.answer || "?")}</b>${q.tur && q.tur !== "coktan" ? `<span class=turb>${TUR[q.tur]}</span>` : ""}${q.kod ? `<span class=gr>${bul(q.kod)?.g || ""}</span>` : ""}<span class=tp title="${E(etiket(q.kod) || q.topic || "")}">${E(q.kod ? etiket(q.kod, true) : q.topic ? q.topic + " (eski)" : "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
       ${list.length ? "" : `<p class=mu>Bu süzgece uyan soru yok.</p>`}`;
     const save = () => store.set("fK", { g: F.g, t: F.t, a: F.a });
     $("#fg").onchange = e => { F.g = e.target.value; F.t = F.a = ""; F.yok = false; save(); draw(); };

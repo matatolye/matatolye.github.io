@@ -234,7 +234,7 @@ export async function compBuilder(ctx, id) {
       <div id=stg>${C.stages.map((S, s) => `<div class=stg data-s=${s}>
         <div class="row"><input class=sname value="${E(S.name)}" maxlength=30><button class="btn sm danger" data-rm ${C.stages.length < 2 ? "disabled" : ""}>Aşamayı sil</button></div>
         <div class=two3><label>Soru puanı<input type=number class=spts min=1 max=10000 value=${S.pts}></label><label>Süre (${tUnit})<input type=number class=stime min=1 max=${C.flow === "soru" ? 600 : 120} value=${S.time}></label></div>
-        <div class=qstrip>${S.qs.map((q, i) => `<div class=qs><span class=ord>${i + 1}</span><img src="${E(byId[q].thumb)}" alt=""><span class="ansb ${byId[q].answer ? "" : "none"}">${byId[q].answer || "?"}</span>
+        <div class=qstrip>${S.qs.map((q, i) => `<div class=qs><span class=ord>${i + 1}</span><img src="${E(byId[q].thumb)}" alt=""><span class="ansb ${byId[q].answer ? "" : "none"}">${E(byId[q].answer || "?")}</span>
           <span class=qsb><button class="btn sm" data-l=${i} title="Sola">◀</button><button class="btn sm" data-r=${i} title="Sağa">▶</button><button class="btn sm danger" data-x=${i}>✕</button></span></div>`).join("")}
           <button class="btn qadd" data-add>＋ Soru ekle</button></div>
       </div>`).join("")}</div>
@@ -272,7 +272,7 @@ export async function compBuilder(ctx, id) {
         <label>Konu<select id=pt><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
         ${bank.length ? "" : `<p class=mu>Bankan boş. Önce <a href="#/kes">kesme aracıyla</a> soru kes.</p>`}
         <div class=rnd><span>🎲 Konudan rastgele:</span><input id=rn type=number min=1 max=50 value=5 style="width:64px"> soru <button class="btn sm" id=rgo>Çek</button> <span class="mu sm">(Yukarıdaki konu seçilmişse yalnızca o konudan; boş seçili alanda her konudan)</span></div>
-        <div class="qgrid pick">${list.map(q => { const n = S.qs.indexOf(q.id) + 1, other = !n && used.has(q.id); return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${ok(q) ? "" : `disabled title='Cevabı işaretlenmemiş'`}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`; }).join("")}</div></div>`;
+        <div class="qgrid pick">${list.map(q => { const n = S.qs.indexOf(q.id) + 1, other = !n && used.has(q.id); return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${ok(q) ? "" : `disabled title='Cevabı işaretlenmemiş'`}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`; }).join("")}</div></div>`;
       m.querySelector("#pt").onchange = e => { F.topic = e.target.value; dr(); };
       m.querySelector("#pk").onclick = () => { m.remove(); draw(); };
       m.querySelector("#rgo").onclick = () => {

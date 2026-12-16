@@ -1,6 +1,6 @@
 // MatAtölye · 3. adım: test oluşturucu (A4 önizleme, A/B kitapçık, cevap anahtarı, PDF)
 import { makePdf } from "./pdfyaz.js";
-import { odevPublishModal } from "./odev.js";
+import { odevPublishModal, waitFor } from "./odev.js";
 
 const PW = 210, PH = 297, M = 12, FOOT = 10, NUMW = 7, GAP = 8;   // milimetre
 const PX_PER_MM_SRC = 2000 / 210;                                  // kesme aracının sayfa çözünürlüğü
@@ -23,19 +23,21 @@ function shuffled(arr, seed) {
 // Doğru/yanlış ve boşluk soruların altına eklenen cevap alanının yüksekliği (mm)
 const exH = q => q.tur === "dy" ? 9 : q.tur === "bosluk" ? 10 : 0;
 export function layout(T, qs) {
-  const headH = T.school || T.exam || T.student || T.timeScore ? 30 : 10;
+  const headH = T.school || T.exam || T.lesson || T.student || T.timeScore || T.ab ? 30 : 10;
   const colW = (PW - 2 * M - (T.cols - 1) * GAP) / T.cols, imgMax = colW - NUMW;
   const pages = []; let page, col, y, top;
   const newPage = () => { page = { items: [], top: pages.length ? M + 8 : M + headH + 4 }; pages.push(page); col = 0; top = page.top; y = top; };
   newPage();
   const bottom = PH - M - FOOT;
   qs.forEach((q, i) => {
+    if (!(Number.isFinite(q.w) && Number.isFinite(q.h) && q.w > 0 && q.h > 0)) throw new Error((i + 1) + ". sorunun görsel boyutu geçersiz.");
     let w = Math.min(imgMax, (q.w / PX_PER_MM_SRC) * T.scale / 100), h = w * q.h / q.w;
-    const ex = exH(q), maxH = bottom - (M + 8) - ex;
-    if (h > maxH) { w *= maxH / h; h = maxH; }
-    if (y + h + ex > bottom && y > top) {
+    const ex = exH(q);
+    if (y + Math.min(h, bottom - top - ex) + ex > bottom + 1e-6 && y > top) {
       col++; if (col >= T.cols) newPage(); else y = top;
     }
+    const maxH = bottom - y - ex;
+    if (h > maxH) { w *= maxH / h; h = maxH; }
     page.items.push({ q, n: i + 1, x: M + col * (colW + GAP), y, w, ih: h, h: h + ex, ex });
     y += h + ex + Math.max(4, T.space);
   });
@@ -72,10 +74,11 @@ export function drawPage(T, L, pi, book, imgs, k) {
   for (const it of P.items) {
     font(11, 1); c.textAlign = "left"; c.fillText(it.n + ".", it.x, it.y + pt(11) * 0.85);
     const im = imgs(it.q); if (im) c.drawImage(im, it.x + NUMW, it.y, it.w, it.ih);
+    else { font(8); c.fillText("Görsel yüklenemedi", it.x + NUMW, it.y + 4); }
     if (it.ex) { // cevap alanı: D ( ) Y ( ) ya da çizgili boşluk
       const by = it.y + it.ih + 1, x0 = it.x + NUMW; c.textAlign = "left"; c.lineWidth = 0.25;
       if (it.q.tur === "dy") { font(11, 1); c.fillText("D ( )", x0 + 2, by + 6); c.fillText("Y ( )", x0 + 30, by + 6); }
-      else { font(9); c.fillText("Cevap:", x0, by + 6); c.beginPath(); c.moveTo(x0 + 13, by + 6.5); c.lineTo(it.x + it.w, by + 6.5); c.stroke(); }
+      else { font(9); c.fillText("Cevap:", x0, by + 6); c.beginPath(); c.moveTo(x0 + 13, by + 6.5); c.lineTo(it.x + L.colW, by + 6.5); c.stroke(); }
     }
   }
   font(8.5); c.fillStyle = "#555"; c.textAlign = "center"; c.fillText(`${pi + 1} / ${L.pages.length}`, PW / 2, PH - M + 1);
@@ -83,32 +86,74 @@ export function drawPage(T, L, pi, book, imgs, k) {
   return cv;
 }
 
-export function drawKey(T, books, k) {
-  const cv = document.createElement("canvas"); cv.width = Math.round(PW * k); cv.height = Math.round(PH * k);
-  const c = cv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.scale(k, k); c.fillStyle = "#111"; c.strokeStyle = "#111";
+// Çok sayıda soru ve uzun yazılı cevaplar için tüm anahtar sayfalarını üret.
+export function drawKey(T, books, k, emit = null) {
+  const pages = [], per = 10, cw = (PW - 2 * M) / per, bottom = PH - M - FOOT;
+  let c, cv, y, pageNo = 0;
   const font = (s, b) => c.font = `${b ? "700 " : ""}${pt(s)}px ${FONT}`;
-  c.textAlign = "center"; font(14, 1); c.fillText("CEVAP ANAHTARI", PW / 2, M + 8);
-  font(10); c.fillStyle = "#444"; c.fillText([T.school, T.exam, T.lesson].filter(Boolean).join(" · "), PW / 2, M + 14); c.fillStyle = "#111";
-  let y = M + 26;
+  function finishPage() {
+    if (!emit || !cv) return;
+    font(8.5); c.fillStyle = "#555"; c.textAlign = "center"; c.fillText(String(pageNo), PW / 2, PH - M + 1);
+    emit(cv);
+  }
+  function newPage() {
+    finishPage(); pageNo++;
+    cv = document.createElement("canvas"); cv.width = Math.round(PW * k); cv.height = Math.round(PH * k);
+    if (!emit) pages.push(cv); c = cv.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.scale(k, k);
+    c.fillStyle = "#111"; c.strokeStyle = "#111"; c.textAlign = "center"; font(14, 1);
+    c.fillText("CEVAP ANAHTARI", PW / 2, M + 8);
+    font(10); c.fillStyle = "#444";
+    c.fillText(fitText(c, [T.school, T.exam, T.lesson].filter(Boolean).join(" · "), PW - 2 * M), PW / 2, M + 14);
+    c.fillStyle = "#111"; y = M + 23;
+  }
+  function heading(name, continued = false) {
+    font(12, 1); c.textAlign = "left";
+    c.fillText(name + (continued ? " (devam)" : ""), M, y + 4); y += 8;
+  }
+  function linesOf(q) {
+    const val = String(q.answer || "?");
+    if (val.length > 120) throw new Error("Cevap anahtarında 120 karakterden uzun bir cevap var. Soru bankasından kısalt.");
+    font(q.tur === "bosluk" ? 7.5 : 11, 1);
+    const lines = []; let line = "";
+    for (const ch of val) {
+      if (line && c.measureText(line + ch).width > cw - 2) { lines.push(line); line = ""; }
+      line += ch;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+  newPage();
   for (const [name, list] of books) {
-    font(12, 1); c.textAlign = "left"; c.fillText(name, M, y); y += 4;
-    const per = 10, cw = (PW - 2 * M) / per, rh = 13;
-    for (let r = 0; r < Math.ceil(list.length / per); r++) {
-      for (let j = 0; j < per; j++) {
-        const i = r * per + j; if (i >= list.length) break;
+    if (!list.length) continue;
+    let first = true;
+    for (let start = 0; start < list.length; start += per) {
+      const group = list.slice(start, start + per);
+      const rows = group.map(linesOf);
+      const rh = Math.max(13, 8 + 4 * Math.max(...rows.map(r => r.length)));
+      if (y + rh + (first ? 8 : 0) > bottom) { newPage(); heading(name, !first); first = false; }
+      if (first) { heading(name); first = false; }
+      group.forEach((q, j) => {
         const x = M + j * cw; c.lineWidth = 0.25; c.strokeRect(x, y, cw, rh);
-        c.textAlign = "center"; font(8.5); c.fillStyle = "#666"; c.fillText(i + 1 + ".", x + cw / 2, y + 4.3);
-        const q = list[i];
-        if (q.tur === "bosluk") { font(7.5, 1); c.fillStyle = q.answer ? "#111" : "#b3261e"; c.fillText(fitText(c, q.answer || "?", cw - 1.5), x + cw / 2, y + 10.8); }
-        else { font(13, 1); c.fillStyle = q.answer ? "#111" : "#b3261e"; c.fillText(q.answer || "?", x + cw / 2, y + 10.8); }
+        c.textAlign = "center"; font(8.5); c.fillStyle = "#666"; c.fillText(start + j + 1 + ".", x + cw / 2, y + 4.3);
+        font(q.tur === "bosluk" ? 7.5 : 11, 1); c.fillStyle = q.answer ? "#111" : "#b3261e";
+        rows[j].forEach((line, i) => c.fillText(line, x + cw / 2, y + 9.8 + 4 * i));
         c.fillStyle = "#111";
-      }
+      });
       y += rh;
     }
-    y += 12;
+    y += 8;
   }
-  if (books.some(([, l]) => l.some(q => !q.answer))) { font(9); c.textAlign = "left"; c.fillStyle = "#b3261e"; c.fillText("? : Bu sorunun cevabı soru bankasında işaretlenmemiş.", M, y); }
-  return cv;
+  if (books.some(([, l]) => l.some(q => !q.answer))) {
+    if (y + 6 > bottom) newPage();
+    font(9); c.textAlign = "left"; c.fillStyle = "#b3261e";
+    c.fillText("? : Bu sorunun cevabı soru bankasında işaretlenmemiş.", M, y + 4);
+  }
+  finishPage();
+  pages.forEach((cv, i) => {
+    const ctx = cv.getContext("2d"); ctx.font = `${pt(8.5)}px ${FONT}`;
+    ctx.fillStyle = "#555"; ctx.textAlign = "center"; ctx.fillText(`${i + 1} / ${pages.length}`, PW / 2, PH - M + 1);
+  });
+  return pages;
 }
 
 /* ====================== TESTLERİM (liste) ====================== */
@@ -134,13 +179,15 @@ export async function builderView(ctx, id) {
   let bank, T;
   try {
     bank = (await fb.listQuestions(uid)).sort((a, b) => (a.createdAt?.seconds || 9e9) - (b.createdAt?.seconds || 9e9)); // kesilme sırası: PDF'teki sıra korunur
-    T = id && id !== "yeni" ? { ...DEF, ...(await fb.getTest(uid, id)) } : { ...DEF, school: profile?.school || "", seed: Math.floor(Math.random() * 1e9) };
+    const existing = id && id !== "yeni" ? await fb.getTest(uid, id) : null;
+    T = id && id !== "yeni" ? (existing ? { ...DEF, ...existing } : null) : { ...DEF, school: profile?.school || "", seed: Math.floor(Math.random() * 1e9) };
   } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
   if (!T) { view.innerHTML = `<div class=card><p class=err>Test bulunamadı.</p><a href="#/test">Testlerim</a></div>`; return; }
   let testId = id && id !== "yeni" ? id : null, dirty = false;
   const byId = Object.fromEntries(bank.map(q => [q.id, q]));
   T.qs = (T.qs || []).filter(x => byId[x]);
-  const full = {}, thumbs = {}, loading = {};
+  const full = Object.create(null), thumbs = Object.create(null), loading = Object.create(null);
+  const attempted = new Set(), thumbAttempted = new Set();
   const F = { topic: "", level: "" };
   let tab = T.qs.length ? "sira" : "sec", pv = "A";
 
@@ -160,17 +207,32 @@ export async function builderView(ctx, id) {
   const pane = $("#pane");
 
   /* ---------- görsel yükleme ---------- */
-  const imgOf = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+  const imgOf = src => new Promise(ok => {
+    const i = new Image();
+    const done = result => { clearTimeout(timer); i.onload = i.onerror = null; ok(result); };
+    const timer = setTimeout(() => done(null), 12000);
+    i.onload = () => done(i); i.onerror = () => done(null); i.src = src;
+  });
   const imgs = q => full[q.id] || thumbs[q.id] || null;
-  async function ensure(ids, withFull) {
-    await Promise.all(ids.map(async id => {
-      const q = byId[id];
-      if (!thumbs[id] && q.thumb) thumbs[id] = await imgOf(q.thumb);
-      if (withFull && !full[id]) {
-        loading[id] ??= fb.getQuestionImg(uid, id).then(s => s ? imgOf(s) : null).then(im => { if (im) full[id] = im; }).catch(e => console.warn(e));
-        await loading[id];
-      }
-    }));
+  async function ensure(ids, withFull, retry = false) {
+    const unique = [...new Set(ids)];
+    for (let start = 0; start < unique.length; start += 6) {
+      await Promise.all(unique.slice(start, start + 6).map(async id => {
+        const q = byId[id]; if (!q) return;
+        if (q.thumb && !thumbs[id] && !thumbAttempted.has(id)) {
+          thumbAttempted.add(id); thumbs[id] = await imgOf(q.thumb);
+        }
+        if (withFull && !full[id]) {
+          if (!loading[id] && (!attempted.has(id) || retry)) {
+            attempted.add(id);
+            loading[id] = Promise.resolve().then(() => waitFor(fb.getQuestionImg(uid, id)))
+              .then(src => src ? imgOf(src) : null).then(im => { if (im) full[id] = im; })
+              .catch(e => console.warn(e)).finally(() => { delete loading[id]; });
+          }
+          if (loading[id]) await loading[id];
+        }
+      }));
+    }
   }
 
   /* ---------- sekmeler ---------- */
@@ -185,7 +247,7 @@ export async function builderView(ctx, id) {
     pane.innerHTML = `<div class="row filt"><label>Konu<select id=ft><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
       <label>Zorluk<select id=fl><option value="">Tümü</option><option value=kolay>Kolay</option><option value=orta>Orta</option><option value=zor>Zor</option></select></label></div>
       <div class="row sm"><span class=mu>${list.length} soru · dokunarak ekle / çıkar</span><span class=row><button class="btn sm" id=addall>Hepsini ekle</button><button class="btn sm ghost" id=clr>Seçimi temizle</button></span></div>
-      <div class="qgrid pick">${list.map(q => { const n = T.qs.indexOf(q.id) + 1; return `<button class="qc ${n ? "chosen" : ""}" data-id="${E(q.id)}">${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</b><span class=tp>${E(q.topic || "Konusuz")}</span></span></button>`; }).join("")}</div>`;
+      <div class="qgrid pick">${list.map(q => { const n = T.qs.indexOf(q.id) + 1; return `<button class="qc ${n ? "chosen" : ""}" data-id="${E(q.id)}">${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</b><span class=tp>${E(q.topic || "Konusuz")}</span></span></button>`; }).join("")}</div>`;
     $("#fl").value = F.level;
     $("#ft").onchange = e => { F.topic = e.target.value; paneSec(); };
     $("#fl").onchange = e => { F.level = e.target.value; paneSec(); };
@@ -196,7 +258,7 @@ export async function builderView(ctx, id) {
 
   function paneSira() {
     if (!T.qs.length) { pane.innerHTML = `<p class=mu>Henüz soru seçmedin. <a href="#" id=go1>1 · Soru seç</a> sekmesinden ekle.</p>`; $("#go1").onclick = e => { e.preventDefault(); setTab("sec"); }; return; }
-    pane.innerHTML = `<p class="mu sm">☰ tutamağından sürükleyerek ya da oklarla sırayı değiştir.</p><ol class=sira id=sira>${T.qs.map((id, i) => { const q = byId[id]; return `<li data-id="${E(id)}"><span class=hd title="Sürükle">☰</span><b class=no>${i + 1}.</b><img src="${E(q.thumb)}" alt=""><span class="ansb ${q.answer ? "" : "none"}">${q.answer || "?"}</span>
+    pane.innerHTML = `<p class="mu sm">☰ tutamağından sürükleyerek ya da oklarla sırayı değiştir.</p><ol class=sira id=sira>${T.qs.map((id, i) => { const q = byId[id]; return `<li data-id="${E(id)}"><span class=hd title="Sürükle">☰</span><b class=no>${i + 1}.</b><img src="${E(q.thumb)}" alt=""><span class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</span>
       <span class=ar><button class="btn sm" data-up>▲</button><button class="btn sm" data-dn>▼</button><button class="btn sm danger" data-rm>✕</button></span></li>`; }).join("")}</ol>`;
     const ol = $("#sira");
     const sync = () => { T.qs = [...ol.children].map(li => li.dataset.id); [...ol.children].forEach((li, i) => li.querySelector(".no").textContent = i + 1 + "."); changed(); };
@@ -243,23 +305,28 @@ export async function builderView(ctx, id) {
   /* ---------- önizleme ---------- */
   const books = () => { const A = T.qs.map(id => byId[id]); return T.ab ? [["A", A], ["B", shuffled(T.qs, T.seed).map(id => byId[id])]] : [["A", A]]; };
   let timer = 0, gen = 0;
-  function schedule() { clearTimeout(timer); timer = setTimeout(preview, 150); }
+  function schedule() { ++gen; clearTimeout(timer); timer = setTimeout(preview, 150); }
   async function preview() {
+    if (!pane.isConnected) return;
     const my = ++gen;
     const opts = [["A", T.ab ? "A kitapçığı" : "Test"], ...(T.ab ? [["B", "B kitapçığı"]] : []), ["K", "Cevap anahtarı"]];
     if (!opts.some(o => o[0] === pv)) pv = "A";
     $("#pvseg").innerHTML = opts.map(([k, t]) => `<button data-p=${k} class="${k === pv ? "on" : ""}">${t}</button>`).join("");
     const box = $("#pv");
     if (!T.qs.length) { box.innerHTML = `<div class="drop mu">Önizleme burada görünecek. Soldan soru seç.</div>`; return; }
-    await ensure(T.qs, false); if (my !== gen) return;
+    const ids = [...T.qs];
+    if (pv !== "K") await ensure(ids, false);
+    if (my !== gen || !pane.isConnected) return;
     const k = Math.min(4, Math.max(2.4, (box.clientWidth || 600) * (devicePixelRatio || 1) / PW));
     const bk = books();
     let pages;
-    if (pv === "K") pages = [drawKey(T, bk.map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), k)];
-    else { const list = bk.find(b => b[0] === pv)[1]; const L = layout(T, list); L.count = list.length; pages = L.pages.map((_, i) => drawPage(T, L, i, pv, imgs, k)); }
+    if (pv === "K") { try { pages = drawKey(T, bk.map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), k); } catch (e) { box.textContent = msg(e); return; } }
+    else { const list = bk.find(b => b[0] === pv)[1]; try { const L = layout(T, list); L.count = list.length; pages = L.pages.map((_, i) => drawPage(T, L, i, pv, imgs, k)); } catch (e) { box.textContent = msg(e); return; } }
     box.innerHTML = ""; pages.forEach(cv => { cv.className = "a4"; box.append(cv); });
     // tam çözünürlüklü görselleri arkadan yükle, gelince önizlemeyi tazele
-    if (T.qs.some(id => !full[id])) ensure(T.qs, true).then(() => { if (my === gen) schedule(); });
+    if (pv !== "K" && ids.some(id => !full[id] && (!attempted.has(id) || loading[id]))) {
+      ensure(ids, true).then(() => { if (my === gen && pane.isConnected) schedule(); });
+    }
   }
   $("#pvseg").onclick = e => { const p = e.target.dataset?.p; if (p) { pv = p; preview(); } };
 
@@ -274,16 +341,20 @@ export async function builderView(ctx, id) {
   const toJpeg = cv => { const s = cv.toDataURL("image/jpeg", 0.9); cv.width = 0; return Uint8Array.from(atob(s.split(",")[1]), ch => ch.charCodeAt(0)); };
   $("#dl").onclick = () => run($("#dl"), async () => {
     if (!T.qs.length) return toast("Önce teste soru ekle.", "err");
-    await ensure(T.qs, true);
-    const miss = T.qs.filter(id => !full[id]).length; if (miss) toast(`${miss} sorunun büyük görseli yüklenemedi, küçük hâli kullanıldı.`, "err");
+    const settings = { ...T, qs: [...T.qs] }, lists = books();
+    await ensure(settings.qs, true, true);
+    const empty = settings.qs.filter(id => !imgs(byId[id]));
+    if (empty.length) throw new Error(`${empty.length} sorunun görseli bulunamadı. Boş sayfa oluşmaması için PDF oluşturulmadı. Bağlantıyı kontrol edip yeniden dene.`);
+    const miss = settings.qs.filter(id => !full[id]).length; if (miss) toast(`${miss} sorunun büyük görseli yüklenemedi, küçük hâli kullanıldı.`, "err");
     const out = [];
-    for (const [name, list] of books()) { const L = layout(T, list); L.count = list.length; for (let i = 0; i < L.pages.length; i++) { out.push(toJpeg(drawPage(T, L, i, name, imgs, K))); await new Promise(r => setTimeout(r)); } }
-    download(makePdf(out.map(j => ({ jpeg: j, w: Math.round(PW * K), h: Math.round(PH * K) })), PW, PH), fname(T.exam || T.lesson || "test") + ".pdf");
+    for (const [name, list] of lists) { const L = layout(settings, list); L.count = list.length; for (let i = 0; i < L.pages.length; i++) { out.push(toJpeg(drawPage(settings, L, i, name, imgs, K))); await new Promise(r => setTimeout(r)); } }
+    download(makePdf(out.map(j => ({ jpeg: j, w: Math.round(PW * K), h: Math.round(PH * K) })), PW, PH), fname(settings.exam || settings.lesson || "test") + ".pdf");
   });
   $("#dlkey").onclick = () => run($("#dlkey"), async () => {
     if (!T.qs.length) return toast("Önce teste soru ekle.", "err");
-    const cv = drawKey(T, books().map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), K);
-    download(makePdf([{ jpeg: toJpeg(cv), w: Math.round(PW * K), h: Math.round(PH * K) }], PW, PH), fname(T.exam || T.lesson || "test") + " - cevap anahtarı.pdf");
+    const pages = [];
+    drawKey(T, books().map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), K, cv => { pages.push({w: cv.width, h: cv.height, jpeg: toJpeg(cv)}); });
+    download(makePdf(pages, PW, PH), fname(T.exam || T.lesson || "test") + " - cevap anahtarı.pdf");
   });
 
   /* ---------- kaydet ---------- */
