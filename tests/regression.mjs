@@ -50,7 +50,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=29',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=30',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -166,10 +166,10 @@ const {bankaView}=await import('../soru.js');
 test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü ve geçerli',async()=>{
  const source=readFileSync('app.js','utf8');
  const statics=[...source.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g)].map(m=>m[1]);
- assert.deepEqual(statics.sort(),['./config.js','./fb.js']);
+ assert.deepEqual(statics.sort(),['./admin.js','./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=29');
+   assert.equal(imports[m[1]],m[1]+'?v=30');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -290,4 +290,40 @@ test('Gelen öneriler: durum ve silme işlemi listeyi tekrar indirmez, Yenile su
  await until(()=>$('#feedbackList').textContent.includes('Tamamlandı'));assert.equal(reads,1);
  $('#feedbackRefresh').click();await until(()=>reads===2&&!$('#feedbackRefresh').disabled);assert.equal(forced[1],true);
  $('[data-remove]').click();await until(()=>$('#feedbackList').textContent.includes('Henüz mesaj yok'));assert.equal(reads,2);
+});
+
+const {adminView}=await import('../admin.js');
+test('Yönetici: yavaş ilk okuma sırasında tek sorgu, sekmeler anlık, güncelleme sonrası yeniden okuma yok',async()=>{
+ let reads=0, writes=0, resolve, forced=[], teachers=[
+  {id:'a',name:'Bekleyen öğretmen',status:'pending',createdAt:{seconds:2}},
+  {id:'b',name:'Onaylı öğretmen',status:'approved',createdAt:{seconds:1}}
+ ];
+ const {ctx}=context({
+  listUsers:async(force)=>{reads++;forced.push(force);if(reads===1)await new Promise(r=>resolve=r);return teachers.map(r=>({...r}));},
+  feedbackList:async()=>[],
+  setStatus:async(id,status)=>{writes++;teachers.find(t=>t.id===id).status=status;}
+ });
+ const opened=adminView(ctx);
+ $('[data-t=all]').click();$('[data-t=pending]').click();$('[data-t=all]').click();
+ assert.equal(reads,1);assert.match($('#list').textContent,/Yükleniyor/);
+ resolve();await opened;
+ assert.match($('#list').textContent,/Bekleyen öğretmen/);assert.match($('#list').textContent,/Onaylı öğretmen/);
+ $('[data-t=pending]').click();assert.match($('#list').textContent,/Bekleyen öğretmen/);assert.doesNotMatch($('#list').textContent,/Onaylı öğretmen/);
+ $('[data-act=approved]').click();await until(()=>$('#list').textContent.includes('Bekleyen başvuru yok'));
+ assert.equal(writes,1);assert.equal(reads,1);
+ $('[data-t=all]').click();assert.equal(document.querySelectorAll('#list .st.approved').length,2);
+ teachers.push({id:'c',name:'Yeni başvuru',status:'pending'});
+ $('#adminRefresh').click();await until(()=>$('#list').textContent.includes('Yeni başvuru'));
+ assert.equal(reads,2);assert.equal(forced[1],true);
+ $('[data-t=pending]').click();assert.match($('#list').textContent,/Yeni başvuru/);assert.equal(reads,2);
+});
+test('Yönetici: başarısız onay görünümü değiştirmez, ayrılmış ekrana geç gelen cevap yazılmaz',async()=>{
+ let resolve, reads=0;
+ const {ctx,errors}=context({listUsers:async()=>{reads++;return [{id:'x',name:'Öğretmen X',status:'pending'}];},feedbackList:async()=>[],setStatus:async()=>{throw Error('offline')}});
+ await adminView(ctx);
+ $('[data-act=approved]').click();await until(()=>errors.length===1);
+ assert.match($('#list').textContent,/Öğretmen X/);assert.equal(reads,1);
+ const other=context({listUsers:async()=>new Promise(r=>resolve=r),feedbackList:async()=>[]});
+ const pending=adminView(other.ctx);other.ctx.view.remove();resolve([{id:'y',name:'Gizli öğretmen',status:'pending'}]);await pending;
+ assert.doesNotMatch(document.body.textContent,/Gizli öğretmen/);
 });

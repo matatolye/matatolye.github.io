@@ -1,5 +1,6 @@
 // MatAtölye · giriş, kayıt, e-posta doğrulama, onay bekleme, yönetici paneli + araçlara yönlendirme
 import { fb } from "./fb.js";
+import { adminView } from "./admin.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
 const $ = s => document.querySelector(s);
@@ -88,6 +89,8 @@ function statusView(title, text) {
 }
 
 function homeView() {
+  // Sadece yönetici ana sayfasında öğretmen listesini önceden hazırla.
+  if (isAdmin()) fb.listUsers().catch(() => {});
   const tools = [
     ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
     ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
@@ -109,41 +112,6 @@ function oyunlarView() {
     ["🃏", "Doğru mu, Yanlış mı?", "İfadeleri sınıfla birlikte çözün; süre, oy ve açıklama ile.", "#/kaydirma"]
   ];
   view.innerHTML = shell(`<div class=oyun-tiles>${oyunlar.map(([i, t, d, href]) => `<a class=oyun-tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>`).join("")}</div>`, true);
-}
-
-async function adminView() {
-  view.innerHTML = shell(`<div class=row><h1>Yönetici paneli</h1><a class="btn" href="#/yonetici/oneri">💬 Gelen öneriler</a></div><div class=tabs><button class="tab on" data-t=pending>Bekleyen başvurular</button><button class=tab data-t=all>Tüm öğretmenler</button></div><div id=list class=mu>Yükleniyor…</div>`, true);
-  // Öneri ekranının modülünü ve listesini yönetici başvurularıyla paralel hazırla.
-  // Hata olursa öneri ekranı açıldığında normal yoldan yeniden dener.
-  import("./feedback.js").catch(() => {});
-  fb.feedbackList(user.uid, true).catch(() => {});
-  let tab = "pending";
-  const draw = async () => {
-    const box = $("#list"); box.textContent = "Yükleniyor…";
-    try {
-      let rows = await fb.listUsers(tab === "pending" ? "pending" : null);
-      rows.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-      const counts = tab === "all" ? ["approved", "pending", "rejected", "suspended"].map(s => `${LBL[s]}: ${rows.filter(r => r.status === s).length}`).join(" · ") : "";
-      if (!rows.length) { box.innerHTML = `<p class=mu>${tab === "pending" ? "Bekleyen başvuru yok." : "Henüz kayıtlı öğretmen yok."}</p>`; return }
-      box.innerHTML = (counts ? `<p class=mu>${counts}</p>` : "") + `<div class=tw><table><tr><th>Ad soyad</th><th>Okul / branş</th><th>E-posta</th><th>Tarih</th><th>Durum</th><th></th></tr>` +
-        rows.map(r => `<tr><td>${E(r.name)}</td><td>${E(r.school)}<br><span class=mu>${E(r.branch)}</span></td><td>${E(r.email)}</td><td>${r.createdAt?.seconds ? new Date(r.createdAt.seconds * 1000).toLocaleDateString("tr-TR") : "—"}</td>
-        <td><span class="st ${E(r.status)}">${LBL[r.status] || E(r.status)}</span></td><td class=acts>${actions(r)}</td></tr>`).join("") + `</table></div>`;
-      box.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
-        const [act, uid] = [b.dataset.act, b.dataset.uid];
-        if ((act === "rejected" || act === "suspended") && !confirm("Emin misin? Bu öğretmen araçlara erişemeyecek.")) return;
-        run(b, async () => { await fb.setStatus(uid, act); toast("Güncellendi."); await draw() });
-      });
-    } catch (e) { box.innerHTML = `<p class=err>${E(msg(e))}</p>` }
-  };
-  document.querySelectorAll(".tab").forEach(t => t.onclick = () => { tab = t.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t)); draw() });
-  draw();
-}
-const LBL = { pending: "Bekliyor", approved: "Onaylı", rejected: "Reddedildi", suspended: "Askıda" };
-function actions(r) {
-  const b = (act, t, cls = "") => `<button class="btn sm ${cls}" data-act=${act} data-uid="${E(r.id)}">${t}</button>`;
-  if (r.status === "pending") return b("approved", "Onayla", "primary") + b("rejected", "Reddet", "danger");
-  if (r.status === "approved") return b("suspended", "Askıya al", "danger");
-  return b("approved", "Onayla", "primary");
 }
 
 function kvkkView() {
@@ -193,7 +161,8 @@ async function route() {
   if (h === "/kayit" || h === "/giris") { location.hash = "#/"; return }
   if (!user.emailVerified) { nav(); return verifyView() }
   // Profil her sayfa geçişinde yeniden indirilmez: onaylı kullanıcıda oturum boyunca bellekte kalır
-  if (!(profile && profUid === user.uid && profile.status === "approved")) {
+  const knownAdminRoute = isAdmin() && profUid === user.uid && (h === "/yonetici" || h === "/yonetici/oneri");
+  if (!knownAdminRoute && !(profile && profUid === user.uid && profile.status === "approved")) {
     const who = user.uid;
     try { await fb.syncToken() } catch (e) { console.error(e) }
     if (!current()) return;
@@ -203,10 +172,10 @@ async function route() {
     profile = nextProfile; profUid = who;
   }
   nav();
-  if (h === "/yonetici" && isAdmin()) return adminView();
+  if (h === "/yonetici" && isAdmin()) return adminView({...scope,uid:user.uid});
   if (h === "/yonetici/oneri" && isAdmin()) return openTool(() => import("./feedback.js"), "feedbackView", {...scope, uid:user.uid}, true);
   if (!profile) return statusView("Profil bulunamadı", "Hesabına ait profil bilgisi yok. Çıkış yapıp yeniden kayıt olmayı dene ya da yöneticiye yaz.");
-  if (profile.status === "pending") return isAdmin() ? adminView() : statusView("Onay bekleniyor ⏳", "Kaydın alındı. Yönetici onayladıktan sonra tüm araçları kullanabileceksin. Onaylandığında bu sayfayı yenilemen yeterli.");
+  if (profile.status === "pending") return isAdmin() ? adminView({...scope,uid:user.uid}) : statusView("Onay bekleniyor ⏳", "Kaydın alındı. Yönetici onayladıktan sonra tüm araçları kullanabileceksin. Onaylandığında bu sayfayı yenilemen yeterli.");
   if (profile.status === "rejected") return statusView("Başvuru onaylanmadı", "Kaydın şu an için onaylanmadı. Bir yanlışlık olduğunu düşünüyorsan yöneticiyle iletişime geç.");
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
   const ctx = { ...scope, uid: user.uid, profile };
