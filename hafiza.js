@@ -1,6 +1,6 @@
 // MatAtölye · Hafıza kartları: kartlar kapalı başlar; sıradaki grup iki kart açar.
 // Eşleşirse puan alır ve devam eder; eşleşmezse kartlar kapanır ve sıra geçer.
-import { oyunSekmeleri, tahtaSonucu } from "./yarisma.js";
+import { oyunSekmeleri, tahtaSonucu } from "./game-common.js";
 
 export const CIFT_MAX = 8;          // 8 çift = 16 kart (tahtada 4 sütun)
 export const PUAN_SECENEK = [5, 10, 20];

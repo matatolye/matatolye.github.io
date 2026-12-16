@@ -1,4 +1,5 @@
 // MatAtölye · 3. adım: test oluşturucu (A4 önizleme, A/B kitapçık, cevap anahtarı, PDF)
+import { pageSlice, pageControls, bindPages } from "./perf.js";
 import { makePdf } from "./pdfyaz.js";
 import { odevPublishModal, waitFor } from "./odev.js";
 
@@ -240,17 +241,20 @@ export async function builderView(ctx, id) {
   document.querySelectorAll(".tbleft .tab").forEach(b => b.onclick = () => setTab(b.dataset.t));
   const changed = () => { dirty = true; $("#cnt").textContent = T.qs.length || ""; schedule(); };
 
+  let questionPage = 0;
   function paneSec() {
     if (!bank.length) { pane.innerHTML = `<div class="drop mu">Bankan boş. Önce <a href="#/kes">kesme aracıyla</a> soru kes.</div>`; return; }
     const topics = [...new Set(bank.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
     const list = bank.filter(q => (!F.topic || q.topic === F.topic) && (!F.level || q.level === F.level));
+    const pg = pageSlice(list, questionPage); questionPage = pg.index;
     pane.innerHTML = `<div class="row filt"><label>Konu<select id=ft><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
       <label>Zorluk<select id=fl><option value="">Tümü</option><option value=kolay>Kolay</option><option value=orta>Orta</option><option value=zor>Zor</option></select></label></div>
-      <div class="row sm"><span class=mu>${list.length} soru · dokunarak ekle / çıkar</span><span class=row><button class="btn sm" id=addall>Hepsini ekle</button><button class="btn sm ghost" id=clr>Seçimi temizle</button></span></div>
-      <div class="qgrid pick">${list.map(q => { const n = T.qs.indexOf(q.id) + 1; return `<button class="qc ${n ? "chosen" : ""}" data-id="${E(q.id)}">${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</b><span class=tp>${E(q.topic || "Konusuz")}</span></span></button>`; }).join("")}</div>`;
+      <div class="row sm"><span class=mu>${list.length} soru · dokunarak ekle / çıkar</span><span class=row><button class="btn sm" id=addall>Filtrelenenleri ekle</button><button class="btn sm ghost" id=clr>Seçimi temizle</button></span></div>
+      <div class="qgrid pick">${pg.items.map(q => { const n = T.qs.indexOf(q.id) + 1; return `<button class="qc ${n ? "chosen" : ""}" data-id="${E(q.id)}">${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</b><span class=tp>${E(q.topic || "Konusuz")}</span></span></button>`; }).join("")}</div>${pageControls(pg)}`;
+    bindPages(pane, step => { questionPage += step; paneSec(); });
     $("#fl").value = F.level;
-    $("#ft").onchange = e => { F.topic = e.target.value; paneSec(); };
-    $("#fl").onchange = e => { F.level = e.target.value; paneSec(); };
+    $("#ft").onchange = e => { questionPage = 0; F.topic = e.target.value; paneSec(); };
+    $("#fl").onchange = e => { questionPage = 0; F.level = e.target.value; paneSec(); };
     $("#addall").onclick = () => { list.forEach(q => { if (!T.qs.includes(q.id)) T.qs.push(q.id); }); changed(); paneSec(); };
     $("#clr").onclick = () => { if (T.qs.length && !confirm("Seçilen tüm sorular testten çıkarılsın mı?")) return; T.qs = []; changed(); paneSec(); };
     pane.querySelectorAll(".qc").forEach(b => b.onclick = () => { const id = b.dataset.id, i = T.qs.indexOf(id); i >= 0 ? T.qs.splice(i, 1) : T.qs.push(id); changed(); paneSec(); });
