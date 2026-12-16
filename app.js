@@ -113,6 +113,10 @@ function oyunlarView() {
 
 async function adminView() {
   view.innerHTML = shell(`<div class=row><h1>Yönetici paneli</h1><a class="btn" href="#/yonetici/oneri">💬 Gelen öneriler</a></div><div class=tabs><button class="tab on" data-t=pending>Bekleyen başvurular</button><button class=tab data-t=all>Tüm öğretmenler</button></div><div id=list class=mu>Yükleniyor…</div>`, true);
+  // Öneri ekranının modülünü ve listesini yönetici başvurularıyla paralel hazırla.
+  // Hata olursa öneri ekranı açıldığında normal yoldan yeniden dener.
+  import("./feedback.js").catch(() => {});
+  fb.feedbackList(user.uid, true).catch(() => {});
   let tab = "pending";
   const draw = async () => {
     const box = $("#list"); box.textContent = "Yükleniyor…";

@@ -10,7 +10,8 @@ export async function feedbackView(ctx, admin = false) {
       <div class=row><button class="btn primary" type=submit>Gönder</button></div></form><h2>Gönderdiğim mesajlar</h2>`}
     <div class=row><button class="btn sm" id=feedbackRefresh>Yenile</button>${admin ? `<label>Durum<select id=feedbackFilter><option value="">Tümü</option>${Object.entries(states).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label>` : ''}</div><div id=feedbackList class=mu>Yükleniyor…</div></div>`;
   const box = $("#feedbackList");
-  let rows = [], generation = 0;
+  let rows = [], generation = 0, changing = 0, loading = false;
+  const refresh = $("#feedbackRefresh");
   function render() {
     const f = admin ? $("#feedbackFilter").value : "";
     const items = rows.filter(r => !f || r.status === f);
@@ -20,28 +21,43 @@ export async function feedbackView(ctx, admin = false) {
     if (admin) {
       box.querySelectorAll("[data-status]").forEach(b => b.onchange = async () => {
         const id = b.dataset.status, value = b.value;
-        b.disabled = true;
-        try { await fb.feedbackStatus(id,value); toast("Durum güncellendi."); }
-        catch(e) { toast(msg(e),"err"); }
-        finally { if (box.isConnected) await load(); }
+        if (changing) { render(); return; }
+        b.disabled = true; changing++; refresh.disabled = true;
+        try {
+          await fb.feedbackStatus(id,value);
+          rows = rows.map(r => r.id === id ? {...r,status:value} : r);
+          toast("Durum güncellendi.");
+        } catch(e) { toast(msg(e),"err"); }
+        finally { changing--; if (box.isConnected) { refresh.disabled = changing > 0 || loading; render(); } }
       });
       box.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => {
+        if (changing) return;
         if (!confirm("Bu mesaj kalıcı olarak silinsin mi?")) return;
-        run(b, async () => { await fb.feedbackDelete(b.dataset.remove); toast("Mesaj silindi."); await load(); });
+        run(b, async () => {
+          changing++; refresh.disabled = true;
+          try {
+            await fb.feedbackDelete(b.dataset.remove);
+            rows = rows.filter(r => r.id !== b.dataset.remove);
+            toast("Mesaj silindi.");
+          } finally { changing--; if (box.isConnected) { refresh.disabled = changing > 0 || loading; render(); } }
+        });
       });
     }
   }
-  async function load() {
+  async function load(force = false) {
+    if (changing || loading || !box.isConnected) return;
     const g = ++generation;
+    loading = true; refresh.disabled = true;
     box.textContent = "Yükleniyor…";
     try {
-      const data = await fb.feedbackList(uid,admin);
+      const data = await fb.feedbackList(uid,admin,force);
       if (!box.isConnected || g !== generation) return;
       rows = data.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)); render();
     } catch(e) { if (box.isConnected && g===generation) box.textContent = msg(e); }
+    finally { if (g===generation) { loading = false; if (box.isConnected) refresh.disabled = changing > 0; } }
   }
-  $("#feedbackRefresh").onclick = load;
-  if (admin) $("#feedbackFilter").onchange = render;
+  $("#feedbackRefresh").onclick = () => load(true);
+  if (admin) $("#feedbackFilter").onchange = () => { if (!loading && !changing) render(); };
   else {
     const form = $("#feedbackForm");
     form.onsubmit = e => {
@@ -50,7 +66,10 @@ export async function feedbackView(ctx, admin = false) {
       if (!message || message.length > 1500 || !Object.hasOwn(kinds,kind)) return toast("Geçerli bir mesaj yaz.","err");
       run(form.querySelector("button"), async () => {
         await fb.feedbackSend(uid,kind,message);
-        form.reset(); toast("Mesajın yöneticiye iletildi."); await load();
+        form.reset(); toast("Mesajın yöneticiye iletildi.");
+        // Başlangıç okuması sürüyorsa eski cevabın arayüzü ezmesini önle.
+        if (loading) { generation++; loading = false; }
+        await load(true);
       });
     };
   }

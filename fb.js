@@ -1,5 +1,6 @@
 // Firebase bağlantı katmanı: uygulamanın geri kalanı Firebase'i yalnızca bu dosya üzerinden kullanır.
-import { memo, mapLimit } from "./perf.js";
+import { memo, mapLimit, shortCache } from "./perf.js";
+import { ADMIN_EMAIL } from "./config.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
@@ -15,7 +16,7 @@ const auth = getAuth(app);
 auth.languageCode = "tr";
 const db = getFirestore(app);
 
-const cache = uid => ({ uid, qs: null, tests: null, comps: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), tok: null });
+const cache = uid => ({ uid, qs: null, tests: null, comps: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), feedback: shortCache(), tok: null });
 let C = cache(null);  // Her oturumun önbelleği ayrı; eski isteğin cevabı yeni oturuma yazılmaz.
 const reset = uid => { C = cache(uid); };
 onAuthStateChanged(auth, u => { if ((u?.uid || null) !== C.uid) reset(u?.uid || null); });
@@ -147,16 +148,36 @@ export const fb = {
     // Eski ödev kimliği tekrar oluşturulamasın. İçerik ve teslim bilgisi tutulmaz.
     await setDoc(ref, { owner: uid, deleting: true, deleted: true });
   },
-  feedbackSend: (uid, kind, message) => setDoc(doc(collection(db, "feedback")), {
-    uid, kind, message, email: auth.currentUser.email, status: "new", createdAt: serverTimestamp()
-  }),
-  feedbackList: async (uid, admin = false) => {
+  feedbackSend: async (uid, kind, message) => {
+    const session = C;
+    await setDoc(doc(collection(db, "feedback")), {
+      uid, kind, message, email: auth.currentUser.email, status: "new", createdAt: serverTimestamp()
+    });
+    session.feedback.invalidate();
+  },
+  feedbackList: async (uid, admin = false, force = false) => {
     const ref = collection(db, "feedback");
     const q = admin ? ref : query(ref, where("uid", "==", uid));
-    return (await getDocsFromServer(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+    const load = async () => (await getDocsFromServer(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+    const session = C;
+    const authorized = () => C === session && session.uid === uid && auth.currentUser?.uid === uid
+      && auth.currentUser?.emailVerified && auth.currentUser?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    // Öğretmenlerin kendi mesajları her zaman sunucudan; yönetici önbelleği sadece RAM ve aynı yetkili oturumda.
+    if (!admin || !authorized()) return load();
+    const rows = await session.feedback.read(load, force);
+    if (!authorized()) throw new Error("Oturum değişti.");
+    return rows.map(r => ({ ...r }));
   },
-  feedbackStatus: (id, status) => updateDoc(doc(db, "feedback", id), { status }),
-  feedbackDelete: id => deleteDoc(doc(db, "feedback", id)),
+  feedbackStatus: async (id, status) => {
+    const session = C;
+    await updateDoc(doc(db, "feedback", id), { status });
+    session.feedback.invalidate();
+  },
+  feedbackDelete: async id => {
+    const session = C;
+    await deleteDoc(doc(db, "feedback", id));
+    session.feedback.invalidate();
+  },
   odevSorular: async (id, n) => {
     const qs = (await Promise.all(Array.from({ length: n }, (_, i) => getDocFromServer(doc(db, "odev", id, "sorular", String(i)))))).map(s => s.data());
     if (qs.some(q => !q?.img)) throw new Error("Ödevde eksik soru var. Öğretmenine bildir.");
