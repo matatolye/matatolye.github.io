@@ -397,3 +397,17 @@ body.tam #nav .btn{margin-top:0}
 #nav .btn{color:#fff;background:transparent;border-color:rgba(255,255,255,.5)}
 #nav .btn:hover{background:#1f4378}
 .tile,.oyun-tile{background:var(--card)}
+
+/* Destek ve hesap araçları ana çalışma menüsünden ayrı, ekranın alt kısmında. */
+#nav{flex:1 0 auto}
+#nav .nav-bottom{display:flex;flex-direction:column;gap:2px;margin-top:auto;padding-top:14px;border-top:1px solid #ffffff29}
+#nav .nav-bottom .support-link{font-size:.92em;color:#d8e5f8}
+#nav .nav-bottom .support-link.on{color:#14305a}
+#nav .nav-bottom .me{overflow-wrap:anywhere;word-break:normal}
+body.tam #nav{flex:0 1 auto}
+body.tam #nav .nav-bottom{margin-top:0;padding:0 0 0 10px;border-top:0;border-left:1px solid #ffffff29;flex-direction:row;align-items:center;flex-wrap:wrap}
+@media(max-width:800px){
+  #nav{flex:0 1 auto;max-width:100%}
+  #nav .nav-bottom{flex-basis:100%;margin-top:4px;padding-top:8px;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
+  body.tam #nav .nav-bottom{flex-basis:auto}
+}

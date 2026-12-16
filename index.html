@@ -4,21 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MatAtölye</title>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="dns-prefetch" href="//securetoken.googleapis.com">
 <!-- Sürüm: her güncellemede bu sayı artar, tarayıcı eski dosyaları kullanmaz -->
 <script type="importmap">
 { "imports": {
-  "./admin.js": "./admin.js?v=30", "./feedback.js": "./feedback.js?v=30", "./perf.js": "./perf.js?v=30", "./game-common.js": "./game-common.js?v=30",
-  "./jeopardy.js": "./jeopardy.js?v=30", "./eslestirme.js": "./eslestirme.js?v=30", "./kaydirma.js": "./kaydirma.js?v=30", "./hafiza.js": "./hafiza.js?v=30",
-  "./odev.js": "./odev.js?v=30", "./app.js": "./app.js?v=30", "./fb.js": "./fb.js?v=30", "./config.js": "./config.js?v=30", "./firebase-config.js": "./firebase-config.js?v=30",
-  "./soru.js": "./soru.js?v=30", "./pdfmotor.js": "./pdfmotor.js?v=30", "./test.js": "./test.js?v=30", "./pdfyaz.js": "./pdfyaz.js?v=30", "./yarisma.js": "./yarisma.js?v=30", "./qr.js": "./qr.js?v=30", "./konular.js": "./konular.js?v=30", "./manuel.js": "./manuel.js?v=30"
+  "./admin.js": "./admin.js?v=31", "./feedback.js": "./feedback.js?v=31", "./perf.js": "./perf.js?v=31", "./game-common.js": "./game-common.js?v=31",
+  "./jeopardy.js": "./jeopardy.js?v=31", "./eslestirme.js": "./eslestirme.js?v=31", "./kaydirma.js": "./kaydirma.js?v=31", "./hafiza.js": "./hafiza.js?v=31",
+  "./odev.js": "./odev.js?v=31", "./app.js": "./app.js?v=31", "./fb.js": "./fb.js?v=31", "./config.js": "./config.js?v=31", "./firebase-config.js": "./firebase-config.js?v=31",
+  "./soru.js": "./soru.js?v=31", "./pdfmotor.js": "./pdfmotor.js?v=31", "./test.js": "./test.js?v=31", "./pdfyaz.js": "./pdfyaz.js?v=31", "./yarisma.js": "./yarisma.js?v=31", "./qr.js": "./qr.js?v=31", "./konular.js": "./konular.js?v=31", "./manuel.js": "./manuel.js?v=31"
 } }
 </script>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="modulepreload" href="./app.js?v=31">
+<link rel="modulepreload" href="./fb.js?v=31">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
+<link rel="stylesheet" href="style.css?v=31">
 <link rel="stylesheet" href="tasarim.css?v=2">
 </head>
 <body>
 <header class="top"><a href="#/" class="brand">📐 MatAtölye</a><nav id="nav"></nav></header>
-<main id="view"><div class="card"><p class="mu">Yükleniyor…</p></div></main>
+<main id="view"><div class="card"><p class="mu" id="bootStatus" role="status">Uygulama hazırlanıyor…</p><p class="mu sm" id="bootSlow" hidden>Bağlantı beklenenden uzun sürüyor. Biraz daha bekleyebilir veya yeniden deneyebilirsin.</p><button class="btn sm" id="bootRetry" hidden>Yeniden dene</button></div></main>
+<script>
+  document.getElementById("bootRetry").onclick = () => location.reload();
+  setTimeout(() => {
+    const note = document.getElementById("bootSlow"), button = document.getElementById("bootRetry");
+    if (note && button) { note.hidden = false; button.hidden = false; }
+  }, 8000);
+</script>
 <script type="module">import "./app.js";</script>
 </body>
 </html>

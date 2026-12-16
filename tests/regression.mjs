@@ -50,7 +50,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=30',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=31',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -169,7 +169,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./admin.js','./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=30');
+   assert.equal(imports[m[1]],m[1]+'?v=31');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -326,4 +326,45 @@ test('Yönetici: başarısız onay görünümü değiştirmez, ayrılmış ekran
  const other=context({listUsers:async()=>new Promise(r=>resolve=r),feedbackList:async()=>[]});
  const pending=adminView(other.ctx);other.ctx.view.remove();resolve([{id:'y',name:'Gizli öğretmen',status:'pending'}]);await pending;
  assert.doesNotMatch(document.body.textContent,/Gizli öğretmen/);
+});
+
+test('Açılış: aynı kimlik saklama sırası korunur, kullanılmayan popup/redirect başlatılmaz',()=>{
+ const source=readFileSync('fb.js','utf8'), html=readFileSync('index.html','utf8');
+ assert.match(source,/initializeAuth\(app,\s*\{\s*persistence:\s*\[indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence\]/);
+ assert.doesNotMatch(source,/getAuth\(app\)|popupRedirectResolver\s*:/);
+ assert.match(html,/rel="preconnect" href="https:\/\/www\.gstatic\.com"/);
+ assert.match(html,/rel="modulepreload" href="https:\/\/www\.gstatic\.com\/firebasejs\/10\.12\.2\/firebase-auth\.js"/);
+ assert.match(html,/id="bootRetry" hidden/);
+});
+test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kutusu ana sayfadan ayrılır, yönetici listesi profille paralel başlar',async()=>{
+ const {ADMIN_EMAIL}=await import('../config.js');
+ document.body.innerHTML='<header class="top"><nav id="nav"></nav></header><main id="view"><p id="bootStatus">Uygulama hazırlanıyor…</p></main>';
+ history.replaceState(null,'','/#/');
+ let authCallback, hashCallback, user={uid:'t',email:'teacher@example.org',emailVerified:true}, releaseProfile, profileCalls=0, adminReads=0;
+ const fake={
+  user:()=>user, onAuth:cb=>{authCallback=cb;}, syncToken:async()=>{},
+  getProfile:async()=>{profileCalls++;if(user.uid==='admin')return new Promise(r=>releaseProfile=r);return {name:'Öğretmen',status:'approved',school:'Okul'};},
+  listUsers:async()=>{adminReads++;return [];}, feedbackList:async()=>[], signOut:async()=>{}
+ };
+ globalThis.__matAppTestFb=fake;
+ const oldAdd=globalThis.addEventListener, oldDescriptor=Object.getOwnPropertyDescriptor(globalThis,"addEventListener");
+ Object.defineProperty(globalThis,"addEventListener",{configurable:true,value:(event,cb,...args)=>{if(event==='hashchange')hashCallback=cb;else oldAdd(event,cb,...args);}});
+ try{
+  let src=readFileSync('app.js','utf8').replace('import { fb } from "./fb.js";','const fb = globalThis.__matAppTestFb;');
+  src=src.replace(/(["'])(\.\/[\w.-]+\.js)\1/g,(_,q,path)=>q+new URL('../'+path.slice(2),import.meta.url).href+q);
+  await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+  hashCallback();assert.equal(profileCalls,0);assert.match($('#view').textContent,/Oturum açılıyor/);
+  authCallback();await until(()=>document.querySelectorAll('.tile').length===4);
+  assert.equal($('.tile[href="#/oneri"]'),null);
+  assert.ok($('#nav .nav-bottom a[href="#/oneri"]'));
+  assert.ok($('#nav .nav-bottom #logout'));
+  assert.equal(adminReads,0);
+  user={uid:'admin',email:ADMIN_EMAIL,emailVerified:true};
+  history.replaceState(null,'','/#/yonetici');authCallback();
+  await until(()=>typeof releaseProfile==='function');
+  assert.equal(adminReads,1);await until(()=>$('#list')?.textContent.includes('Bekleyen başvuru yok'));
+  assert.equal($('#nav .nav-bottom a[href="#/oneri"]'),null);
+  releaseProfile({name:'Yönetici',status:'approved'});
+  await until(()=>!!$('#nav .nav-bottom a[href="#/oneri"]'));
+ } finally { Object.defineProperty(globalThis,"addEventListener",oldDescriptor);delete globalThis.__matAppTestFb; }
 });
