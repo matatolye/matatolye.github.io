@@ -14,8 +14,9 @@ const auth = getAuth(app);
 auth.languageCode = "tr";
 const db = getFirestore(app);
 
-const C = { uid: null, qs: null, tests: null, comps: null, img: {} };   // oturum önbelleği
-const reset = uid => { C.uid = uid; C.qs = null; C.tests = null; C.comps = null; C.img = {}; };
+const cache = uid => ({ uid, qs: null, tests: null, comps: null, img: Object.create(null), tok: null });
+let C = cache(null);  // Her oturumun önbelleği ayrı; eski isteğin cevabı yeni oturuma yazılmaz.
+const reset = uid => { C = cache(uid); };
 onAuthStateChanged(auth, u => { if ((u?.uid || null) !== C.uid) reset(u?.uid || null); });
 
 export const fb = {
@@ -41,23 +42,32 @@ export const fb = {
   addQuestion: async (uid, meta, img) => {
     const ref = doc(collection(db, "users", uid, "questions")); const b = writeBatch(db);
     b.set(ref, { ...meta, createdAt: serverTimestamp() }); b.set(doc(db, "users", uid, "qimg", ref.id), { img });
-    await b.commit();
-    if (C.uid === uid && C.qs) C.qs.unshift({ id: ref.id, ...meta, createdAt: { seconds: Math.floor(Date.now() / 1000) } });
+    const session = C; await b.commit();
+    if (C !== session || C.uid !== uid) return ref.id;
+    if (C.qs) C.qs.unshift({ id: ref.id, ...meta, createdAt: { seconds: Math.floor(Date.now() / 1000) } });
     C.img[ref.id] = img; return ref.id;
   },
   listQuestions: async uid => {
     if (C.uid !== uid) reset(uid);
-    if (!C.qs) C.qs = (await getDocs(query(collection(db, "users", uid, "questions"), orderBy("createdAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() }));
-    return [...C.qs];
+    const session = C;
+    if (!session.qs) session.qs = (await getDocs(query(collection(db, "users", uid, "questions"), orderBy("createdAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() }));
+    return [...session.qs];
   },
-  getQuestionImg: async (uid, id) => C.img[id] ??= (await getDoc(doc(db, "users", uid, "qimg", id))).data()?.img || null,
-  updateQuestion: async (uid, id, data) => { await updateDoc(doc(db, "users", uid, "questions", id), data); const q = C.qs?.find(x => x.id === id); if (q) Object.assign(q, data); },
-  deleteQuestion: async (uid, id) => { const b = writeBatch(db); b.delete(doc(db, "users", uid, "questions", id)); b.delete(doc(db, "users", uid, "qimg", id)); await b.commit(); if (C.qs) C.qs = C.qs.filter(x => x.id !== id); delete C.img[id]; },
+  getQuestionImg: async (uid, id) => {
+    const session = C;
+    if (session.uid === uid && session.img[id]) return session.img[id];
+    const img = (await getDoc(doc(db, "users", uid, "qimg", id))).data()?.img || null;
+    if (C === session && session.uid === uid && img) session.img[id] = img;
+    return img;
+  },
+  updateQuestion: async (uid, id, data) => { await updateDoc(doc(db, "users", uid, "questions", id), data); const q = C.uid === uid && C.qs?.find(x => x.id === id); if (q) Object.assign(q, data); },
+  deleteQuestion: async (uid, id) => { const b = writeBatch(db); b.delete(doc(db, "users", uid, "questions", id)); b.delete(doc(db, "users", uid, "qimg", id)); await b.commit(); if (C.uid === uid) { if (C.qs) C.qs = C.qs.filter(x => x.id !== id); delete C.img[id]; } },
   // Testler: yalnızca ayarlar ve soru sırası (görseller bankada)
   listTests: async uid => {
     if (C.uid !== uid) reset(uid);
-    if (!C.tests) C.tests = (await getDocs(query(collection(db, "users", uid, "tests"), orderBy("updatedAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() }));
-    return [...C.tests];
+    const session = C;
+    if (!session.tests) session.tests = (await getDocs(query(collection(db, "users", uid, "tests"), orderBy("updatedAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() }));
+    return [...session.tests];
   },
   getTest: async (uid, id) => { const t = C.uid === uid && C.tests?.find(x => x.id === id); if (t) return { ...t }; const s = await getDoc(doc(db, "users", uid, "tests", id)); return s.exists() ? s.data() : null; },
   saveTest: async (uid, id, data) => {
@@ -65,12 +75,13 @@ export const fb = {
     if (C.uid === uid && C.tests) { C.tests = C.tests.filter(x => x.id !== ref.id); C.tests.unshift({ id: ref.id, ...data, updatedAt: { seconds: Math.floor(Date.now() / 1000) } }); }
     return ref.id;
   },
-  deleteTest: async (uid, id) => { await deleteDoc(doc(db, "users", uid, "tests", id)); if (C.tests) C.tests = C.tests.filter(x => x.id !== id); },
+  deleteTest: async (uid, id) => { await deleteDoc(doc(db, "users", uid, "tests", id)); if (C.uid === uid && C.tests) C.tests = C.tests.filter(x => x.id !== id); },
   // ---------- Yarışmalar (tanımlar öğretmenin hesabında) ----------
   listComps: async uid => {
     if (C.uid !== uid) reset(uid);
-    if (!C.comps) C.comps = (await getDocs(query(collection(db, "users", uid, "comps"), orderBy("updatedAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() }));
-    return [...C.comps];
+    const session = C;
+    if (!session.comps) session.comps = (await getDocs(query(collection(db, "users", uid, "comps"), orderBy("updatedAt", "desc")))).docs.map(d => ({ id: d.id, ...d.data() }));
+    return [...session.comps];
   },
   getComp: async (uid, id) => { const c = C.uid === uid && C.comps?.find(x => x.id === id); if (c) return structuredClone(c); const s = await getDoc(doc(db, "users", uid, "comps", id)); return s.exists() ? s.data() : null; },
   saveComp: async (uid, id, data) => {
@@ -78,7 +89,7 @@ export const fb = {
     if (C.uid === uid && C.comps) { C.comps = C.comps.filter(x => x.id !== ref.id); C.comps.unshift({ id: ref.id, ...structuredClone(data), updatedAt: { seconds: Math.floor(Date.now() / 1000) } }); }
     return ref.id;
   },
-  deleteComp: async (uid, id) => { await deleteDoc(doc(db, "users", uid, "comps", id)); if (C.comps) C.comps = C.comps.filter(x => x.id !== id); },
+  deleteComp: async (uid, id) => { await deleteDoc(doc(db, "users", uid, "comps", id)); if (C.uid === uid && C.comps) C.comps = C.comps.filter(x => x.id !== id); },
   saveResult: (uid, code, data) => setDoc(doc(db, "users", uid, "results", code), { ...data, at: serverTimestamp() }),
   listResults: async uid => (await getDocs(query(collection(db, "users", uid, "results"), orderBy("at", "desc")))).docs.map(d => ({ id: d.id, ...d.data() })),
 
@@ -95,23 +106,29 @@ export const fb = {
   },
   odevBaslat: async (id, uid) => {
     const ref = doc(db, "odev", id, "starts", uid);
-    let snap = await getDocFromServer(ref);
+    let snap = await getDocFromServer(ref), midpoint = null;
     if (!snap.exists()) {
-      try { await setDoc(ref, { at: serverTimestamp() }); }
+      const sent = Date.now();
+      try { await setDoc(ref, { at: serverTimestamp() }); midpoint = (sent + Date.now()) / 2; }
       catch (error) {
         if (!(await getDocFromServer(ref)).exists()) throw error;
       }
       snap = await getDocFromServer(ref);
     }
-    return snap.data().at.toMillis();
+    const at = snap.data().at.toMillis();
+    return { at, offset: midpoint === null ? null : at - midpoint };
   },
   puanKaydet: (id, uid, d) => setDoc(doc(db, "odev", id, "puan", uid), { d }),
-  puanOku: async (id, uid) => (await getDoc(doc(db, "odev", id, "puan", uid))).data()?.d,
+  puanOku: async (id, uid) => (await getDocFromServer(doc(db, "odev", id, "puan", uid))).data()?.d,
   odevGet: async id => { const s = await getDoc(doc(db, "odev", id)); return s.exists() ? { id, ...s.data() } : null; },
   odevListe: async uid => (await getDocs(query(collection(db, "odev"), where("owner", "==", uid)))).docs.filter(d => d.data().published !== false).map(d => ({ id: d.id, ...d.data() })),
-  odevSorular: async (id, n) => (await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, "odev", id, "sorular", String(i)))))).map(s => s.data() || {}),
-  odevAnahtar: async (id, n) => (await Promise.all(Array.from({ length: n }, (_, i) => getDoc(doc(db, "odev", id, "anahtar", String(i)))))).map(s => s.data() || {}),
-  odevTeslim: async (id, uid) => { const s = await getDoc(doc(db, "odev", id, "teslim", uid)); return s.exists() ? s.data() : null; },
+  odevSorular: async (id, n) => {
+    const qs = (await Promise.all(Array.from({ length: n }, (_, i) => getDocFromServer(doc(db, "odev", id, "sorular", String(i)))))).map(s => s.data());
+    if (qs.some(q => !q?.img)) throw new Error("Ödevde eksik soru var. Öğretmenine bildir.");
+    return qs;
+  },
+  odevAnahtar: async (id, n) => (await Promise.all(Array.from({ length: n }, (_, i) => getDocFromServer(doc(db, "odev", id, "anahtar", String(i)))))).map(s => s.data() || {}),
+  odevTeslim: async (id, uid) => { const s = await getDocFromServer(doc(db, "odev", id, "teslim", uid)); return s.exists() ? s.data() : null; },
   odevTeslimGonder: (id, uid, data) => setDoc(doc(db, "odev", id, "teslim", uid), { ...data, at: serverTimestamp() }),
   odevTeslimler: async id => (await getDocs(collection(db, "odev", id, "teslim"))).docs.map(d => ({ uid: d.id, ...d.data() })),
   anon: () => signInAnonymously(auth),
@@ -140,7 +157,7 @@ export const fb = {
   away: (code, pid) => updateDoc(doc(db, "live", code, "p", pid), { beat: -1 }),   // sekmeden/uygulamadan çıktı
   // Sayfa arka plana geçerken normal yazma bazen gönderilemez (iPhone ağı hemen dondurur).
   // proje1'deki gibi "keepalive" isteğiyle, sayfa kapansa bile giden doğrudan bir yazma yapılır.
-  prepToken: async () => { try { C.tok = await auth.currentUser?.getIdToken(); } catch { } },
+  prepToken: async () => { const session = C; try { session.tok = await auth.currentUser?.getIdToken(); } catch { } },
   awayBeacon: (code, pid) => {
     if (!C.tok) return;
     try {

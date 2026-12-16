@@ -11,6 +11,14 @@ const dogruMu = (tur, verilen, cevap) => !cevap || tur === "acik" ? null : tur =
 const GORUNUM = { yok: "Sonuç gösterilmesin", puan: "Öğretmen sonuçları açınca puanı göster", dogru: "Ödev kapandıktan sonra puanı ve doğru cevapları göster" };
 const linkOf = id => `${location.href.split("#")[0]}#/odev/${id}`;
 const karisik = n => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Sadece okuma arayüzünün beklemesini sınırla. Firebase yazma isteği iptal edilmiş sayılmaz.
+export function waitFor(promise, ms = 12000) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Bağlantı zaman aşımına uğradı. Yeniden dene.")), ms);
+  })]).finally(() => clearTimeout(timer));
+}
+export const deadline = (bit, start, minutes) => Math.min(bit, minutes > 0 ? start + minutes * 60000 : bit);
 const saveBlob = (blob, name) => { const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
 
 /* ---------- Öğretmen: yayınla ---------- */
@@ -49,6 +57,7 @@ export async function odevPublishModal(ctx, test) {
     if (!ad) throw new Error("Ödev adı yaz.");
     if (!(en > b)) throw new Error("Bitiş tarihi başlangıçtan sonra olmalı.");
     const items = [];
+    if (ids.length > 200) throw new Error("Bir ödev en fazla 200 soru içerebilir.");
     for (const id of ids) {
       const img = await fb.getQuestionImg(uid, id);
       if (!img) throw new Error("Bir sorunun görseli bulunamadı.");
@@ -113,35 +122,43 @@ export async function odevSonucView(ctx, id) {
 export async function odevOgrenciView(ctx, id) {
   const { view, $, E, msg, fb } = ctx;
   const uid = fb.user()?.uid, LS = `mt_odev_${uid}_${id}`;
-  let draft = null, sending = false;
+  let draft = null, savedLocally = false, sending = false, now = () => Date.now(), clockTimer = null;
   const oku = () => {
     if (draft) return draft;
     try {
       const data = JSON.parse(localStorage.getItem(LS));
-      if (data && data.expires >= Date.now()) return draft = data;
+      if (data && data.expires >= Date.now() + (Number.isFinite(data.offset) ? data.offset : 0)) { savedLocally = true; return draft = data; }
       localStorage.removeItem(LS);
     } catch {}
     return null;
   };
-  const yaz = s => { draft = s; try { localStorage.setItem(LS, JSON.stringify(s)); } catch { } };
+  const yaz = s => { draft = s; try { localStorage.setItem(LS, JSON.stringify(s)); savedLocally = true; } catch { savedLocally = false; } };
   const kutu = html => { if (panel.isConnected) panel.innerHTML = html; };
+  function retryScreen(message, retry) {
+    kutu(`<p class=err>${E(message)}</p><button class="btn primary" id=oretry>Yeniden dene</button>`);
+    const btn = panel.isConnected && panel.querySelector("#oretry");
+    if (btn) btn.onclick = retry;
+  }
   view.innerHTML = `<div class="card wide" id=oc><p class=mu>Ödev yükleniyor…</p></div>`;
   const panel = $("#oc");
   let o;
-  try { o = await fb.odevGet(id); } catch (e) { return kutu(`<p class=err>${E(msg(e))}</p>`); }
+  try { o = await waitFor(fb.odevGet(id)); } catch (e) { return retryScreen(msg(e), () => location.reload()); }
   if (!panel.isConnected) return;
   if (!o) return kutu(`<h2>Ödev bulunamadı</h2><p class=mu>Bağlantıyı öğretmeninden kontrol et.</p>`);
   const bas = o.baslangic.toMillis(), bit = o.bitis.toMillis();
 
   // Daha önce teslim edilmişse yalnızca sonuç gösterilir
-  const t = await fb.odevTeslim(id, uid).catch(() => null);
+  let t;
+  try { t = await waitFor(fb.odevTeslim(id, uid)); }
+  catch (e) { return retryScreen("Teslim durumun kontrol edilemedi. " + msg(e), () => location.reload()); }
+  if (!panel.isConnected) return;
   if (t) { try { localStorage.removeItem(LS); } catch {} return sonucGoster(t); }
-  if (Date.now() < bas) return kutu(`<h2>${E(o.title)}</h2><p>Ödev <b>${fmt(bas)}</b> tarihinde başlayacak.</p><p class=mu>Sayfayı bu saatte yeniden aç.</p>`);
-  if (Date.now() > bit && !oku()) return kutu(`<h2>${E(o.title)}</h2><p>Ödevin süresi dolmuş (${fmt(bit)}).</p>`);
+
 
   if (!oku()) {
     const sira = o.karistir ? karisik(o.n) : [...Array(o.n).keys()];
     kutu(`<h2>${E(o.title)}</h2><p class=mu>${o.n} soru${o.sure ? ` · süre ${o.sure} dakika` : ""} · ${fmt(bit)} tarihine kadar. <b>Ödev yalnızca bir kez teslim edilir.</b></p>
+      <p class=mu>Başlangıç: ${fmt(bas)}. Ödevin açık olup olmadığı sunucuda kontrol edilir.</p>
       <label>Öğretmeninin tanıyacağı takma ad<input id=oad maxlength=60 placeholder="Gerçek adını yazma"></label>
       <div class=row style="margin-top:12px"><button class="btn primary" id=ogo>Başla</button></div>`);
     $("#ogo").onclick = () => { const ad = $("#oad").value.trim(); if (!ad) return alert("Takma adını yaz."); yaz({ ad, expires: bit + 10000, sira, c: {} }); odevGoster(); };
@@ -154,14 +171,22 @@ export async function odevOgrenciView(ctx, id) {
     kutu(`<p class=mu>Sorular yükleniyor…</p>`);
     let sorular;
     try {
-      s.t0 = await fb.odevBaslat(id, uid);
-      if (Date.now() >= Math.min(bit, o.sure ? s.t0 + o.sure * 60000 : bit)) {
-        if (Object.keys(s.c).length) return teslim(true);
-        return kutu("<p>Süre doldu. Kayıtlı cevap bulunamadı.</p>");
-      }
-      sorular = await fb.odevSorular(id, o.n); } catch (e) { return kutu(`<p class=err>${E(msg(e))}</p>`); }
+      const start = await waitFor(fb.odevBaslat(id, uid));
+      s.t0 = start.at;
+      if (start.offset !== null) s.offset = start.offset;
+      // Açık sayfada cihaz saati değişse bile sayaç tek yönde ilerler.
+      const base = Date.now() + (Number.isFinite(s.offset) ? s.offset : 0), tick = performance.now();
+      now = () => base + performance.now() - tick;
+      yaz(s);
+      if (now() >= deadline(bit, s.t0, o.sure)) return teslim(true);
+      sorular = await waitFor(fb.odevSorular(id, o.n));
+    } catch (e) {
+      if (s.t0 && now() >= deadline(bit, s.t0, o.sure)) return teslim(true);
+      return retryScreen(e?.code === "permission-denied" ? "Ödev şu anda açık değil veya süren dolmuş olabilir. Öğretmeninle kontrol et." : msg(e), odevGoster);
+    }
     if (!panel.isConnected) return;
-    const son = Math.min(bit, o.sure ? s.t0 + o.sure * 60000 : bit);
+    const son = deadline(bit, s.t0, o.sure);
+    if (now() >= son) return teslim(true);
     kutu(`<div class=row><h2>${E(o.title)}</h2><b id=okal class=mu></b></div><p class="mu sm">${E(s.ad)}</p>
       <div class=odevlist>${s.sira.map((i, n) => `<div class=oq><div class=ono>${n + 1}.</div>${sorular[i]?.img ? `<img src="${E(sorular[i].img)}" alt="">` : ""}
         ${(sorular[i]?.tur === "bosluk" || sorular[i]?.tur === "acik") ? `<input class=ansin data-i="${i}" maxlength=60 placeholder="Cevabın" value="${E(s.c[i] || "")}">`
@@ -175,29 +200,42 @@ export async function odevOgrenciView(ctx, id) {
     });
     $("#oc").querySelectorAll("input.ansin").forEach(inp => inp.oninput = () => { const st = cur(); st.c[inp.dataset.i] = inp.value.trim().slice(0, 60); yaz(st); });
     $("#oteslim").onclick = () => teslim(false);
-    let kalan = () => son - Date.now();
+    let kalan = () => son - now();
     const tik = () => {
-      const k = kalan(), el = panel.isConnected && panel.querySelector("#okal"); if (!el) return clearInterval(iv);
+      const k = kalan(), el = panel.isConnected && panel.querySelector("#okal"); if (!el) return clearInterval(clockTimer);
       el.textContent = k > 0 ? `⏱ ${Math.floor(k / 60000)}:${String(Math.floor(k / 1000) % 60).padStart(2, "0")}` : "Süre doldu";
-      if (k <= 0) { clearInterval(iv); teslim(true); }
+      if (k <= 0) { clearInterval(clockTimer); teslim(true); }
     };
-    const iv = setInterval(tik, 1000); tik();
+    clearInterval(clockTimer); clockTimer = setInterval(tik, 250); tik();
   }
 
   async function teslim(otomatik) {
     if (sending || !panel.isConnected || fb.user()?.uid !== uid) return;
-    const s = oku();
+    const s = oku(); if (!s) return;
     if (!otomatik && !confirm("Ödevi teslim etmek istediğine emin misin? Bir daha değiştirilemez.")) return;
-    sending = true;
-    kutu("<p>Teslim gönderiliyor…</p>");
-    const cevaplar = Object.fromEntries(Object.entries(s.c).filter(([, v]) => v !== "" && v != null));
+    sending = true; clearInterval(clockTimer);
+    kutu("<p>Teslim gönderiliyor…</p><p class=mu>Bu sayfayı kapatma.</p>");
+    const slow = setTimeout(() => {
+      kutu(`<p>Teslim için bağlantı bekleniyor…</p><p class=mu>Yanıt gelene kadar sayfayı açık tut. ${savedLocally ? "Cevaplar bu cihazda saklanıyor." : "Yerel kayıt yapılamadı, sekmeyi kapatma."}</p>`);
+    }, 6000);
+    const cevaplar = Object.fromEntries(Object.entries(s.c).filter(([, v]) => String(v ?? "").trim()).map(([k,v]) => [k, String(v).trim()]));
     try {
       await fb.odevTeslimGonder(id, uid, { ad: s.ad, cevaplar });
       try { localStorage.removeItem(LS); } catch {}
+      draft = null;
       return sonucGoster({ cevaplar });
     } catch (e) {
-      kutu(`<p class=err>Teslim alınamadı: ${E(msg(e))}</p><p class=mu>Bağlantını kontrol edip sayfayı yenile. Süre bittiyse öğretmeninle konuş.</p>`);
-    }
+      clearTimeout(slow);
+      // Ağ koptuysa sunucu kaydı almış olabilir. İkinci bir yazmadan önce doğrula.
+      let existing;
+      try { existing = await waitFor(fb.odevTeslim(id, uid), 5000); } catch {}
+      if (existing) {
+        try { localStorage.removeItem(LS); } catch {}
+        draft = null; return sonucGoster(existing);
+      }
+      sending = false;
+      retryScreen("Teslim doğrulanamadı. " + msg(e) + " Süre bittiyse öğretmeninle konuş.", () => teslim(true));
+    } finally { clearTimeout(slow); }
   }
 
   async function sonucGoster(t) {
@@ -206,13 +244,15 @@ export async function odevOgrenciView(ctx, id) {
     const waiting = note => kutu(`<h2>✅ Ödevin teslim edildi</h2><p>${note}</p><p>Sonucunu görmek için bağlantıyı daha sonra yeniden aç.</p>`);
     if (o.gorunum === "puan") {
       try {
-        const d = await fb.puanOku(id, uid);
+        const d = await waitFor(fb.puanOku(id, uid));
         if (d == null) return waiting("Öğretmenin sonuçları açtığında puanın yayımlanacak.");
         return kutu(`<h2>✅ Ödevin teslim edildi</h2><p>Puanın: ${Number(d)} / ${Number(o.n)} doğru (%${Math.round(d * 100 / o.n)})</p>`);
       } catch { return waiting("Puan şu anda okunamadı."); }
     }
-    if (o.gorunum === "dogru" && Date.now() <= bit + 10000) return waiting("Doğru cevaplar ödev kapandıktan sonra açılacak.");
-    if (o.gorunum === "dogru") { try { key = await fb.odevAnahtar(id, o.n); } catch (e) { return kutu(`<p class=err>${E(msg(e))}</p>`); } }
+    if (o.gorunum === "dogru") {
+      try { key = await waitFor(fb.odevAnahtar(id, o.n)); }
+      catch (e) { return waiting(e?.code === "permission-denied" ? "Doğru cevaplar ödev kapandıktan sonra açılacak." : "Sonuç şu anda okunamadı."); }
+    }
     const kayit = t.cevaplar || {};
     if (!key) return kutu(`<h2>✅ Ödevin teslim edildi</h2><p class=mu>${E(o.title)} için sonuçlar öğretmen tarafından açıklanacak.</p>`);
     const ok = key.map((k, i) => dogruMu(k.tur, kayit[i], k.cevap));

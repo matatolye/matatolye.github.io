@@ -26,3 +26,22 @@ cevaplar genel bitişten 10 saniye sonra görünür. Ağ gecikmesi için tanına
 Takma adlar ve anonim oturumlar kişi doğrulaması sağlamaz. Yarım kalan
 yayınlar gizlenir ancak otomatik silinmez. Saklama ve silme politikasını
 ayrıca belirleyin. Gerçek öğrenci verisiyle deneme yapmayın.
+
+## Sürüm 26 işlev testleri
+
+Node.js 22 veya 24 ile depo kökünde:
+
+```sh
+npm install --no-save --package-lock=false happy-dom@20.0.11 @napi-rs/canvas@0.1.100 pdf-lib@1.17.1
+node --test tests/regression.mjs
+```
+
+Bu testler Firebase'in canlı projesine bağlanmaz. DOM ve ödev bağlantı
+katmanı taklit edilir; tuval/JPEG çizimi ve PDF okuma gerçek yerel
+kütüphanelerle yapılır. Kesme aracı için yapay iki sayfalı PDF motoru
+kullanılır. Gerçek PDF.js, iPad Safari ve canlı Firebase davranışı ayrıca
+elle doğrulanmalıdır.
+
+Kontroller: importmap, A4 sayfa sınırları, çok sayfalı A/B anahtarı,
+görsel hatası ve bellek sınırı, sayfalar arası soru parçaları, tekrar deneme
+ve teslim doğrulaması. Firebase güvenlik kuralları bu sürümde değişmedi.
