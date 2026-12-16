@@ -1,18 +1,11 @@
 // MatAtölye · giriş, kayıt, e-posta doğrulama, onay bekleme, yönetici paneli + araçlara yönlendirme
 import { fb } from "./fb.js";
-import { kesView, bankaView, dizinView } from "./soru.js";
-import { testsView, builderView } from "./test.js";
-import { compsView, compBuilder, boardView, joinView } from "./yarisma.js";
-import { jeopardyView, jeopardyBuilder, jeopardyTahta } from "./jeopardy.js";
-import { eslestirmeView, eslestirmeBuilder, eslestirmeTahta } from "./eslestirme.js";
-import { kaydirmaView, kaydirmaBuilder, kaydirmaTahta } from "./kaydirma.js";
-import { hafizaView, hafizaBuilder, hafizaTahta } from "./hafiza.js";
-import { odevOgrenciView, odevListeView, odevSonucView } from "./odev.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
 
 const $ = s => document.querySelector(s);
 const E = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const view = $("#view");
+let view = $("#view");
+let routeGeneration = 0;
 let user = null, profile = null, profUid = null, busy = false;
 
 const logout = async () => { await fb.signOut(); location.hash = "#/giris" };
@@ -168,23 +161,41 @@ function nav() {
 }
 
 async function route() {
+  const generation = ++routeGeneration;
+  const target = view.cloneNode(false);
+  view.replaceWith(target); view = target;
+  const current = () => generation === routeGeneration && target.isConnected;
+  const scope = {view:target, $:s => current() ? $(s) : target.querySelector(s), E, toast, run, msg, fb, current};
+  async function openTool(loader, name, ctx, ...args) {
+    target.innerHTML = '<div class="card"><p class="mu">Yükleniyor…</p></div>';
+    try {
+      const module = await loader();
+      if (current()) await module[name](ctx, ...args);
+    } catch (e) { if (current()) target.innerHTML = `<div class="card"><p class="err">${E(msg(e))}</p><button class="btn" id=routeRetry>Yeniden dene</button></div>`; if (current()) $("#routeRetry").onclick = route; }
+  }
   const h = location.hash.replace(/^#/, "") || "/";
   document.body.classList.remove("yz", "tahta");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
   if (h === "/kvkk") return kvkkView();
   user = fb.user();
+  if (profUid !== user?.uid) profile = null;
   // Öğrenciler hesapsız (misafir) katılır
-  if (h === "/katil" || h.startsWith("/katil/")) { nav(); return joinView({ view, $, E, toast, run, msg, fb }, decodeURIComponent(h.slice(7))); }
+  if (h === "/katil" || h.startsWith("/katil/")) { nav(); return openTool(() => import("./yarisma.js"), "joinView", scope, decodeURIComponent(h.slice(7))); }
   // Ödev (öğrenci): hesapsız, anonim oturumla çözülür
-  if (h.startsWith("/odev/")) { nav(); if (!fb.user()) { view.innerHTML = '<div class="card"><p class=mu>Yükleniyor…</p></div>'; fb.anon().catch(e => toast(msg(e), "err")); return; } return odevOgrenciView({ view, $, E, toast, run, msg, fb }, decodeURIComponent(h.slice(6))); }
+  if (h.startsWith("/odev/")) { nav(); if (!fb.user()) { view.innerHTML = '<div class="card"><p class=mu>Yükleniyor…</p></div>'; fb.anon().catch(e => toast(msg(e), "err")); return; } return openTool(() => import("./odev.js"), "odevOgrenciView", scope, decodeURIComponent(h.slice(6))); }
   if (user?.isAnonymous) { if (h === "/kayit") return registerView(); profile = null; nav(); return loginView(); }
   if (!user) { profile = null; profUid = null; nav(); return h === "/kayit" ? registerView() : loginView() }
   if (h === "/kayit" || h === "/giris") { location.hash = "#/"; return }
   if (!user.emailVerified) { nav(); return verifyView() }
   // Profil her sayfa geçişinde yeniden indirilmez: onaylı kullanıcıda oturum boyunca bellekte kalır
   if (!(profile && profUid === user.uid && profile.status === "approved")) {
+    const who = user.uid;
     try { await fb.syncToken() } catch (e) { console.error(e) }
-    try { profile = await fb.getProfile(user.uid); profUid = user.uid } catch (e) { profile = null; console.error(e) }
+    if (!current()) return;
+    let nextProfile;
+    try { nextProfile = await fb.getProfile(who); } catch (e) { nextProfile = null; console.error(e) }
+    if (!current() || fb.user()?.uid !== who) return;
+    profile = nextProfile; profUid = who;
   }
   nav();
   if (h === "/yonetici" && isAdmin()) return adminView();
@@ -192,30 +203,30 @@ async function route() {
   if (profile.status === "pending") return isAdmin() ? adminView() : statusView("Onay bekleniyor ⏳", "Kaydın alındı. Yönetici onayladıktan sonra tüm araçları kullanabileceksin. Onaylandığında bu sayfayı yenilemen yeterli.");
   if (profile.status === "rejected") return statusView("Başvuru onaylanmadı", "Kaydın şu an için onaylanmadı. Bir yanlışlık olduğunu düşünüyorsan yöneticiyle iletişime geç.");
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
-  const ctx = { view, $, E, toast, run, msg, fb, uid: user.uid, profile };
-  if (h === "/kes") return kesView(ctx);
-  if (h === "/banka") return bankaView(ctx);
-  if (h === "/konular") return dizinView(ctx);
-  if (h === "/test") return testsView(ctx);
-  if (h.startsWith("/test/")) return builderView(ctx, decodeURIComponent(h.slice(6)));
+  const ctx = { ...scope, uid: user.uid, profile };
+  if (h === "/kes") return openTool(() => import("./soru.js"), "kesView", ctx);
+  if (h === "/banka") return openTool(() => import("./soru.js"), "bankaView", ctx);
+  if (h === "/konular") return openTool(() => import("./soru.js"), "dizinView", ctx);
+  if (h === "/test") return openTool(() => import("./test.js"), "testsView", ctx);
+  if (h.startsWith("/test/")) return openTool(() => import("./test.js"), "builderView", ctx, decodeURIComponent(h.slice(6)));
   if (h === "/oyunlar") return oyunlarView();
-  if (h === "/yarisma") return compsView(ctx);
-  if (h === "/jeopardy") return jeopardyView(ctx);
-  if (h.startsWith("/jeopardy/") && h.endsWith("/tahta")) return jeopardyTahta(ctx, decodeURIComponent(h.slice(10, -6)));
-  if (h.startsWith("/jeopardy/")) return jeopardyBuilder(ctx, decodeURIComponent(h.slice(10)));
-  if (h === "/eslestirme") return eslestirmeView(ctx);
-  if (h === "/kaydirma") return kaydirmaView(ctx);
-  if (h.startsWith("/kaydirma/") && h.endsWith("/tahta")) return kaydirmaTahta(ctx, decodeURIComponent(h.slice(10, -6)));
-  if (h.startsWith("/kaydirma/")) return kaydirmaBuilder(ctx, decodeURIComponent(h.slice(10)));
-  if (h === "/hafiza") return hafizaView(ctx);
-  if (h.startsWith("/hafiza/") && h.endsWith("/tahta")) return hafizaTahta(ctx, decodeURIComponent(h.slice(8, -6)));
-  if (h.startsWith("/hafiza/")) return hafizaBuilder(ctx, decodeURIComponent(h.slice(8)));
-  if (h.startsWith("/eslestirme/") && h.endsWith("/tahta")) return eslestirmeTahta(ctx, decodeURIComponent(h.slice(12, -6)));
-  if (h.startsWith("/eslestirme/")) return eslestirmeBuilder(ctx, decodeURIComponent(h.slice(12)));
-  if (h === "/odevler") return odevListeView(ctx);
-  if (h.startsWith("/odevler/")) return odevSonucView(ctx, decodeURIComponent(h.slice(9)));
-  if (h.startsWith("/yarisma/")) return compBuilder(ctx, decodeURIComponent(h.slice(9)));
-  if (h.startsWith("/tahta/")) return boardView(ctx, decodeURIComponent(h.slice(7)));
+  if (h === "/yarisma") return openTool(() => import("./yarisma.js"), "compsView", ctx);
+  if (h === "/jeopardy") return openTool(() => import("./jeopardy.js"), "jeopardyView", ctx);
+  if (h.startsWith("/jeopardy/") && h.endsWith("/tahta")) return openTool(() => import("./jeopardy.js"), "jeopardyTahta", ctx, decodeURIComponent(h.slice(10, -6)));
+  if (h.startsWith("/jeopardy/")) return openTool(() => import("./jeopardy.js"), "jeopardyBuilder", ctx, decodeURIComponent(h.slice(10)));
+  if (h === "/eslestirme") return openTool(() => import("./eslestirme.js"), "eslestirmeView", ctx);
+  if (h === "/kaydirma") return openTool(() => import("./kaydirma.js"), "kaydirmaView", ctx);
+  if (h.startsWith("/kaydirma/") && h.endsWith("/tahta")) return openTool(() => import("./kaydirma.js"), "kaydirmaTahta", ctx, decodeURIComponent(h.slice(10, -6)));
+  if (h.startsWith("/kaydirma/")) return openTool(() => import("./kaydirma.js"), "kaydirmaBuilder", ctx, decodeURIComponent(h.slice(10)));
+  if (h === "/hafiza") return openTool(() => import("./hafiza.js"), "hafizaView", ctx);
+  if (h.startsWith("/hafiza/") && h.endsWith("/tahta")) return openTool(() => import("./hafiza.js"), "hafizaTahta", ctx, decodeURIComponent(h.slice(8, -6)));
+  if (h.startsWith("/hafiza/")) return openTool(() => import("./hafiza.js"), "hafizaBuilder", ctx, decodeURIComponent(h.slice(8)));
+  if (h.startsWith("/eslestirme/") && h.endsWith("/tahta")) return openTool(() => import("./eslestirme.js"), "eslestirmeTahta", ctx, decodeURIComponent(h.slice(12, -6)));
+  if (h.startsWith("/eslestirme/")) return openTool(() => import("./eslestirme.js"), "eslestirmeBuilder", ctx, decodeURIComponent(h.slice(12)));
+  if (h === "/odevler") return openTool(() => import("./odev.js"), "odevListeView", ctx);
+  if (h.startsWith("/odevler/")) return openTool(() => import("./odev.js"), "odevSonucView", ctx, decodeURIComponent(h.slice(9)));
+  if (h.startsWith("/yarisma/")) return openTool(() => import("./yarisma.js"), "compBuilder", ctx, decodeURIComponent(h.slice(9)));
+  if (h.startsWith("/tahta/")) return openTool(() => import("./yarisma.js"), "boardView", ctx, decodeURIComponent(h.slice(7)));
   return homeView();
 }
 

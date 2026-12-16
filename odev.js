@@ -1,3 +1,4 @@
+import { mapLimit } from "./perf.js";
 // MatAtölye · Dijital test / ödev modu: öğretmen yayınlar, öğrenci okul dışında tablet ya da telefonda çözer
 import { QR } from "./qr.js";
 
@@ -56,13 +57,12 @@ export async function odevPublishModal(ctx, test) {
     const ad = m.querySelector("#ot").value.trim(), b = new Date(m.querySelector("#ob").value), en = new Date(m.querySelector("#oe").value);
     if (!ad) throw new Error("Ödev adı yaz.");
     if (!(en > b)) throw new Error("Bitiş tarihi başlangıçtan sonra olmalı.");
-    const items = [];
     if (ids.length > 200) throw new Error("Bir ödev en fazla 200 soru içerebilir.");
-    for (const id of ids) {
+    const items = await mapLimit(ids, 6, async id => {
       const img = await fb.getQuestionImg(uid, id);
       if (!img) throw new Error("Bir sorunun görseli bulunamadı.");
-      items.push({ img, tur: byId[id].tur || "coktan", cevap: byId[id].answer || "" });
-    }
+      return { img, tur: byId[id].tur || "coktan", cevap: byId[id].answer || "" };
+    });
     const id = await fb.odevYayinla(uid, { title: ad.slice(0, 100), testTitle: test.title || "", baslangic: b, bitis: en,
       sure: Math.max(0, Math.min(600, +m.querySelector("#os").value || 0)), gorunum: gor, karistir: m.querySelector("#ok").checked }, items);
     showLink(id);
@@ -104,7 +104,7 @@ export async function odevSonucView(ctx, id) {
       const status = document.createElement("p");
       $("#os").append(status);
       status.textContent = "Puanlar yayımlanıyor…";
-      Promise.all(rows.map(r => fb.puanKaydet(id, r.uid, r.d))).then(() => {
+      mapLimit(rows, 6, r => fb.puanKaydet(id, r.uid, r.d)).then(() => {
         status.textContent = "Puanlar yayımlandı. Öğrenciler ödev bağlantısını yeniden açabilir.";
       }).catch(() => { status.textContent = "Bazı puanlar yayımlanamadı. Sayfayı yenileyin."; });
     }

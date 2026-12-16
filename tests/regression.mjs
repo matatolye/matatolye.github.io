@@ -50,7 +50,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=26',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=27',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -159,4 +159,75 @@ test('Teslimin cevabı kaybolursa sunucu kaydı kontrol edilir ve tekrar yazılm
  await odevOgrenciView(ctx,'hw');$('#oad').value='Rumuz';$('#ogo').click();await until(()=>$('#oteslim'));
  $('.seg.ans [data-a=A]').click();$('#oteslim').click();await until(()=>$('#oc').textContent.includes('Ödevin teslim edildi'));
  assert.equal(writes,1);assert.equal(reads,2);assert.equal(localStorage.getItem('mt_odev_s_hw'),null);
+});
+
+const {mapLimit,memo,pageSlice,presencePolicy,canHeartbeat,onDetach}=await import('../perf.js');
+const {bankaView}=await import('../soru.js');
+test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü ve geçerli',async()=>{
+ const source=readFileSync('app.js','utf8');
+ const statics=[...source.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g)].map(m=>m[1]);
+ assert.deepEqual(statics.sort(),['./config.js','./fb.js']);
+ const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+ for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
+   assert.equal(imports[m[1]],m[1]+'?v=27');
+   const mod=await import('../'+m[1].slice(2));
+   assert.equal(typeof mod[m[2]],'function',m[2]);
+ }
+});
+test('Görsel önbelleği: ortak istek, ağırlık sınırı, en eski erişimin silinmesi',async()=>{
+ const c=memo({maxEntries:3,maxWeight:6,weight:v=>v.length});let calls=0;
+ const load=async()=>{calls++;await tick();return 'aa'};
+ assert.deepEqual(await Promise.all([c.read('a',load),c.read('a',load),c.read('a',load)]),['aa','aa','aa']);
+ assert.equal(calls,1);
+ c.set('b','bb');c.set('c','cc');c.get('a');c.set('d','dd');
+ assert.equal(c.get('b'),undefined);assert.equal(c.get('a'),'aa');
+ assert.deepEqual(c.stats(),{entries:3,weight:6,pending:0});
+ c.set('big','1234567');assert.equal(c.get('big'),undefined);
+});
+test('Önbellek hatayı ve boş cevabı saklamaz, silinen bekleyen istek geri dönmez',async()=>{
+ const c=memo();let calls=0;
+ await assert.rejects(c.read('x',()=>{throw Error('offline')}),/offline/);
+ assert.equal(await c.read('x',()=>null),null);
+ assert.equal(await c.read('x',()=>++calls),1);
+ let finish;const slow=c.read('slow',()=>new Promise(r=>finish=r));
+ await tick();c.delete('slow');finish('old');assert.equal(await slow,'old');assert.equal(c.get('slow'),undefined);
+ const other=memo();assert.equal(other.get('x'),undefined);
+});
+test('Ağ işlerinin paralellik sınırı ve sırası korunur; hata sonrası yeni iş açılmaz',async()=>{
+ let active=0,peak=0;
+ const result=await mapLimit(Array.from({length:30},(_,i)=>i),6,async i=>{
+  active++;peak=Math.max(peak,active);await tick((30-i)%5+1);active--;return i*2;
+ });
+ assert.equal(peak,6);assert.deepEqual(result,Array.from({length:30},(_,i)=>i*2));
+ let started=0;
+ await assert.rejects(mapLimit([0,1,2,3,4],2,async n=>{started++;if(n===0)throw Error('stop');await tick()}),/stop/);
+ assert.equal(started,2);
+});
+test('Soru bankası: 145 soru, 60 kart, sayfalar arası toplu seçim ve filtre',async()=>{
+ const qs=Array.from({length:145},(_,i)=>({id:'q'+i,thumb:'mini',level:i<70?'kolay':'zor',answer:'A'}));
+ const {ctx}=context({listQuestions:async()=>qs});await bankaView(ctx);
+ assert.equal(document.querySelectorAll('.qc').length,60);
+ $('[data-page-step="1"]').click();assert.equal($('.qc').dataset.id,'q60');
+ $('#bon').click();$('.qc').click();assert.equal(document.querySelectorAll('.qc.chosen').length,1);
+ $('[data-page-step="-1"]').click();assert.equal(document.querySelectorAll('.qc.chosen').length,0);
+ $('[data-page-step="1"]').click();assert.equal(document.querySelectorAll('.qc.chosen').length,1);
+ $('#ball').click();assert.match($('.bulkbar').textContent,/145 soru seçildi/);
+ $('[data-page-step="1"]').click();assert.equal(document.querySelectorAll('.qc').length,25);
+ $('#fl').value='kolay';$('#fl').dispatchEvent(new window.Event('change'));
+ assert.equal($('.qc').dataset.id,'q0');assert.equal(document.querySelectorAll('.qc').length,60);
+ assert.equal(pageSlice(qs,99).index,2);
+});
+test('Canlılık: aralık, görünürlük, bitiş, kopuş süresi ve ekran temizliği',async()=>{
+ for(const [kind,interval,expires,count] of [['grup',15000,45000,240],['bireysel',30000,90000,120]]){
+  assert.deepEqual(presencePolicy(kind),{interval,expires});
+  let beats=0,last=0;
+  for(let t=5000;t<=3600000;t+=5000) if(canHeartbeat(kind,'run',t-last,true,true)){beats++;last=t;}
+  assert.equal(beats,count);
+  for(const phase of ['end',null])assert.equal(canHeartbeat(kind,phase,interval,true,true),false);
+  assert.equal(canHeartbeat(kind,'run',interval,false,true),false);
+  assert.equal(canHeartbeat(kind,'run',interval,true,false),false);
+ }
+ const root=document.createElement('div');document.body.append(root);
+ let ended=0;const stop=onDetach(root,()=>ended++);root.innerHTML='<p>oyun</p>';await tick();assert.equal(ended,0);
+ root.remove();await until(()=>ended===1,1500);assert.equal(ended,1);stop();assert.equal(ended,1);
 });

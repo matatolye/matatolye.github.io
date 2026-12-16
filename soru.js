@@ -1,4 +1,5 @@
 // MatAtölye · 2. adım: kesme aracı ve soru bankam
+import { pageSlice, pageControls, bindPages } from "./perf.js";
 import { openFile, cutRegion, encode, thumb } from "./pdfmotor.js";
 import { KONU, SINIFLAR, etiket, oner, seciciHTML, seciciBagla, durum, bul } from "./konular.js";
 import { manuelForm } from "./manuel.js";
@@ -261,7 +262,7 @@ export async function bankaView(ctx) {
   $("#elle").onclick = async () => { const q = await manuelForm(ctx, { st: store.get("kg", "") ? { g: store.get("kg", "") } : {} }); if (q && !q.tmp) { all.unshift({ ...q, createdAt: { seconds: Math.floor(Date.now() / 1000) } }); draw(); } };
   // Süzgeç: sınıf → tema → alt başlık (TYMM), "yok" = konusu atanmamış sorular
   const F = Object.assign({ g: "", t: "", a: "", yok: false, level: "" }, store.get("fK", {}));
-  let bulk = null; // toplu konu atama: seçilen soru kimlikleri
+  let page = 0, bulk = null; // toplu konu atama: seçilen soru kimlikleri
   const K = { g: store.get("kg", ""), t: "", a: "" };
   const match = q => {
     if (F.yok) return !q.kod;
@@ -275,6 +276,7 @@ export async function bankaView(ctx) {
   function draw() {
     if (!all.length) { $("#bank").innerHTML = `<div class="drop mu">Bankan henüz boş. <a href="#/kes">Kesme aracıyla</a> bir PDF'ten soru kesmeye başla.</div>`; return; }
     const list = all.filter(q => match(q) && (!F.level || q.level === F.level)), nYok = cnt(q => !q.kod);
+    const pg = pageSlice(list, page); page = pg.index;
     const temalar = F.g ? KONU[F.g] : [], tema = temalar.find(t => t.id === F.t);
     $("#bank").innerHTML = `<div class="row filt">
         <label>Sınıf<select id=fg><option value="">Tümü (${all.length})</option>${SINIFLAR.map(g => `<option value=${g} ${+F.g === g ? "selected" : ""}>${g}. sınıf (${cnt(q => bul(q.kod)?.g === g)})</option>`).join("")}</select></label>
@@ -283,16 +285,17 @@ export async function bankaView(ctx) {
         <label>Zorluk<select id=fl><option value="">Tümü</option>${LEVELS.map(([k, t]) => `<option value=${k} ${k === F.level ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <span class=mu>${list.length} soru</span></div>
       ${nYok ? `<div class="hintbox row"><span>📌 <b>${nYok}</b> sorunun konusu henüz TYMM yapısına göre atanmamış.</span><span class=row><button class="btn sm" id=fyok>${F.yok ? "Tümünü göster" : "Sadece onları göster"}</button>${bulk ? "" : `<button class="btn sm primary" id=bon>Toplu konu ata</button>`}</span></div>` : bulk ? "" : `<div class=row style="justify-content:flex-end"><button class="btn sm" id=bon>☑️ Toplu konu ata</button></div>`}
-      ${bulk ? `<div class=bulkbar><b>${bulk.size} soru seçildi</b> <button class="btn sm" id=ball>Görünenlerin hepsini seç</button>${seciciHTML(K, "b")}<span class=row><button class="btn primary" id=bok ${bulk.size && K.t ? "" : "disabled"}>Seçilenlere uygula</button><button class="btn ghost" id=bx>Vazgeç</button></span></div>` : ""}
-      <div class=qgrid>${list.map(q => `<button class="qc ${bulk?.has(q.id) ? "chosen" : ""}" data-id="${E(q.id)}">${bulk ? `<span class=ord>${bulk.has(q.id) ? "✓" : ""}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy>
+      ${bulk ? `<div class=bulkbar><b>${bulk.size} soru seçildi</b> <button class="btn sm" id=ball>Filtrelenenlerin hepsini seç</button>${seciciHTML(K, "b")}<span class=row><button class="btn primary" id=bok ${bulk.size && K.t ? "" : "disabled"}>Seçilenlere uygula</button><button class="btn ghost" id=bx>Vazgeç</button></span></div>` : ""}
+      <div class=qgrid>${pg.items.map(q => `<button class="qc ${bulk?.has(q.id) ? "chosen" : ""}" data-id="${E(q.id)}">${bulk ? `<span class=ord>${bulk.has(q.id) ? "✓" : ""}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy>
         <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.tur === "bosluk" ? (q.answer ? "✎ " + esc(q.answer) : "?") : E(q.answer || "?")}</b>${q.tur && q.tur !== "coktan" ? `<span class=turb>${TUR[q.tur]}</span>` : ""}${q.kod ? `<span class=gr>${bul(q.kod)?.g || ""}</span>` : ""}<span class=tp title="${E(etiket(q.kod) || q.topic || "")}">${E(q.kod ? etiket(q.kod, true) : q.topic ? q.topic + " (eski)" : "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
-      ${list.length ? "" : `<p class=mu>Bu süzgece uyan soru yok.</p>`}`;
+      ${pageControls(pg)}${list.length ? "" : `<p class=mu>Bu süzgece uyan soru yok.</p>`}`;
+    bindPages($("#bank"), step => { page += step; draw(); });
     const save = () => store.set("fK", { g: F.g, t: F.t, a: F.a });
-    $("#fg").onchange = e => { F.g = e.target.value; F.t = F.a = ""; F.yok = false; save(); draw(); };
-    $("#ft").onchange = e => { F.t = e.target.value; F.a = ""; save(); draw(); };
-    $("#fa").onchange = e => { F.a = e.target.value; save(); draw(); };
-    $("#fl").onchange = e => { F.level = e.target.value; draw(); };
-    const yk = $("#fyok"); if (yk) yk.onclick = () => { F.yok = !F.yok; draw(); };
+    $("#fg").onchange = e => { page = 0; F.g = e.target.value; F.t = F.a = ""; F.yok = false; save(); draw(); };
+    $("#ft").onchange = e => { page = 0; F.t = e.target.value; F.a = ""; save(); draw(); };
+    $("#fa").onchange = e => { page = 0; F.a = e.target.value; save(); draw(); };
+    $("#fl").onchange = e => { page = 0; F.level = e.target.value; draw(); };
+    const yk = $("#fyok"); if (yk) yk.onclick = () => { page = 0; F.yok = !F.yok; draw(); };
     const bon = $("#bon"); if (bon) bon.onclick = () => { bulk = new Set(); draw(); };
     if (bulk) {
       seciciBagla($("#bank"), K, st => { store.set("kg", st.g); draw(); }, "b");

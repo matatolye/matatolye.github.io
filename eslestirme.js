@@ -1,5 +1,5 @@
 // MatAtölye · Eşleştirme oyunu: öğretmen çiftleri yazar; tahtada gruplar sırayla bir sol ve bir sağ kart seçer.
-import { oyunSekmeleri, tahtaSonucu } from "./yarisma.js";
+import { oyunSekmeleri, tahtaSonucu } from "./game-common.js";
 
 export const CIFT_MAX = 12;
 export const PUAN_SECENEK = [5, 10, 20];

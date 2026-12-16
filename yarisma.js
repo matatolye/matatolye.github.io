@@ -1,4 +1,7 @@
 // MatAtölye · 4. adım: yarışma modu (kurulum, tahta, öğrenci/grup telefonu)
+import { mapLimit, presencePolicy, canHeartbeat, onDetach } from "./perf.js";
+import { oyunSekmeleri, tahtaSonucu } from "./game-common.js";
+export { oyunSekmeleri, tahtaSonucu };
 import { QR } from "./qr.js";
 import { makePdf } from "./pdfyaz.js";
 import { manuelForm, soruEkleSecimi } from "./manuel.js";
@@ -146,16 +149,6 @@ function reportPdf(d, title) {
   return makePdf(bytes, W, H);
 }
 
-/** Tahta oyunlarının sonucunu "Geçmiş sonuçlar"a kaydeder (sıralama: ad ve puan). Hata olursa oyunu bozmaz. */
-export function tahtaSonucu(fb, uid, tip, title, teams) {
-  try {
-    return fb.saveResult(uid, `${tip.replace(/\s/g, "")}_${Date.now()}`, { title: `${tip} · ${title || "Adsız"}`, kind: "grup", ranking: teams.map(t => ({ name: t.ad, tot: t.puan })).sort((a, b) => b.tot - a.tot) }).catch(e => console.warn(e));
-  } catch (e) { console.warn(e); return null; }
-}
-
-/** Oyunlar sayfasının alt sekmeleri: Yarışma | Jeopardy */
-export const oyunSekmeleri = on => `<div class=row style="margin:.2rem 0 .8rem"><a class="btn sm ghost" href="#/oyunlar">← Oyunlar</a><a class="btn sm ${on === "y" ? "primary" : "ghost"}" href="#/yarisma">🏆 Yarışma</a><a class="btn sm ${on === "j" ? "primary" : "ghost"}" href="#/jeopardy">🎯 Jeopardy</a><a class="btn sm ${on === "e" ? "primary" : "ghost"}" href="#/eslestirme">🔗 Eşleştirme</a><a class="btn sm ${on === "h" ? "primary" : "ghost"}" href="#/hafiza">🧠 Hafıza</a><a class="btn sm ${on === "k" ? "primary" : "ghost"}" href="#/kaydirma">🃏 Doğru/Yanlış</a></div>`;
-
 export async function compsView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
   view.innerHTML = `<div class="card wide"><div class=row><h1>🎮 Oyunlar</h1><a class="btn primary" href="#/yarisma/yeni">＋ Yeni yarışma</a></div>${oyunSekmeleri("y")}<div id=cl class=mu>Yükleniyor…</div><div id=rl></div></div>`;
@@ -300,14 +293,19 @@ export async function compBuilder(ctx, id) {
     step("1/3 Kaydediliyor…"); await save(); mark("kaydet");
     const newCode = () => String(100000 + Math.floor(Math.random() * 900000));
     let code = newCode();
-    const qs = [], key = {}, jobs = [], nQ = st.reduce((t, S) => t + S.qs.length, 0); let got = 0;
+    const key = {}, jobs = [], nQ = st.reduce((t, S) => t + S.qs.length, 0); let got = 0;
     step(`2/3 Sorular hazırlanıyor 0/${nQ}…`);
-    // Görseller aynı anda (paralel) indirilir; tek tek beklemekten çok daha hızlı
+    // Sınırlı paralellik: soru sırası korunur, yüzlerce ağ isteği aynı anda açılmaz.
     for (let s = 0; s < st.length; s++) for (let i = 0; i < st[s].qs.length; i++) {
       const q = byId[st[s].qs[i]]; key[kOf(s, i)] = q.answer;
-      jobs.push((q.tmpImg ? Promise.resolve(q.tmpImg) : fb.getQuestionImg(uid, q.id)).catch(() => null).then(img => (step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`), qs.push({ k: kOf(s, i), st: s, i, img: img || q.thumb, w: q.w, h: q.h, tur: q.tur || "coktan" }))));
+      jobs.push({ q, s, i });
     }
-    await Promise.all(jobs); mark("indir");
+    const qs = await mapLimit(jobs, 6, async ({q,s,i}) => {
+      const img = q.tmpImg || await fb.getQuestionImg(uid, q.id).catch(() => null) || q.thumb;
+      if (!img) throw new Error("Bir sorunun görseli bulunamadı.");
+      step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`);
+      return { k:kOf(s,i), st:s, i, img, w:q.w, h:q.h, tur:q.tur || "coktan" };
+    }); mark("indir");
     const types = Object.fromEntries(qs.map(x => [x.k, x.tur]));
     const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,
       stages: st.map(S => ({ name: S.name, n: S.qs.length, pts: S.pts, time: S.time * (C.flow === "soru" ? 1000 : 60000) })),
@@ -344,6 +342,7 @@ export async function boardView(ctx, code) {
     try { const lt = JSON.parse(sessionStorage.getItem("mt_launch") || "null"); if (lt?.code === code) { lt.tm.push(`tahta ${((now() - lt.t0) / 1000 - lt.tm.reduce((a, x) => a + +x.split(" ")[1], 0)).toFixed(1)}`); launchInfo = `Açılış ${((now() - lt.t0) / 1000).toFixed(1)} sn (${lt.tm.join(" · ")})`; sessionStorage.removeItem("mt_launch"); } } catch { }
   } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
 
+  if (!view.isConnected) return;
   const alive = () => document.body.contains(root);
   document.body.classList.add("yz", "tahta");
   view.innerHTML = `<div class="board" id=board><div class=bbar><div><a href="#/yarisma" class="mu sm">← Yarışmalarım</a> <b class=btitle>${E(L.title)}</b> <span class="mu sm">Kod: <b>${code}</b></span>${launchInfo ? ` <span class="mu sm" title="Canlı başlat süresi">⏱ ${E(launchInfo)}</span>` : ""}</div><div class="row" id=bctl></div></div><div class=bbody><div id=bmain></div><div id=bwheel></div></div></div>`;
@@ -353,10 +352,12 @@ export async function boardView(ctx, code) {
   const wkey = () => L.flow === "soru" ? kOf(L.st, L.qi) : `s${L.st}`; // bu aşama/soru için "ilk bitiren" kaydı
   const nm = p => L.kind === "grup" ? (p.name ? `${p.name}` : `Grup ${p.slot + 1}`) : (p.name || "?");
   const active = () => L.kind === "grup" ? Object.entries(L.roster || {}).map(([slot, pid]) => ({ ...(players.find(p => p.id === pid) || { id: pid, name: "" }), slot: +slot })).sort((a, b) => a.slot - b.slot) : players.filter(p => p.name);
-  // Bağlantı durumu (proje1 gibi): telefon sekmeden/uygulamadan çıkınca hemen "ayrıldı", 50 sn ses gelmezse "bağlantı yok"
+  // Ayrılma sinyali anında; beklenmedik kopuşta 3 canlılık aralığı beklenir.
   const away = p => p.beat === -1;
-  const online = p => !away(p) && now() - (B.seen[p.id] || p.beat || 0) < (L.kind === "grup" ? 25000 : 50000);
+  const online = p => !away(p) && now() - (B.seen[p.id] || p.beat || 0) < presencePolicy(L.kind).expires;
   const presTxt = p => online(p) ? "● bağlı" : away(p) ? "✗ ayrıldı" : "✗ bağlantı yok";
+  const presence = () => JSON.stringify(active().map(p => [p.id,p.name,p.slot,online(p),away(p)]));
+  let renderedPresence = null;
 
   /* ---- kalıcı tahta durumu (sayfa yenilense de kaybolmaz) ---- */
   let saveT = 0; const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => fb.saveBoard(code, B).catch(e => console.warn(e)), 1200); };
@@ -372,7 +373,7 @@ export async function boardView(ctx, code) {
       const l = leftMs(), s = Math.ceil(l / 1000);
       const el = $("#bt"); if (el) { el.textContent = fmtT(l); el.classList.toggle("warn", s <= 10); }
       if (s <= 5 && s > 0 && s !== lastTick) { lastTick = s; SFX.tick(s); }
-      if (l <= 0 && !closing) { closing = true; setTimeout(() => { if (closing) endWindow(); }, 1800); } // yoldaki son cevaplar için kısa bekleme
+      if (l <= 0 && !closing) { closing = true; setTimeout(() => { if (alive() && closing) endWindow(); }, 1800); } // yoldaki son cevaplar için kısa bekleme
     }
   }, 250);
 
@@ -446,14 +447,14 @@ export async function boardView(ctx, code) {
       }
     });
     if (dirty) persist();
-    runSpins(); draw();
-  }, e => toast(msg(e), "err"));
+    runSpins(); if (dirty || presence() !== renderedPresence) draw();
+  }, e => { if (alive()) toast(msg(e), "err"); });
   const stopL = fb.watchLive(code, d => { if (!alive()) { stopL(); return; } if (!d) { toast("Yarışma kapatıldı."); location.hash = "#/yarisma"; } });
 
   // Çark tahtada hep görünür (proje1 gibi); döndürme ekranı değiştirmeden yerinde olur
   let rot = 0, wg = null, wmsg = "", wStage = null, spinId = null;
   async function runSpins() {
-    if (spinning || !spinQ.length) return;
+    if (!alive() || spinning || !spinQ.length) return;
     wheelPanel(); const cv = $("#wc"); if (!cv) return;
     spinning = true;
     const { id, s, name } = spinQ.shift(), i = Math.floor(Math.random() * 5), pts = L.stages[s].pts;
@@ -535,7 +536,7 @@ export async function boardView(ctx, code) {
       if (Math.abs(dy) > 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)" }); });
     lastY.clear(); now.forEach((v, k) => lastY.set(k, v));
   };
-  function draw() { drawRaw(); flip($("#bmain")); }
+  function draw() { if (!alive()) return; drawRaw(); flip($("#bmain")); renderedPresence = presence(); }
   function drawRaw() {
     if (!alive()) return; controls(); wheelPanel();
     const m = $("#bmain"), act = active();
@@ -590,7 +591,8 @@ export async function boardView(ctx, code) {
   }
   addEventListener("pointerdown", () => ac(), { once: true });
   draw();
-  const pt = setInterval(() => { if (!alive()) return clearInterval(pt); if (!spinning) draw(); }, 5000); // bağlantı durumlarını tazele
+  const pt = setInterval(() => { if (alive() && !spinning && presence() !== renderedPresence) draw(); }, 5000);
+  onDetach(root, () => { clearInterval(timer); clearInterval(pt); stopP(); stopL(); });
 }
 
 function drawWheel(c, pts) {
@@ -621,8 +623,9 @@ export async function joinView(ctx, codeIn) {
   muted = localStorage.getItem("mt_psnd") !== "1"; // telefonda ses varsayılan kapalı; öğretmen istemezse hiç çalmaz
   document.body.classList.add("yz");
   let L = null, P = null, priv = {}, qs = null, sel = {}, timerEnd = 0, off = null, lastAt = null;
+  let lastBeat = now(), beating = false;
   // Telefonun saati ile sunucu saati arasındaki farkı bir kez ölç (telefon saatleri birkaç saniye şaşabilir)
-  const syncClock = async () => { try { const t0 = now(); await fb.beat(code, pid); const p = await fb.getPlayer(code, pid), t1 = now(); if (p?.beat) { off = p.beat - (t0 + t1) / 2; setTimer(true); draw(); } } catch { } };
+  const syncClock = async () => { try { const t0 = now(); lastBeat = t0; await fb.beat(code, pid); const p = await fb.getPlayer(code, pid), t1 = now(); if (p?.beat) { off = p.beat - (t0 + t1) / 2; setTimer(true); draw(); } } catch { } };
   const setTimer = force => {
     if (!L?.run) { timerEnd = 0; return; }
     if (L.at && off != null) timerEnd = L.at + L.left - off;                 // sunucu damgası + ölçülmüş fark: en doğru
@@ -637,6 +640,7 @@ export async function joinView(ctx, codeIn) {
   $("#psnd").onclick = () => { muted = !muted; try { localStorage.setItem("mt_psnd", muted ? "0" : "1"); } catch { } if (!muted) { ac(); SFX.join(); } sndBtn(); };
   sndBtn();
   try { P = await fb.getPlayer(code, pid); } catch (e) { P = null; }
+  if (!alive()) return;
   if (P) syncClock();
   const stopL = fb.watchLive(code, d => {
     if (!alive()) { stopL(); return; }
@@ -664,13 +668,20 @@ export async function joinView(ctx, codeIn) {
     } finally { keys.forEach(k => pending.delete(k)); }
     if (alive() && L) draw();
   }
-  // Canlılık sinyali: grup yarışmasında 8 sn'de bir (proje1 gibi), bireyselde kota için 15 sn'de bir
+  // Düzenli canlılık: grup 15 sn, bireysel 30 sn. Bitmiş yarışmada yazma yok.
   fb.prepToken();
-  const hb = setInterval(() => { if (!alive()) { clearInterval(hb); return; } if (P && document.visibilityState === "visible" && (L?.kind === "grup" || ++hbN % 2 === 0)) { fb.beat(code, pid).catch(() => { }); fb.prepToken(); } }, 8000);
-  let hbN = 0;
-  // Başka sekmeye/uygulamaya geçince ya da tarayıcı kapanınca tahtaya hemen "ayrıldı" bilgisi gider; geri dönünce "bağlı" olur
-  const vis = () => { if (!alive()) { document.removeEventListener("visibilitychange", vis); removeEventListener("pagehide", gone); return; } if (!P) return; if (document.visibilityState === "visible") fb.beat(code, pid).catch(() => { }); else { fb.awayBeacon(code, pid); fb.away(code, pid).catch(() => { }); } };
-  const gone = () => { if (P) { fb.awayBeacon(code, pid); fb.away(code, pid).catch(() => { }); } };
+  const sendBeat = async () => {
+    if (beating || !alive() || !P || !L || L.phase === "end") return;
+    beating = true; lastBeat = now();
+    try { await fb.beat(code, pid); } catch {} finally { beating = false; }
+    if (alive()) fb.prepToken();
+  };
+  const hb = setInterval(() => {
+    if (canHeartbeat(L?.kind, L?.phase, now() - lastBeat, document.visibilityState === "visible", P)) sendBeat();
+  }, 5000);
+  // Normal ayrılma sinyali gecikmeden gönderilir; görünür olunca yeni sinyal.
+  const gone = () => { if (P && L && L.phase !== "end") { fb.awayBeacon(code, pid); fb.away(code, pid).catch(() => { }); } };
+  const vis = () => { if (!alive() || !P) return; if (document.visibilityState === "visible") sendBeat(); else gone(); };
   document.addEventListener("visibilitychange", vis); addEventListener("pagehide", gone);
   let wasOpen = false;
   const tk = setInterval(() => {
@@ -679,6 +690,11 @@ export async function joinView(ctx, codeIn) {
     const o = L.phase === "run" && canAns(); if (o !== wasOpen) { wasOpen = o; draw(); }   // süre bitince düğmeleri kapat
   }, 250);
 
+  onDetach(root, () => {
+    clearInterval(hb); clearInterval(tk); stopL(); stopV();
+    document.removeEventListener("visibilitychange", vis); removeEventListener("pagehide", gone);
+    gone();
+  });
   const myName = () => L.kind === "grup" ? (P?.name || `Grup ${(P?.slot ?? 0) + 1}`) : P?.name;
   const mine = () => L.kind === "grup" ? L.roster?.[P?.slot] === pid : !!P?.name;
   const win = () => L.flow === "soru" ? [kOf(L.st, L.qi)] : Array.from({ length: L.stages[L.st].n }, (_, i) => kOf(L.st, i));

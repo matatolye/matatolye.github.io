@@ -1,5 +1,5 @@
 // MatAtölye · Doğru mu, Yanlış mı? (kaydırma) oyunu. Öğretmen ifadeleri yazar; sınıf tahtada kartları birlikte çözer.
-import { oyunSekmeleri, tahtaSonucu } from "./yarisma.js";
+import { oyunSekmeleri, tahtaSonucu } from "./game-common.js";
 
 export const KART_MAX = 20;
 export const SURE_SECENEK = [10, 15, 20, 30, 45, 60];

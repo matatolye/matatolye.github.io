@@ -1,7 +1,7 @@
 // MatAtölye · Jeopardy: kurulum ekranı (sütunlar = alt başlık, satırlar = değer, her kare bir soru, gizli kare işareti).
 // Oyunun tahtadaki akışı (kare seçimi, bahis, çark, cevap) sonraki adımda eklenecek.
 import { KONU, SINIFLAR, etiket } from "./konular.js";
-import { oyunSekmeleri, tahtaSonucu } from "./yarisma.js";
+import { oyunSekmeleri, tahtaSonucu } from "./game-common.js";
 
 export const DEGERLER = [100, 200, 300, 400, 500];
 export const CEZA = [0, 10, 20, 25, 50];
