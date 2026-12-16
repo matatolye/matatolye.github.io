@@ -16,7 +16,7 @@ const auth = getAuth(app);
 auth.languageCode = "tr";
 const db = getFirestore(app);
 
-const cache = uid => ({ uid, qs: null, tests: null, comps: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), feedback: shortCache(), tok: null });
+const cache = uid => ({ uid, qs: null, tests: null, comps: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), feedback: shortCache(), users: shortCache(), tok: null });
 let C = cache(null);  // Her oturumun önbelleği ayrı; eski isteğin cevabı yeni oturuma yazılmaz.
 const reset = uid => { C = cache(uid); };
 onAuthStateChanged(auth, u => { if ((u?.uid || null) !== C.uid) reset(u?.uid || null); });
@@ -35,9 +35,15 @@ export const fb = {
   getProfile: async uid => { const s = await getDoc(doc(db, "users", uid)); return s.exists() ? { id: s.id, ...s.data() } : null; },
   createProfile: (uid, data) => setDoc(doc(db, "users", uid), { ...data, status: "pending", role: "teacher", createdAt: serverTimestamp() }),
   updateProfile: (uid, data) => updateDoc(doc(db, "users", uid), data),
-  listUsers: async status => {
-    const q = status ? query(collection(db, "users"), where("status", "==", status)) : query(collection(db, "users"), orderBy("createdAt", "desc"));
-    return (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
+  listUsers: async (force = false) => {
+    const session = C, uid = auth.currentUser?.uid;
+    const authorized = () => !!uid && C === session && session.uid === uid && auth.currentUser?.uid === uid
+      && auth.currentUser?.emailVerified && auth.currentUser?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    if (!authorized()) throw new Error("Yönetici oturumu gerekli.");
+    const load = async () => (await getDocsFromServer(collection(db, "users"))).docs.map(d => ({ id: d.id, ...d.data() }));
+    const rows = await session.users.read(load,force);
+    if (!authorized()) throw new Error("Oturum değişti.");
+    return rows.map(r => ({ ...r }));
   },
   // Soru bankası: küçük resim + bilgiler "questions" altında, büyük resim ayrı "qimg" belgesinde (liste hızlı ve ucuz kalsın diye).
   // Hız için: liste ve görseller oturum boyunca bellekte tutulur; sayfalar arası geçişte yeniden indirilmez.
@@ -230,5 +236,9 @@ export const fb = {
     }
     await deleteDoc(doc(db, "live", code));
   },
-  setStatus: (uid, status) => updateDoc(doc(db, "users", uid), { status, decidedAt: serverTimestamp() })
+  setStatus: async (uid, status) => {
+    const session = C;
+    await updateDoc(doc(db, "users", uid), { status, decidedAt: serverTimestamp() });
+    session.users.invalidate();
+  }
 };
