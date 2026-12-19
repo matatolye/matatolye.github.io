@@ -50,7 +50,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=31',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=32',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -169,7 +169,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./admin.js','./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=31');
+   assert.equal(imports[m[1]],m[1]+'?v=32');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -338,12 +338,12 @@ test('Açılış: aynı kimlik saklama sırası korunur, kullanılmayan popup/re
 });
 test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kutusu ana sayfadan ayrılır, yönetici listesi profille paralel başlar',async()=>{
  const {ADMIN_EMAIL}=await import('../config.js');
- document.body.innerHTML='<header class="top"><nav id="nav"></nav></header><main id="view"><p id="bootStatus">Uygulama hazırlanıyor…</p></main>';
+ document.body.innerHTML='<header class="top"><a class="brand" href="#/">MatAtölye</a><nav id="nav"></nav></header><main id="view"><p id="bootStatus">Uygulama hazırlanıyor…</p></main>';
  history.replaceState(null,'','/#/');
  let authCallback, hashCallback, user={uid:'t',email:'teacher@example.org',emailVerified:true}, releaseProfile, profileCalls=0, adminReads=0;
  const fake={
   user:()=>user, onAuth:cb=>{authCallback=cb;}, syncToken:async()=>{},
-  getProfile:async()=>{profileCalls++;if(user.uid==='admin')return new Promise(r=>releaseProfile=r);return {name:'Öğretmen',status:'approved',school:'Okul'};},
+  getProfile:async()=>{profileCalls++;if(user.uid==='admin')return new Promise(r=>releaseProfile=r);return {name:'İpek Öztürk',status:'approved',school:'<b>Okul</b>'};},
   listUsers:async()=>{adminReads++;return [];}, feedbackList:async()=>[], signOut:async()=>{}
  };
  globalThis.__matAppTestFb=fake;
@@ -355,6 +355,19 @@ test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kut
   await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
   hashCallback();assert.equal(profileCalls,0);assert.match($('#view').textContent,/Oturum açılıyor/);
   authCallback();await until(()=>document.querySelectorAll('.tile').length===4);
+  assert.deepEqual([...document.querySelectorAll('.desk .tile')].map(a=>a.getAttribute('href')),
+    ['#/kes','#/banka','#/test','#/oyunlar']);
+  assert.equal($('.welcome h1').textContent,'Hoş geldin, İpek Öztürk');
+  assert.equal($('.welcome p').textContent,'<b>Okul</b>');
+  assert.equal($('.welcome p b'),null);
+  assert.equal($('.welcome span').textContent,'İÖ');
+  assert.equal($('#nav [aria-current]').getAttribute('href'),'#/');
+  assert.ok(!$('#nav a[href="#/yonetici"]'));
+  const toggle=$('#menuToggle'), expanded=toggle.getAttribute('aria-expanded');
+  toggle.click();
+  assert.notEqual(toggle.getAttribute('aria-expanded'),expanded);
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'),expanded);
   assert.equal($('.tile[href="#/oneri"]'),null);
   assert.ok($('#nav .nav-bottom a[href="#/oneri"]'));
   assert.ok($('#nav .nav-bottom #logout'));
@@ -362,6 +375,9 @@ test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kut
   user={uid:'admin',email:ADMIN_EMAIL,emailVerified:true};
   history.replaceState(null,'','/#/yonetici');authCallback();
   await until(()=>typeof releaseProfile==='function');
+  assert.ok(!document.body.classList.contains('teacher-home'));
+  assert.ok(!$('#menuToggle'));
+  assert.ok($('#nav a[href="#/yonetici"]'));
   assert.equal(adminReads,1);await until(()=>$('#list')?.textContent.includes('Bekleyen başvuru yok'));
   assert.equal($('#nav .nav-bottom a[href="#/oneri"]'),null);
   releaseProfile({name:'Yönetici',status:'approved'});

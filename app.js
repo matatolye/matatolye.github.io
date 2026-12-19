@@ -89,17 +89,31 @@ function statusView(title, text) {
 }
 
 function homeView() {
-  // Sadece yönetici ana sayfasında öğretmen listesini önceden hazırla.
   if (isAdmin()) fb.listUsers().catch(() => {});
+  document.body.classList.add("teacher-home");
+  const name = profile?.name?.trim() || user.email || "";
+  const parts = name.split(/\s+/);
+  const initials = (parts[0].slice(0, 1) + (parts.length > 1 ? parts.at(-1).slice(0, 1) : "")).toLocaleUpperCase("tr-TR");
   const tools = [
-    ["✂️", "Kesme aracı", "PDF'ten soru kes, cevabını işaretle, bankana kaydet.", "#/kes"],
-    ["🗂️", "Soru bankam", "Kestiğin soruları konu ve zorlukla düzenle.", "#/banka"],
-    ["📝", "Test oluşturucu", "A4 test kâğıdı, A/B kitapçık ve cevap anahtarını PDF olarak hazırla.", "#/test"],
-    ["🎮", "Oyunlar", "Yarışma, Jeopardy, eşleştirme, hafıza ve doğru mu yanlış mı oyunları.", "#/oyunlar"]
+    ["kes", "Kesme aracı", "PDF’ten soru kes ve kaydet."],
+    ["banka", "Soru bankam", "Sorularını konuya göre düzenle."],
+    ["test", "Test oluşturucu", "A4 test ve cevap anahtarı hazırla."],
+    ["oyunlar", "Oyunlar", "Sınıf içi etkinlikleri başlat."]
   ];
-  view.innerHTML = shell(`<h1>Hoş geldin, ${E(profile?.name || user.email)}</h1>
-  <p class=mu>${E(profile?.school || "")}</p>
-  <div class=tiles>${tools.map(([i, t, d, href]) => href ? `<a class=tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>` : `<div class="tile soon"><div class=ic>${i}</div><b>${t}</b><p>${d}</p><span class=chip>Yakında</span></div>`).join("")}</div>`, true);
+  view.innerHTML = `<div class="desk">
+    <div class="welcome">
+      <div><h1>Hoş geldin, ${E(name)}</h1><p>${E(profile?.school)}</p></div>
+      <img src="assets/compass.svg" alt="">
+      <span aria-hidden="true">${E(initials)}</span>
+    </div>
+    <div class="desk-grid">${tools.map(([id, title, description]) => `
+      <a class="tile" href="#/${id}">
+        <img src="assets/${id}.webp" alt="">
+        <div><b>${title}</b><p>${description}</p></div>
+        ${icon("arrow")}
+      </a>`).join("")}
+    </div>
+  </div>`;
 }
 
 function oyunlarView() {
@@ -122,14 +136,91 @@ function kvkkView() {
 }
 
 /* ---------- Yönlendirme ---------- */
+const paths = {
+  home: "M3 10 12 2l9 8v11h-6v-7H9v7H3Z",
+  bank: "m12 2 5 3v6l5 3v6l-5 3-5-3-5 3-5-3v-6l5-3V5ZM7 5l5 3 5-3m-5 3v6m-5-3 10 6 5-3m-5 3v6M2 14l5 3 10-6M7 17v6m5-9v6",
+  book: "M12 6Q7 2 2 5v15q5-3 10 1 5-4 10-1V5q-5-3-10 1v15",
+  test: "M9 5H5v17h14V5h-4M9 3h6v4H9ZM8 14l3 3 5-6",
+  games: "M8 6h8q4 0 5 6l1 6q-1 5-6-2H8q-5 7-6 2l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.1m2-2h.1",
+  calendar: "M3 5h18v16H3ZM7 2v5m10-5v5M3 10h18",
+  chat: "M12 3a10 9 0 0 0-8 14l-1 5 6-2a10 9 0 1 0 3-17Z",
+  exit: "M11 3H4v18h7m-1-9h11m-5-5 5 5-5 5",
+  admin: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6",
+  arrow: "M3 12h18m-8-8 8 8-8 8",
+  toggle: "m12 5-7 7 7 7m7-14-7 7 7 7"
+};
+function icon(id) {
+  return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
+}
+
+const mobile = matchMedia("(max-width: 800px)");
+let compact = false;
+function syncMenu(open = false) {
+  const button = $("#menuToggle");
+  if (!button) return;
+  const expanded = mobile.matches ? open : !compact;
+  document.body.classList.toggle("compact", !mobile.matches && compact);
+  document.body.classList.toggle("menu-open", mobile.matches && open);
+  button.setAttribute("aria-expanded", String(expanded));
+  button.setAttribute("aria-label", mobile.matches
+    ? (open ? "Menüyü kapat" : "Menüyü aç")
+    : (compact ? "Menüyü genişlet" : "Menüyü daralt"));
+}
+mobile.addEventListener("change", () => syncMenu());
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && document.body.classList.contains("menu-open")) {
+    syncMenu();
+    $("#menuToggle")?.focus();
+  }
+});
+
 function nav() {
   const n = $("#nav");
-  if (!user || user.isAnonymous) { n.innerHTML = user ? `<a href="#/giris">Öğretmen girişi</a>` : ""; return }
-  n.innerHTML = `${isAdmin() ? `<a href="#/yonetici">Yönetici</a>` : ""}${profile?.status === "approved" ? `<a href="#/">Ana sayfa</a><a href="#/banka">Soru bankam</a><a href="#/konular">Konu dizini</a><a href="#/test">Testlerim</a><a href="#/oyunlar">Oyunlar</a><a href="#/odevler">Ödevler</a>` : ""}<div class="nav-bottom">${profile?.status === "approved" ? '<a class="support-link" href="#/oneri">💬 Öneri / istek</a>' : ""}<span class=me>${E(user.email)}</span><button class="btn sm ghost" id=logout>Çıkış</button></div>`;
-  // Bulunulan sayfanın bağlantısı vurgulanır
-  const h0 = location.hash || "#/";
-  n.querySelectorAll("a").forEach(a => { const k = a.getAttribute("href"); a.classList.toggle("on", k === "#/" ? h0 === "#/" : (h0 === k || h0.startsWith(k + "/"))); });
+  const h = location.hash || "#/";
+  const approved = user?.emailVerified && profile?.status === "approved";
+  // Katılım, ödev çözümü ve oyun tahtalarında öğretmen çalışma alanını açma.
+  const desk = approved && !/^#\/(katil|odev|tahta)(\/|$)/.test(h) && !h.endsWith("/tahta");
+  document.body.classList.toggle("teacher", !!desk);
+  document.body.classList.remove("compact", "menu-open");
+  const brand = document.querySelector(".top .brand");
+  if (brand) {
+    brand.onclick = () => { if (mobile.matches) syncMenu(); };
+    brand.innerHTML = desk
+      ? '<img class="full-logo" src="assets/logo.svg" alt="MatAtölye"><img class="mark" src="assets/mark.svg" alt="MatAtölye">'
+      : '📐 MatAtölye';
+    $("#menuToggle")?.remove();
+    if (desk) {
+      brand.insertAdjacentHTML("afterend", `<button type="button" id="menuToggle" aria-controls="nav">${icon("toggle")}</button>`);
+      $("#menuToggle").onclick = () => {
+        if (!mobile.matches) compact = !compact;
+        syncMenu(!document.body.classList.contains("menu-open"));
+      };
+      syncMenu();
+    }
+  }
+  if (!user || user.isAnonymous) {
+    n.innerHTML = user ? '<a href="#/giris">Öğretmen girişi</a>' : "";
+    return;
+  }
+  function link(route, label, id) {
+    const href = "#/" + route;
+    const active = h === href || (route && h.startsWith(href + "/"));
+    return `<a href="${href}" class="${id === "chat" ? "support-link" : ""}${active ? " on" : ""}"
+      title="${label}" ${active ? 'aria-current="page"' : ""}>${desk ? icon(id) : ""}<span>${label}</span></a>`;
+  }
+  n.innerHTML = `${isAdmin() ? link("yonetici", "Yönetici", "admin") : ""}
+    ${approved ? [
+      link("", "Ana sayfa", "home"), link("banka", "Soru bankam", "bank"),
+      link("konular", "Konu dizini", "book"), link("test", "Testlerim", "test"),
+      link("oyunlar", "Oyunlar", "games"), link("odevler", "Ödevler", "calendar")
+    ].join("") : ""}
+    <div class="nav-bottom">
+      ${approved ? link("oneri", "Öneri / istek", "chat") : ""}
+      <span class="me">${E(user.email)}</span>
+      <button class="btn sm ghost" id="logout" title="Çıkış">${desk ? icon("exit") : ""}<span>Çıkış</span></button>
+    </div>`;
   $("#logout").onclick = logout;
+  n.onclick = e => { if (mobile.matches && e.target.closest("a")) syncMenu(); };
 }
 
 async function route() {
@@ -147,11 +238,11 @@ async function route() {
     } catch (e) { if (current()) target.innerHTML = `<div class="card"><p class="err">${E(msg(e))}</p><button class="btn" id=routeRetry>Yeniden dene</button></div>`; if (current()) $("#routeRetry").onclick = route; }
   }
   const h = location.hash.replace(/^#/, "") || "/";
-  document.body.classList.remove("yz", "tahta");   // yarışma teması yalnızca tahta ve telefon ekranında
+  document.body.classList.remove("yz", "tahta", "teacher-home", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
-  if (h === "/kvkk") return kvkkView();
   user = fb.user();
   if (profUid !== user?.uid) profile = null;
+  if (h === "/kvkk") { nav(); return kvkkView(); }
   // Öğrenciler hesapsız (misafir) katılır
   if (h === "/katil" || h.startsWith("/katil/")) { nav(); return openTool(() => import("./yarisma.js"), "joinView", scope, decodeURIComponent(h.slice(7))); }
   // Ödev (öğrenci): hesapsız, anonim oturumla çözülür
