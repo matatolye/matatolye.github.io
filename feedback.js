@@ -7,7 +7,7 @@ export async function feedbackView(ctx, admin = false) {
     ${admin ? '' : `<form id=feedbackForm><p class=mu>MatAtölye'yi birlikte geliştirelim. Mesajını ve hesap e-postanı sadece yönetici görebilir. Öğrenci adı veya özel bilgi yazma.</p>
       <label>Tür<select name=kind><option value=oneri>Öneri</option><option value=istek>İstek</option><option value=hata>Hata bildirimi</option></select></label>
       <label>Mesajın<textarea name=message rows=5 style="width:100%;margin-top:4px;padding:11px 12px;font:inherit;border:1px solid var(--ln);border-radius:10px;background:#fff;resize:vertical" maxlength=1500 required placeholder="Nasıl geliştirebiliriz?"></textarea></label>
-      <div class=row><button class="btn primary" type=submit>Gönder</button></div></form><h2>Gönderdiğim mesajlar</h2>`}
+      <div class=row><button class="btn primary commit" type=submit>Gönder</button></div></form><h2>Gönderdiğim mesajlar</h2>`}
     <div class=row><button class="btn sm" id=feedbackRefresh>Yenile</button>${admin ? `<label>Durum<select id=feedbackFilter><option value="">Tümü</option>${Object.entries(states).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label>` : ''}</div><div id=feedbackList class=mu>Yükleniyor…</div></div>`;
   const box = $("#feedbackList");
   let rows = [], generation = 0, changing = 0, loading = false;

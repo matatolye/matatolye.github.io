@@ -37,7 +37,7 @@ export async function odevPublishModal(ctx, test) {
     <label>Süre sınırı (dakika, 0 = sınırsız)<input id=os type=number min=0 max=600 value="0"></label>
     <div class=fl>Öğrenci sonucu</div><div class=seg id=og>${Object.entries(GORUNUM).map(([k, t]) => `<button data-g=${k} class="${k === "puan" ? "on" : ""}">${t}</button>`).join("")}</div>
     <label class=row style="margin-top:10px"><input id=ok type=checkbox> Soru sırası her öğrencide karışık olsun</label>
-    <div class=row style="margin-top:14px"><button class="btn primary" id=oy ${ids.length ? "" : "disabled"}>Yayınla</button></div></div>`;
+    <div class=row style="margin-top:14px"><button class="btn primary commit" id=oy ${ids.length ? "" : "disabled"}>Yayınla</button></div></div>`;
   document.body.append(m);
   let gor = "puan";
   const close = () => m.remove();

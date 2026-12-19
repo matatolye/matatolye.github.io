@@ -32,7 +32,7 @@ export async function eslestirmeBuilder(ctx, id) {
     C.pairs = [...view.querySelectorAll("[data-sol]")].map(el => ({ sol: el.value.trim().slice(0, 120), sag: view.querySelector(`[data-sag="${el.dataset.sol}"]`).value.trim().slice(0, 120) }));
   }
   function draw() {
-    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🔗 Eşleştirme kur</h1><div class=row><a class=btn href="#/eslestirme">Oyunlar</a>${cid ? `<a class=btn href="#/eslestirme/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class=btn id=save>💾 Kaydet</button></div></div>
+    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🔗 Eşleştirme kur</h1><div class=row><a class=btn href="#/eslestirme">Oyunlar</a>${cid ? `<a class=btn href="#/eslestirme/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class="btn primary commit" id=save>Kaydet</button></div></div>
       ${oyunSekmeleri("e")}
       <label>Başlık<input id=et value="${E(C.title)}" maxlength=80 placeholder="Örn. Mutlak değer tanımları"></label>
       <label>Her doğru eşleştirme için puan<select id=ep>${PUAN_SECENEK.map(v => `<option value=${v} ${+C.puan === v ? "selected" : ""}>${v} puan</option>`).join("")}</select></label>

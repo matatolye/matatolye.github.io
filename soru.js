@@ -202,7 +202,7 @@ export function kesView(ctx) {
       <div class=fl>Soru türü</div>${turHTML(S.tur, "tur")}
       <div class=fl>${S.tur === "bosluk" ? "Doğru cevap (yazılı)" : "Doğru cevap"}</div>${cevapHTML(S.tur, S.answer, "ans")}
       ${partsHTML()}
-      <div class=acts2><button class="btn primary" id=save>💾 Bankaya kaydet</button><button class="btn ghost" id=cancel>Vazgeç</button></div>
+      <div class=acts2><button class="btn primary commit" id=save>Bankaya kaydet</button><button class="btn ghost" id=cancel>Vazgeç</button></div>
       <div class=prev><img id=pimg alt="kesilen soru"></div>
       <p class="mu sm">Kenarlar otomatik kırpıldı${S.sel.mask ? ", orijinal soru numarası silindi (testte yeniden numaralanacak)" : ""}. Eksik kaldıysa çerçeveyi köşesinden büyüt.</p>
       <div class=fl>Konu <span class="mu sm">· sonraki sorularda da aynı kalır</span></div>
@@ -255,7 +255,7 @@ export function kesView(ctx) {
 /* ====================== SORU BANKAM ====================== */
 export async function bankaView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
-  view.innerHTML = `<div class="card full"><div class=row><h1>🗂️ Soru bankam</h1><span class=row><button class="btn" id=elle>✍️ Elle soru ekle</button><a class="btn primary" href="#/kes">✂️ Yeni soru kes</a></span></div>
+  view.innerHTML = `<div class="card full"><div class=row><h1>🗂️ Soru bankam</h1><span class=row><button class="btn primary" id=elle>＋ Elle soru ekle</button><a class="btn primary" href="#/kes">✂️ Yeni soru kes</a></span></div>
     <div id=bank class=mu>Yükleniyor…</div></div>`;
   let all;
   try { all = await fb.listQuestions(uid); } catch (e) { $("#bank").innerHTML = `<p class=err>${E(msg(e))}</p>`; return; }
@@ -285,7 +285,7 @@ export async function bankaView(ctx) {
         <label>Zorluk<select id=fl><option value="">Tümü</option>${LEVELS.map(([k, t]) => `<option value=${k} ${k === F.level ? "selected" : ""}>${t}</option>`).join("")}</select></label>
         <span class=mu>${list.length} soru</span></div>
       ${nYok ? `<div class="hintbox row"><span>📌 <b>${nYok}</b> sorunun konusu henüz TYMM yapısına göre atanmamış.</span><span class=row><button class="btn sm" id=fyok>${F.yok ? "Tümünü göster" : "Sadece onları göster"}</button>${bulk ? "" : `<button class="btn sm primary" id=bon>Toplu konu ata</button>`}</span></div>` : bulk ? "" : `<div class=row style="justify-content:flex-end"><button class="btn sm" id=bon>☑️ Toplu konu ata</button></div>`}
-      ${bulk ? `<div class=bulkbar><b>${bulk.size} soru seçildi</b> <button class="btn sm" id=ball>Filtrelenenlerin hepsini seç</button>${seciciHTML(K, "b")}<span class=row><button class="btn primary" id=bok ${bulk.size && K.t ? "" : "disabled"}>Seçilenlere uygula</button><button class="btn ghost" id=bx>Vazgeç</button></span></div>` : ""}
+      ${bulk ? `<div class=bulkbar><b>${bulk.size} soru seçildi</b> <button class="btn sm" id=ball>Filtrelenenlerin hepsini seç</button>${seciciHTML(K, "b")}<span class=row><button class="btn primary commit" id=bok ${bulk.size && K.t ? "" : "disabled"}>Seçilenlere uygula</button><button class="btn ghost" id=bx>Vazgeç</button></span></div>` : ""}
       <div class=qgrid>${pg.items.map(q => `<button class="qc ${bulk?.has(q.id) ? "chosen" : ""}" data-id="${E(q.id)}">${bulk ? `<span class=ord>${bulk.has(q.id) ? "✓" : ""}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy>
         <span class=qm><b class="ansb ${q.answer ? "" : "none"}">${q.tur === "bosluk" ? (q.answer ? "✎ " + esc(q.answer) : "?") : E(q.answer || "?")}</b>${q.tur && q.tur !== "coktan" ? `<span class=turb>${TUR[q.tur]}</span>` : ""}${q.kod ? `<span class=gr>${bul(q.kod)?.g || ""}</span>` : ""}<span class=tp title="${E(etiket(q.kod) || q.topic || "")}">${E(q.kod ? etiket(q.kod, true) : q.topic ? q.topic + " (eski)" : "Konusuz")}</span>${q.level ? `<span class="lv ${q.level}">${LV[q.level]}</span>` : ""}</span></button>`).join("")}</div>
       ${pageControls(pg)}${list.length ? "" : `<p class=mu>Bu süzgece uyan soru yok.</p>`}`;
@@ -321,7 +321,7 @@ export async function bankaView(ctx) {
       <div class=fl>Doğru cevap</div><div id=mansw></div>
       <div class=fl>Konu</div><div id=mk>${seciciHTML(st, "m")}</div>
       <div class=fl>Zorluk</div><div class=seg id=mlvl>${LEVELS.map(([k, t]) => `<button data-l=${k} class="${q.level === k ? "on" : ""}">${t}</button>`).join("")}</div>
-      <div class=row style="margin-top:14px"><button class="btn danger" id=mdel>🗑 Sil</button><button class="btn primary" id=msave>Değişiklikleri kaydet</button></div></div>`;
+      <div class=row style="margin-top:14px"><button class="btn danger" id=mdel>🗑 Sil</button><button class="btn primary commit" id=msave>Değişiklikleri kaydet</button></div></div>`;
     document.body.append(m);
     const close = () => m.remove();
     m.onclick = e => { if (e.target === m) close(); };

@@ -203,7 +203,7 @@ export async function compBuilder(ctx, id) {
   C.stages.forEach(s => s.qs = (s.qs || []).filter(x => byId[x]));
   let compId = id === "yeni" ? null : id;
 
-  view.innerHTML = `<div class="card wide yb"><div class=row><h1>🏆 Yarışma kur</h1><div class=row><a class=btn href="#/yarisma">Yarışmalarım</a><button class=btn id=save>💾 Kaydet</button><button class="btn primary" id=live>▶ Canlı başlat</button></div></div><div id=form></div></div>`;
+  view.innerHTML = `<div class="card wide yb"><div class=row><h1>🏆 Yarışma kur</h1><div class=row><a class=btn href="#/yarisma">Yarışmalarım</a><button class="btn primary commit" id=save>Kaydet</button><button class="btn primary" id=live>▶ Canlı başlat</button></div></div><div id=form></div></div>`;
   const seg = (id, opts, val) => `<div class=seg id=${id}>${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(val) ? "on" : ""}">${t}</button>`).join("")}</div>`;
   function draw() {
     const tUnit = C.flow === "soru" ? "sn / soru" : "dk / aşama";

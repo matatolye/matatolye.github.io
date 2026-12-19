@@ -160,15 +160,24 @@ export function drawKey(T, books, k, emit = null) {
 /* ====================== TESTLERİM (liste) ====================== */
 export async function testsView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
-  view.innerHTML = `<div class="card wide"><div class=row><h1>📝 Testlerim</h1><a class="btn primary" href="#/test/yeni">＋ Yeni test</a></div><div id=tl class=mu>Yükleniyor…</div></div>`;
-  let list; try { list = await fb.listTests(uid); } catch (e) { $("#tl").innerHTML = `<p class=err>${E(msg(e))}</p>`; return; }
+  view.innerHTML = `<div class="card wide"><div class=row><h1>Testlerim</h1><a class="btn primary" href="#/test/yeni">＋ Yeni test</a></div><div id=tl class=mu>Yükleniyor…</div></div>`;
+  const panel = $("#tl");
+  let list;
+  try {
+    list = await fb.listTests(uid);
+  } catch (e) {
+    panel.innerHTML = `<div class="notice err" role="alert"><span>${E(msg(e))}</span>
+      <button class="retry" type="button">Tekrar dene</button></div>`;
+    panel.querySelector(".retry").onclick = () => testsView(ctx);
+    return;
+  }
   const draw = () => {
-    if (!list.length) { $("#tl").innerHTML = `<div class="drop mu">Henüz kayıtlı testin yok. <a href="#/test/yeni">Yeni test</a> oluştur.</div>`; return; }
-    $("#tl").innerHTML = `<div class=tw><table><tr><th>Test</th><th>Soru</th><th>Son değişiklik</th><th></th></tr>${list.map(t => `<tr><td><a href="#/test/${E(t.id)}"><b>${E(t.title || t.exam || "Adsız test")}</b></a><br><span class="mu sm">${E(t.school || "")}</span></td><td>${(t.qs || []).length}</td>
+    if (!list.length) { panel.innerHTML = `<div class="drop mu">Henüz kayıtlı testin yok. <a href="#/test/yeni">Yeni test</a> oluştur.</div>`; return; }
+    panel.innerHTML = `<div class=tw><table><tr><th>Test</th><th>Soru</th><th>Son değişiklik</th><th></th></tr>${list.map(t => `<tr><td><a href="#/test/${E(t.id)}"><b>${E(t.title || t.exam || "Adsız test")}</b></a><br><span class="mu sm">${E(t.school || "")}</span></td><td>${(t.qs || []).length}</td>
       <td>${t.updatedAt?.seconds ? new Date(t.updatedAt.seconds * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
       <td class=acts><a class="btn sm" href="#/test/${E(t.id)}">Aç</a><button class="btn sm" data-odev="${E(t.id)}">📝 Ödev</button><button class="btn sm danger" data-del="${E(t.id)}">Sil</button></td></tr>`).join("")}</table></div>`;
-    $("#tl").querySelectorAll("[data-odev]").forEach(b => b.onclick = () => run(b, () => odevPublishModal(ctx, list.find(t => t.id === b.dataset.odev))));
-    $("#tl").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (!confirm("Bu test silinsin mi? (Bankadaki sorular silinmez.)")) return; run(b, async () => { await fb.deleteTest(uid, b.dataset.del); list = list.filter(t => t.id !== b.dataset.del); toast("Test silindi."); draw(); }); });
+    panel.querySelectorAll("[data-odev]").forEach(b => b.onclick = () => run(b, () => odevPublishModal(ctx, list.find(t => t.id === b.dataset.odev))));
+    panel.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (!confirm("Bu test silinsin mi? (Bankadaki sorular silinmez.)")) return; run(b, async () => { await fb.deleteTest(uid, b.dataset.del); list = list.filter(t => t.id !== b.dataset.del); toast("Test silindi."); draw(); }); });
   };
   draw();
 }
@@ -193,7 +202,7 @@ export async function builderView(ctx, id) {
   let tab = T.qs.length ? "sira" : "sec", pv = "A";
 
   view.innerHTML = `<div class="card full tb">
-    <div class=row><h1>📝 Test oluşturucu</h1><div class=row><a class=btn href="#/test">Testlerim</a><button class="btn primary" id=save>💾 Kaydet</button></div></div>
+    <div class=row><h1>Test oluşturucu</h1><div class=row><a class=btn href="#/test">Testlerim</a><button class="btn primary commit" id=save>Kaydet</button></div></div>
     <div class=tbwrap>
       <section class=tbleft>
         <div class=tabs><button class=tab data-t=sec>1 · Soru seç</button><button class=tab data-t=sira>2 · Sırala <span id=cnt class=pill></span></button><button class=tab data-t=ayar>3 · Kâğıt</button></div>
@@ -201,7 +210,7 @@ export async function builderView(ctx, id) {
       </section>
       <section class=tbright>
         <div class="row pvbar"><div class=seg id=pvseg></div>
-          <div class=row><button class="btn" id=dlkey>🔑 Cevap anahtarı PDF</button><button class="btn primary" id=dl>⬇️ Test PDF</button></div></div>
+          <div class=row><button class="btn" id=dlkey>Cevap anahtarı PDF</button><button class="btn primary" id=dl>Test PDF</button></div></div>
         <div id=pv class=pvpages></div>
       </section>
     </div></div>`;
@@ -237,7 +246,7 @@ export async function builderView(ctx, id) {
   }
 
   /* ---------- sekmeler ---------- */
-  function setTab(t) { tab = t; document.querySelectorAll(".tbleft .tab").forEach(b => b.classList.toggle("on", b.dataset.t === t)); ({ sec: paneSec, sira: paneSira, ayar: paneAyar })[t](); }
+  function setTab(t) { tab = t; document.querySelectorAll(".tbleft .tab").forEach(b => { b.classList.toggle("on", b.dataset.t === t); b.setAttribute("aria-pressed", String(b.dataset.t === t)); }); ({ sec: paneSec, sira: paneSira, ayar: paneAyar })[t](); }
   document.querySelectorAll(".tbleft .tab").forEach(b => b.onclick = () => setTab(b.dataset.t));
   const changed = () => { dirty = true; $("#cnt").textContent = T.qs.length || ""; schedule(); };
 
@@ -344,18 +353,18 @@ export async function builderView(ctx, id) {
   const K = 200 / 25.4; // 200 dpi
   const toJpeg = cv => { const s = cv.toDataURL("image/jpeg", 0.9); cv.width = 0; return Uint8Array.from(atob(s.split(",")[1]), ch => ch.charCodeAt(0)); };
   $("#dl").onclick = () => run($("#dl"), async () => {
-    if (!T.qs.length) return toast("Önce teste soru ekle.", "err");
+    if (!T.qs.length) return toast("Önce teste soru ekle.", "warn");
     const settings = { ...T, qs: [...T.qs] }, lists = books();
     await ensure(settings.qs, true, true);
     const empty = settings.qs.filter(id => !imgs(byId[id]));
     if (empty.length) throw new Error(`${empty.length} sorunun görseli bulunamadı. Boş sayfa oluşmaması için PDF oluşturulmadı. Bağlantıyı kontrol edip yeniden dene.`);
-    const miss = settings.qs.filter(id => !full[id]).length; if (miss) toast(`${miss} sorunun büyük görseli yüklenemedi, küçük hâli kullanıldı.`, "err");
+    const miss = settings.qs.filter(id => !full[id]).length; if (miss) toast(`${miss} sorunun büyük görseli yüklenemedi, küçük hâli kullanıldı.`, "warn");
     const out = [];
     for (const [name, list] of lists) { const L = layout(settings, list); L.count = list.length; for (let i = 0; i < L.pages.length; i++) { out.push(toJpeg(drawPage(settings, L, i, name, imgs, K))); await new Promise(r => setTimeout(r)); } }
     download(makePdf(out.map(j => ({ jpeg: j, w: Math.round(PW * K), h: Math.round(PH * K) })), PW, PH), fname(settings.exam || settings.lesson || "test") + ".pdf");
   });
   $("#dlkey").onclick = () => run($("#dlkey"), async () => {
-    if (!T.qs.length) return toast("Önce teste soru ekle.", "err");
+    if (!T.qs.length) return toast("Önce teste soru ekle.", "warn");
     const pages = [];
     drawKey(T, books().map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), K, cv => { pages.push({w: cv.width, h: cv.height, jpeg: toJpeg(cv)}); });
     download(makePdf(pages, PW, PH), fname(T.exam || T.lesson || "test") + " - cevap anahtarı.pdf");

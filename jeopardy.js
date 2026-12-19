@@ -47,7 +47,7 @@ export async function jeopardyBuilder(ctx, id) {
   }
 
   function draw() {
-    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🎯 Jeopardy kur</h1><div class=row><a class=btn href="#/jeopardy">Oyunlar</a>${cid ? `<a class=btn href="#/jeopardy/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class=btn id=save>💾 Kaydet</button></div></div>
+    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🎯 Jeopardy kur</h1><div class=row><a class=btn href="#/jeopardy">Oyunlar</a>${cid ? `<a class=btn href="#/jeopardy/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class="btn primary commit" id=save>Kaydet</button></div></div>
       ${oyunSekmeleri("j")}
       <label>Başlık<input id=jt value="${E(C.title)}" maxlength=80 placeholder="Örn. 9-A Mutlak Değer Jeopardy"></label>
       <div class=row><label>Yanlış cevap cezası<select id=jc>${CEZA.map(v => `<option value=${v} ${+C.ceza === v ? "selected" : ""}>${v ? "Kare puanının %" + v + "'i" : "Ceza yok"}</option>`).join("")}</select></label>
