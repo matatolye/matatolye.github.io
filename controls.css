@@ -1,0 +1,211 @@
+/* v33 • Öğretmen araçları ve bu ekranların açılır pencereleri.
+   Ana sayfa kartları, gezinme menüsü ve öğrenci/tahta görünümleri ayrıdır. */
+body.teacher {
+  --line: #9ea7b5;
+  --muted: #49566c;
+  --danger: #ad211e;
+  --focus: #155bc5;
+}
+body.teacher:not(.teacher-home) { background: #f4efe6 }
+.teacher :is(main,.modal,.toast) {
+  font-family: var(--desk-font);
+  --ac: var(--ink);
+  --tx: var(--ink);
+  --mu: var(--muted);
+  --no: var(--danger);
+}
+.teacher :is(.card,.mbox) {
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #0e1a3314;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px #49382612, 0 1px 3px #49382610;
+  overflow-wrap: anywhere;
+}
+.teacher :is(.card,.mbox) :is(h1,h2,h3) {
+  font-family: var(--headline);
+  color: var(--ink);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+.teacher .modal { background: #0e1a3375; z-index: 20 }
+.teacher .mbox { padding: clamp(16px, 2vw, 26px); max-height: 94dvh }
+.teacher :is(main,.modal) .btn {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--ink);
+  background: white;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: center;
+  line-height: 1.25;
+  font-weight: 700;
+  box-shadow: none;
+  cursor: pointer;
+}
+.teacher :is(main,.modal) a.btn { display: inline-flex; align-items: center; justify-content: center }
+.teacher :is(main,.modal) .btn:is(.primary,.sel,.qadd,.create) {
+  background: var(--ink);
+  color: white;
+  filter: none;
+}
+.teacher :is(main,.modal) .btn.commit {
+  background: var(--sun);
+  border-color: var(--sun);
+  color: var(--ink);
+}
+.teacher :is(main,.modal) .btn.danger { background: white; border-color: currentColor; color: var(--danger) }
+.teacher :is(main,.modal) .btn:is(.commit,.danger[data-del],.danger[data-delete],.danger[data-remove])::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: .4em;
+  vertical-align: -.12em;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m2 10 5 5L18 4' stroke='%230e1a33' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+}
+.teacher :is(main,.modal) .btn.danger:is([data-del],[data-delete],[data-remove])::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 5h16M7 5V2h6v3M4 5l1 13h10l1-13M8 8v7m4-7v7' stroke='%23ad211e' stroke-width='1.6' fill='none'/%3E%3C/svg%3E");
+}
+.teacher :is(main,.modal) .btn:is(.commit,.danger):disabled::before { content: none }
+.teacher :is(main,.modal) :is(.btn,.seg button,.tab):disabled {
+  color: #505b6d;
+  background: #e4e7eb;
+  border-color: transparent;
+  opacity: 1;
+  cursor: not-allowed;
+}
+.teacher :is(main,.modal) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]), select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-color: white;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: max(1em, 16px);
+}
+.teacher :is(main,.modal) :is(input,select,textarea):focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-color: var(--focus);
+}
+.teacher :is(main,.modal) input { accent-color: var(--ink) }
+.teacher label.check { min-height: 44px; align-items: center; cursor: pointer }
+.teacher label.check input { width: 21px; height: 21px; margin: 0; flex-shrink: 0 }
+.teacher :is(.tabs,.seg) { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100% }
+.teacher .tabs { border-bottom: 1px solid #d5dbe3 }
+.teacher .tabs .tab {
+  min-height: 44px;
+  padding: 9px 10px;
+  color: var(--muted);
+  background: transparent;
+  border-bottom: 4px solid transparent;
+  border-radius: 0;
+}
+.teacher .tabs .tab.on { color: var(--ink); border-color: var(--sun); font-weight: 700 }
+.teacher .seg { border: none; border-radius: 0; overflow: visible }
+.teacher .seg button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  background: white;
+}
+.teacher .seg button.on { color: white; background: var(--ink); border-color: var(--ink) }
+.teacher .tabs .tab, .teacher .seg button { flex: 1 0 auto; max-width: 100% }
+.teacher :is(.tbwrap,.two,.two2,.kwrap,.row) > * { min-width: 0 }
+.teacher .two2 { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.teacher .row { max-width: 100% }
+.teacher .row > .btn { min-width: 44px }
+.teacher .tbwrap { gap: 22px }
+.teacher .pvbar .row { gap: 8px }
+@media (max-width: 1120px) {
+  .teacher .tbwrap { grid-template-columns: minmax(0,1fr) }
+}
+@media (max-width: 600px) {
+  .teacher .card { padding: 16px }
+  .teacher .two2 { grid-template-columns: minmax(0,1fr) }
+  .teacher .tabs .tab { font-size: 15px; padding-inline: 4px }
+  .teacher .seg button { padding-inline: 8px }
+  .teacher .card .row { gap: 8px }
+  .teacher .pvbar .row { width: 100% }
+  .teacher .pvbar .btn { flex: 1 1 auto }
+}
+.teacher :is(.toast,.notice) {
+  --signal: #197132;
+  --symbol: "✓";
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #d5dbe3;
+  border-left: 5px solid var(--signal);
+  border-radius: 11px;
+  font-weight: 600;
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+}
+.teacher :is(.toast,.notice).err { --signal: var(--danger); --symbol: "!" }
+.teacher :is(.toast,.notice).warn { --signal: #995700; --symbol: "!" }
+.teacher :is(.toast,.notice)::before {
+  content: var(--symbol);
+  display: grid;
+  place-items: center;
+  color: var(--signal);
+  border: 2px solid;
+  border-radius: 50%;
+  font: bold 16px/1 system-ui,sans-serif;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.teacher :is(.toast,.notice).warn::before {
+  content: "⚠︎";
+  border: none;
+  font-size: 24px;
+}
+.teacher .toast {
+  z-index: 30;
+  width: max-content;
+  max-width: min(92vw,540px);
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  box-shadow: 0 6px 22px #0e1a332b;
+  pointer-events: none;
+}
+.teacher .notice { flex-wrap: wrap; margin-block: 12px }
+.teacher .notice .retry {
+  margin-left: auto;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  min-height: 44px;
+  border: 0;
+  cursor: pointer;
+}
+
+.teacher .mbox label textarea {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  resize: vertical;
+}
+@media (max-width: 720px) {
+  .teacher #tl tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto 6.5rem;
+    border-bottom: 1px solid var(--ln);
+    padding-block: 8px;
+  }
+  .teacher #tl :is(th,td) { padding: 4px; border: 0; overflow-wrap: anywhere }
+  .teacher #tl .acts { grid-column: 1/-1; display: flex; flex-wrap: wrap; white-space: normal }
+  .teacher #tl .acts .btn { flex: 1 1 auto }
+}

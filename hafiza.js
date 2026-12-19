@@ -31,7 +31,7 @@ export async function hafizaBuilder(ctx, id) {
     C.pairs = [...view.querySelectorAll("[data-hsol]")].map(el => ({ sol: el.value.trim().slice(0, 60), sag: view.querySelector(`[data-hsag="${el.dataset.hsol}"]`).value.trim().slice(0, 60) }));
   }
   function draw() {
-    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🧠 Hafıza kur</h1><div class=row><a class=btn href="#/hafiza">Oyunlar</a>${cid ? `<a class=btn href="#/hafiza/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class=btn id=save>💾 Kaydet</button></div></div>
+    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🧠 Hafıza kur</h1><div class=row><a class=btn href="#/hafiza">Oyunlar</a>${cid ? `<a class=btn href="#/hafiza/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class="btn primary commit" id=save>Kaydet</button></div></div>
       ${oyunSekmeleri("h")}
       <label>Başlık<input id=ht value="${E(C.title)}" maxlength=80 placeholder="Örn. Asal sayılar hafıza"></label>
       <label>Her eşleşme için puan<select id=hp>${PUAN_SECENEK.map(v => `<option value=${v} ${+C.puan === v ? "selected" : ""}>${v} puan</option>`).join("")}</select></label>

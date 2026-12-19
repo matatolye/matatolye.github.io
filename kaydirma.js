@@ -41,7 +41,7 @@ export async function kaydirmaBuilder(ctx, id) {
     });
   }
   function draw() {
-    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🃏 Doğru mu, Yanlış mı? kur</h1><div class=row><a class=btn href="#/kaydirma">Oyunlar</a>${cid ? `<a class=btn href="#/kaydirma/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class=btn id=save>💾 Kaydet</button></div></div>
+    view.innerHTML = `<div class="card wide yb"><div class=row><h1>🃏 Doğru mu, Yanlış mı? kur</h1><div class=row><a class=btn href="#/kaydirma">Oyunlar</a>${cid ? `<a class=btn href="#/kaydirma/${cid}/tahta">▶ Tahtada aç</a>` : ""}<button class="btn primary commit" id=save>Kaydet</button></div></div>
       ${oyunSekmeleri("k")}
       <label>Başlık<input id=kt value="${E(C.title)}" maxlength=80 placeholder="Örn. Kesir işlemleri doğru-yanlış"></label>
       <label>Her doğru cevap için puan<select id=kp>${PUAN_SECENEK.map(v => `<option value=${v} ${+C.puan === v ? "selected" : ""}>${v} puan</option>`).join("")}</select></label>

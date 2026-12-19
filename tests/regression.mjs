@@ -32,7 +32,7 @@ window.HTMLCanvasElement.prototype.toDataURL=function(...args){return native(thi
 globalThis.Image=class {
  set src(v){this.canvas=createCanvas(100,100);queueMicrotask(()=>v==='bad'?this.onerror?.():this.onload?.());}
 };
-const {layout,drawPage,drawKey,builderView}=await import('../test.js');
+const {layout,drawPage,drawKey,builderView,testsView}=await import('../test.js');
 const {makePdf}=await import('../pdfyaz.js');
 const {deadline,waitFor,odevOgrenciView}=await import('../odev.js');
 const {encode,thumb}=await import('../pdfmotor.js');
@@ -45,12 +45,22 @@ function context(fb){document.body.innerHTML='<main id="view"></main>';window.lo
  return {ctx:{view:$('#view'),$,E,toast:()=>{},run:async(_,fn)=>{try{await fn()}catch(e){errors.push(e.message)}},fb,uid:'t',msg:e=>e.message,profile:{}},errors};
 }
 
+test('Test listesi yüklenemezse hata metni güvenle gösterilir ve tekrar denenebilir',async()=>{
+ let calls=0;
+ const {ctx}=context({listTests:async()=>{if(++calls===1)throw Error('<b>Bağlantı hatası</b>');return [];}});
+ await testsView(ctx);
+ assert.equal($('.notice.err[role="alert"] span').textContent,'<b>Bağlantı hatası</b>');
+ $('.retry').click();
+ await until(()=>$('#tl .drop'));
+ assert.equal(calls,2);
+});
+
 test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>{
  const html=readFileSync('index.html','utf8');
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=32',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=33',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -169,7 +179,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./admin.js','./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=32');
+   assert.equal(imports[m[1]],m[1]+'?v=33');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }

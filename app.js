@@ -25,7 +25,15 @@ const ERR = {
   "permission-denied": "Bu işlem için yetkin yok."
 };
 const msg = e => ERR[e?.code] || ("Bir sorun oluştu: " + (e?.message || e));
-function toast(t, kind = "ok") { document.querySelectorAll(".toast").forEach(x => x.remove()); const d = document.createElement("div"); d.className = "toast " + kind; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 4200) }
+function toast(t, kind = "ok") {
+  document.querySelectorAll(".toast").forEach(x => x.remove());
+  const d = document.createElement("div");
+  d.className = "toast " + kind;
+  d.setAttribute("role", kind === "err" ? "alert" : "status");
+  d.textContent = t;
+  document.body.append(d);
+  setTimeout(() => d.remove(), kind === "ok" ? 4200 : 6500);
+}
 async function run(btn, fn) {
   if (busy) return; busy = true; const old = btn?.textContent; if (btn) { btn.disabled = true; btn.textContent = "Lütfen bekle…" }
   try { await fn() } catch (e) { toast(msg(e), "err"); console.error(e) } finally { busy = false; if (btn) { btn.disabled = false; btn.textContent = old } }
