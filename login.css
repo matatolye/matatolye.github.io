@@ -1,4 +1,4 @@
-/* v34 · Yalnızca öğretmen girişi ve şifre sıfırlama */
+/* Öğretmen girişi, kayıt ve hesap doğrulama */
 body.login {
   --ink: #0e1a33;
   --gold: #f2b705;
@@ -115,3 +115,35 @@ body.login {
 @media (max-width: 720px) {
   .register-grid { grid-template-columns: minmax(0,1fr) }
 }
+
+.account-step .login-fields { padding: clamp(22px, 4vw, 52px) }
+.account-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 0;
+  margin: 0 0 26px;
+  list-style: none;
+  color: #526078;
+  font-size: 15px;
+  font-weight: 700;
+}
+.account-progress li { display: flex; align-items: center; gap: 7px }
+.account-progress span {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #edf0f4;
+}
+.account-progress [aria-current] { color: var(--ink) }
+.account-progress [aria-current] span { background: var(--gold) }
+.account-progress li:first-child:not([aria-current]) span { color: white; background: var(--ink) }
+.account-step h1 { margin-bottom: 16px; text-wrap: balance }
+.account-step p { margin: 0 0 14px; overflow-wrap: anywhere }
+.account-step .step-note { color: #49566c; font-size: 16px; margin-bottom: 22px }
+.account-step .btn { display: block; width: 100%; min-height: 46px; margin-top: 10px; border-color: var(--ink); color: var(--ink) }
+.account-step .btn.primary { background: var(--gold); border-color: var(--gold); box-shadow: none }
+.account-step .btn.ghost { border-color: transparent; background: transparent }
