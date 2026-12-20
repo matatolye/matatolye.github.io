@@ -181,12 +181,72 @@ function statusView(title, text) {
   $("#out").onclick = logout;
 }
 
+function initialsFor(name) {
+  const parts = name.trim().split(/\s+/);
+  return (parts[0].slice(0, 1) + (parts.length > 1 ? parts.at(-1).slice(0, 1) : "")).toLocaleUpperCase("tr-TR");
+}
+
+function profileView() {
+  const { uid, email } = user;
+  const fields = [["name","Ad soyad",60],["school","Okul",100],["branch","Branş",40]];
+  view.innerHTML = `<section class="desk my-profile">
+    <h1>Profilim</h1>
+    <div class="profile-summary">
+      <span aria-hidden="true">${E(initialsFor(profile.name || email))}</span>
+      <div><h2>${E(profile.name)}</h2><p>${E(profile.school)}</p></div>
+      <img src="assets/compass.svg" alt="">
+    </div>
+    <form class="card" id="details">
+      <h2>Kişisel bilgiler</h2>
+      <div class="profile-fields">${fields.map(([key,label,max]) =>
+        `<label>${label}<input name="${key}" maxlength="${max}" value="${E(profile[key])}" required></label>`).join("")}</div>
+      <div class="profile-actions">
+        <button type="reset" class="btn">Vazgeç</button>
+        <button class="btn primary commit" id="saveProfile">Kaydet</button>
+      </div>
+    </form>
+    <section class="card">
+      <h2>Hesap ve güvenlik</h2>
+      <div class="profile-security">
+        <div><b>E-posta adresi</b><p>${E(email)}</p></div>
+        <span>✓ Doğrulandı</span>
+      </div>
+      <div class="profile-security">
+        <div><b>Şifre</b><p>Şifreni değiştirmek için e-postana bir bağlantı gönder.</p></div>
+        <button class="btn" id="resetLink">Bağlantı gönder</button>
+      </div>
+    </section>
+  </section>`;
+  const form = $("#details"), reset = $("#resetLink");
+  form.onsubmit = e => {
+    e.preventDefault();
+    const data = {};
+    for (const [key,label] of fields) {
+      const input = form.elements.namedItem(key);
+      data[key] = input.value.trim();
+      if (!data[key]) { input.focus(); return toast(label + " alanını doldur.", "err"); }
+    }
+    run($("#saveProfile"), async () => {
+      await fb.updateProfile(uid, data);
+      if (profUid !== uid || user?.uid !== uid) return;
+      Object.assign(profile, data);
+      if (form.isConnected) {
+        profileView();
+        toast("Profilin güncellendi.");
+      }
+    });
+  };
+  reset.onclick = () => run(reset, async () => {
+    await fb.resetPw(email);
+    if (reset.isConnected) toast("Şifre değiştirme bağlantısı e-postana gönderildi.");
+  });
+}
+
 function homeView() {
   if (isAdmin()) fb.listUsers().catch(() => {});
   document.body.classList.add("teacher-home");
   const name = profile?.name?.trim() || user.email || "";
-  const parts = name.split(/\s+/);
-  const initials = (parts[0].slice(0, 1) + (parts.length > 1 ? parts.at(-1).slice(0, 1) : "")).toLocaleUpperCase("tr-TR");
+  const initials = initialsFor(name);
   const tools = [
     ["kes", "Kesme aracı", "PDF’ten soru kes ve kaydet."],
     ["banka", "Soru bankam", "Sorularını konuya göre düzenle."],
@@ -197,7 +257,7 @@ function homeView() {
     <div class="welcome">
       <div><h1>Hoş geldin, ${E(name)}</h1><p>${E(profile?.school)}</p></div>
       <img src="assets/compass.svg" alt="">
-      <span aria-hidden="true">${E(initials)}</span>
+      <a class="avatar" href="#/profil" aria-label="Profilim" title="Profilim">${E(initials)}</a>
     </div>
     <div class="desk-grid">${tools.map(([id, title, description]) => `
       <a class="tile" href="#/${id}">
@@ -247,6 +307,7 @@ const paths = {
   test: "M9 5H5v17h14V5h-4M9 3h6v4H9ZM8 14l3 3 5-6",
   games: "M8 6h8q4 0 5 6l1 6q-1 5-6-2H8q-5 7-6 2l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.1m2-2h.1",
   calendar: "M3 5h18v16H3ZM7 2v5m10-5v5M3 10h18",
+  profile: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a8 6 0 0 1 16 0v2Z",
   chat: "M12 3a10 9 0 0 0-8 14l-1 5 6-2a10 9 0 1 0 3-17Z",
   exit: "M11 3H4v18h7m-1-9h11m-5-5 5 5-5 5",
   admin: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6",
@@ -319,6 +380,7 @@ function nav() {
       link("oyunlar", "Oyunlar", "games"), link("odevler", "Ödevler", "calendar")
     ].join("") : ""}
     <div class="nav-bottom">
+      ${desk ? link("profil", "Profilim", "profile") : ""}
       ${approved ? link("oneri", "Öneri / istek", "chat") : ""}
       <span class="me">${E(user.email)}</span>
       <button class="btn sm ghost" id="logout" title="Çıkış">${desk ? icon("exit") : ""}<span>Çıkış</span></button>
@@ -329,6 +391,7 @@ function nav() {
 
 async function route() {
   if (!authReady) return;
+  compact = !!location.hash && location.hash !== "#/";
   const generation = ++routeGeneration;
   const target = view.cloneNode(false);
   view.replaceWith(target); view = target;
@@ -387,6 +450,7 @@ async function route() {
   if (profile.status === "rejected") return statusView("Başvuru onaylanmadı", "Kaydın şu an için onaylanmadı. Bir yanlışlık olduğunu düşünüyorsan yöneticiyle iletişime geç.");
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
   const ctx = { ...scope, uid: user.uid, profile };
+  if (h === "/profil" && profile.status === "approved") return profileView();
   if (h === "/oneri") return openTool(() => import("./feedback.js"), "feedbackView", ctx);
   if (h === "/kes") return openTool(() => import("./soru.js"), "kesView", ctx);
   if (h === "/banka") return openTool(() => import("./soru.js"), "bankaView", ctx);
