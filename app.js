@@ -42,13 +42,15 @@ async function run(btn, fn) {
 /* ---------- Ekranlar ---------- */
 const shell = (inner, wide) => `<div class="card ${wide ? "wide" : ""}">${inner}</div>`;
 
+const loginArt = `<div class="login-art">
+      <img class="login-logo" src="assets/logo.svg" alt="MatAtölye">
+      <div class="login-figure" aria-hidden="true"><img src="assets/test.webp" alt=""></div>
+    </div>`;
+
 function loginView() {
   document.body.classList.add("login");
   view.innerHTML = `<section class="login-panel" aria-labelledby="login-title">
-    <div class="login-art">
-      <img class="login-logo" src="assets/logo.svg" alt="MatAtölye">
-      <div class="login-figure" aria-hidden="true"><img src="assets/test.webp" alt=""></div>
-    </div>
+    ${loginArt}
     <div class="login-fields">
       <h1 id="login-title">Öğretmen girişi</h1>
       <p id="reset-note" hidden>Şifre sıfırlama bağlantısı için hesabına kayıtlı e-posta adresini yaz.</p>
@@ -103,18 +105,27 @@ function loginView() {
 }
 
 function registerView() {
-  view.innerHTML = shell(`<h1>Öğretmen kaydı</h1>
-  <p class=mu>Kaydın yönetici tarafından onaylandıktan sonra tüm araçları kullanabilirsin.</p>
-  <form id=f>
-   <label>Ad soyad<input name=name required maxlength=60 autocomplete=name></label>
-   <label>Okul<input name=school required maxlength=100></label>
-   <label>Branş<input name=branch required maxlength=40 value="Matematik"></label>
-   <label>E-posta<input name=email type=email required autocomplete=email></label>
-   <label>Şifre (en az 8 karakter)<input name=pw type=password minlength=8 required autocomplete=new-password></label>
-   <label>Şifre (tekrar)<input name=pw2 type=password minlength=8 required autocomplete=new-password></label>
-   <label class=check><input type=checkbox name=kvkk required> <span><a href="#/kvkk" target=_blank>Aydınlatma metnini</a> okudum; ad, okul, branş ve e-posta bilgilerimin hesabımı yönetmek için saklanmasını kabul ediyorum.</span></label>
-   <button class="btn primary" id=go>Kayıt ol</button>
-  </form><p><a href="#/giris">Zaten hesabın var mı? Giriş yap</a></p>`);
+  document.body.classList.add("login");
+  view.innerHTML = `<section class="login-panel registration" aria-labelledby="register-title">
+    ${loginArt}
+    <div class="login-fields">
+      <h1 id="register-title">Öğretmen kaydı</h1>
+      <p class="register-note">E-posta adresini doğruladıktan ve yönetici kaydını onayladıktan sonra tüm araçları kullanabilirsin.</p>
+      <form id="f">
+        <div class="register-grid">
+          <label>Ad soyad<input name=name required maxlength=60 autocomplete=name></label>
+          <label>Okul<input name=school required maxlength=100 autocomplete=organization></label>
+          <label>Branş<input name=branch required maxlength=40 value="Matematik"></label>
+          <label>E-posta adresi<input name=email type=email required autocomplete=email></label>
+          <label>Şifre <span>(en az 8 karakter)</span><input name=pw type=password minlength=8 required autocomplete=new-password></label>
+          <label>Şifre tekrarı<input name=pw2 type=password minlength=8 required autocomplete=new-password></label>
+        </div>
+        <label class=check><input type=checkbox name=kvkk required> <span><a href="#/kvkk" target=_blank rel=noopener>Aydınlatma metnini</a> okudum; ad, okul, branş ve e-posta bilgilerimin hesabımı yönetmek için saklanmasını kabul ediyorum.</span></label>
+        <button class="btn primary" id=go>Kayıt ol</button>
+      </form>
+      <p id="signup-link">Zaten hesabın var mı? <a href="#/giris">Giriş yap</a></p>
+    </div>
+  </section>`;
   $("#f").onsubmit = e => { e.preventDefault(); const f = new FormData(e.target);
     if (f.get("pw") !== f.get("pw2")) return toast("Şifreler aynı değil.", "err");
     const data = { name: String(f.get("name")).trim(), school: String(f.get("school")).trim(), branch: String(f.get("branch")).trim(), kvkk: true };
