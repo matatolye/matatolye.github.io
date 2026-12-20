@@ -224,3 +224,13 @@
   .desk .tile p { font-size: 15px }
   .welcome img { display: block }
 }
+
+/* Oyun seçimi, ana sayfadaki kartları kullanır. */
+.teacher-games main { padding: clamp(16px, 2.3vw, 40px) }
+.games h1 {
+  font: 700 clamp(30px, 5cqw, 48px)/1.15 var(--headline);
+  letter-spacing: -.035em;
+  margin: 0 0 clamp(18px, 3cqw, 30px);
+}
+.games .desk-grid { grid-auto-rows: 1fr }
+.games .tile b { text-wrap: balance }

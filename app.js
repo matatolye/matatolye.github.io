@@ -174,15 +174,26 @@ function homeView() {
 }
 
 function oyunlarView() {
-  const oyunlar = [
-    ["🏆", "Yarışma", "Grup ya da bireysel, QR ile katılımlı canlı sınıf yarışması.", "#/yarisma"],
-    ["🎯", "Jeopardy", "Kategoriler ve puan değerli kareler; tahtada gruplar sırayla açar.", "#/jeopardy"],
-    ["🔗", "Eşleştirme", "Terim-tanım ya da işlem-sonuç çiftlerini sırayla eşleştirin.", "#/eslestirme"],
-    ["🧠", "Hafıza", "Kartları açıp aynı çiftleri bulun, eşleşen çift puan kazandırır.", "#/hafiza"],
-    ["🃏", "Doğru mu, Yanlış mı?", "İfadeleri sınıfla birlikte çözün; süre, oy ve açıklama ile.", "#/kaydirma"]
+  document.body.classList.add("teacher-games");
+  const games = [
+    ["yarisma", "Yarışma", "QR kodla canlı yarışma başlat."],
+    ["jeopardy", "Jeopardy", "Kategori ve puan seçin."],
+    ["eslestirme", "Eşleştirme", "İşlemi sonucuyla eşleştirin."],
+    ["hafiza", "Hafıza", "Aynı kartları bulun."],
+    ["kaydirma", "Doğru mu, Yanlış mı?", "Süre bitmeden oy verin."]
   ];
-  view.innerHTML = shell(`<div class=oyun-tiles>${oyunlar.map(([i, t, d, href]) => `<a class=oyun-tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>`).join("")}</div>`, true);
+  view.innerHTML = `<section class="desk games" aria-labelledby="games-title">
+    <h1 id="games-title">Oyunlar</h1>
+    <div class="desk-grid">${games.map(([id, title, description]) => `
+      <a class="tile oyun-tile" href="#/${id}">
+        <img src="assets/${id === "yarisma" ? "oyunlar.webp" : id + ".svg"}" alt="">
+        <div><b>${title}</b><p>${description}</p></div>
+        ${icon("arrow")}
+      </a>`).join("")}
+    </div>
+  </section>`;
 }
+
 
 function kvkkView() {
   view.innerHTML = shell(`<h1>Aydınlatma metni (taslak)</h1>
@@ -295,7 +306,7 @@ async function route() {
     } catch (e) { if (current()) target.innerHTML = `<div class="card"><p class="err">${E(msg(e))}</p><button class="btn" id=routeRetry>Yeniden dene</button></div>`; if (current()) $("#routeRetry").onclick = route; }
   }
   const h = location.hash.replace(/^#/, "") || "/";
-  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
+  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "teacher-games", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
   user = fb.user();
   if (profUid !== user?.uid) profile = null;
