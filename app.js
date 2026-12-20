@@ -43,14 +43,63 @@ async function run(btn, fn) {
 const shell = (inner, wide) => `<div class="card ${wide ? "wide" : ""}">${inner}</div>`;
 
 function loginView() {
-  view.innerHTML = shell(`<h1>Giriş yap</h1>
-  <form id=f><label>E-posta<input name=email type=email autocomplete=email required></label>
-  <label>Şifre<input name=pw type=password autocomplete=current-password required></label>
-  <button class="btn primary" id=go>Giriş yap</button></form>
-  <p class=row><a href="#/kayit">Hesabın yok mu? Kayıt ol</a><a href="#" id=forgot>Şifremi unuttum</a></p>`);
-  $("#f").onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); run($("#go"), () => fb.signIn(String(f.get("email")).trim(), f.get("pw"))) };
-  $("#forgot").onclick = e => { e.preventDefault(); const em = $("[name=email]").value.trim(); if (!em) return toast("Önce e-posta adresini yaz.", "err");
-    run(null, async () => { await fb.resetPw(em); toast("Şifre sıfırlama bağlantısı e-postana gönderildi.") }) };
+  document.body.classList.add("login");
+  view.innerHTML = `<section class="login-panel" aria-labelledby="login-title">
+    <div class="login-art">
+      <img class="login-logo" src="assets/logo.svg" alt="MatAtölye">
+      <div class="login-figure" aria-hidden="true"><img src="assets/test.webp" alt=""></div>
+    </div>
+    <div class="login-fields">
+      <h1 id="login-title">Öğretmen girişi</h1>
+      <p id="reset-note" hidden>Şifre sıfırlama bağlantısı için hesabına kayıtlı e-posta adresini yaz.</p>
+      <form id="f">
+        <label for="login-email">E-posta adresi</label>
+        <input id="login-email" name="email" type="email" autocomplete="username" placeholder="ornek@okul.edu.tr" required>
+        <div id="password-field">
+          <label for="login-password">Şifre</label>
+          <div class="password-box">
+            <input id="login-password" name="pw" type="password" autocomplete="current-password" required>
+            <button type="button" id="reveal" aria-label="Şifreyi göster" aria-pressed="false">
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/>
+              </svg>
+            </button>
+          </div>
+          <button type="button" id="forgot">Şifremi unuttum</button>
+        </div>
+        <button class="btn primary" id="go">Giriş yap</button>
+      </form>
+      <button type="button" id="back-login" hidden>← Girişe dön</button>
+      <p id="signup-link">Hesabın yok mu? <a href="#/kayit">Kayıt ol</a></p>
+    </div>
+  </section>`;
+  const email = $("#login-email"), pw = $("#login-password"), reveal = $("#reveal"), go = $("#go");
+  function showPassword(visible) {
+    pw.type = visible ? "text" : "password";
+    reveal.setAttribute("aria-pressed", String(visible));
+  }
+  function resetMode(active) {
+    if (busy) return;
+    showPassword(false);
+    pw.value = "";
+    pw.disabled = $("#password-field").hidden = $("#signup-link").hidden = active;
+    $("#back-login").hidden = $("#reset-note").hidden = !active;
+    $("#login-title").textContent = active ? "Şifremi unuttum" : "Öğretmen girişi";
+    go.textContent = active ? "Bağlantı gönder" : "Giriş yap";
+    email.focus();
+  }
+  reveal.onclick = () => showPassword(pw.type === "password");
+  $("#forgot").onclick = () => resetMode(true);
+  $("#back-login").onclick = () => resetMode(false);
+  $("#f").onsubmit = e => {
+    e.preventDefault();
+    const address = email.value.trim();
+    if (!pw.disabled) return run(go, () => fb.signIn(address, pw.value));
+    run(go, async () => {
+      await fb.resetPw(address);
+      toast("Bu adres kayıtlıysa şifre sıfırlama bağlantısı e-postana gönderildi.");
+    });
+  };
 }
 
 function registerView() {
@@ -246,7 +295,7 @@ async function route() {
     } catch (e) { if (current()) target.innerHTML = `<div class="card"><p class="err">${E(msg(e))}</p><button class="btn" id=routeRetry>Yeniden dene</button></div>`; if (current()) $("#routeRetry").onclick = route; }
   }
   const h = location.hash.replace(/^#/, "") || "/";
-  document.body.classList.remove("yz", "tahta", "teacher-home", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
+  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
   user = fb.user();
   if (profUid !== user?.uid) profile = null;

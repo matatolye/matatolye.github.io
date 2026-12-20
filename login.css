@@ -1,0 +1,97 @@
+/* v34 · Yalnızca öğretmen girişi ve şifre sıfırlama */
+body.login {
+  --ink: #0e1a33;
+  --gold: #f2b705;
+  background: #f4efe6;
+  color: var(--ink);
+  font-family: "Hanken Grotesk Variable", system-ui, sans-serif;
+}
+.login .top { display: none }
+.login main {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(16px, 4vw, 56px);
+}
+.login-panel {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  width: min(100%, 930px);
+  min-width: 0;
+  min-height: 548px;
+  overflow: hidden;
+  background: white;
+  border-radius: 25px;
+  box-shadow: 0 16px 54px #49382616, 0 2px 6px #4938260d;
+}
+.login-art {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  padding: 40px 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 60%, #223f6a, var(--ink) 74%);
+}
+.login-logo { width: min(69%, 238px) }
+.login-figure {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  background: linear-gradient(#ffffff0b 1px, transparent 1px), linear-gradient(90deg,#ffffff0b 1px,transparent 1px);
+  background-size: 32px 32px;
+  background-position: center;
+  mask-image: linear-gradient(transparent, black 14%, black 86%, transparent);
+}
+.login-figure::before, .login-figure::after {
+  content: "";
+  position: absolute;
+  width: 78%;
+  aspect-ratio: 1;
+  border: 1px solid #c9daf445;
+  border-radius: 50%;
+}
+.login-figure::after { width: 88%; aspect-ratio: 2; transform: rotate(-30deg); border-color: #f2b7058c }
+.login-figure img { position: relative; z-index: 1; width: 64%; filter: drop-shadow(0 16px 13px #030b1d80) }
+.login-fields { align-self: center; min-width: 0; padding: 44px clamp(30px, 5vw, 70px) }
+.login h1 { font: 650 clamp(29px, 3.4vw, 39px)/1.2 "Fraunces Variable", Georgia, serif; letter-spacing: -.035em; margin-bottom: 28px }
+.login label { margin: 18px 0 6px; font-weight: 700; font-size: 16px }
+.login input { margin: 0; border: 1px solid #9ea7b5; min-height: 50px; color: inherit; min-width: 0 }
+.login input:focus { outline: 2px solid #155bc5; outline-offset: 1px }
+.login button[type=button], .login #signup-link a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+.login button[type=button]:hover { text-decoration: underline }
+.login .password-box { position: relative }
+.login #login-password { padding-right: 50px }
+.login #reveal { position: absolute; right: 3px; top: 3px; width: 44px; color: #49566c }
+.login #reveal[aria-pressed=false] .slash { display: none }
+.login #forgot { display: flex; margin-left: auto }
+.login #go { background: var(--gold); color: var(--ink); border: none; min-height: 50px; margin-top: 14px }
+.login #go:hover { filter: brightness(1.04) }
+.login #signup-link, .login #back-login { width: 100%; text-align: center; margin: 22px 0 0 }
+.login #signup-link, .login #reset-note { color: #49566c; font-size: 16px }
+.login .toast { width: max-content; text-align: center }
+@media (max-width: 720px) {
+  .login-panel { grid-template-columns: 100%; min-height: 0; max-width: 460px; border-radius: 19px }
+  .login-art { display: block; padding: 12px; text-align: center; background: var(--ink) }
+  .login-logo { width: 168px; vertical-align: middle }
+  .login-figure { display: none }
+  .login-fields { padding: 28px clamp(18px, 6vw, 36px) 20px }
+  .login h1 { margin-bottom: 18px }
+  .login #signup-link { margin-top: 14px }
+}
