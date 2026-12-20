@@ -1,5 +1,5 @@
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
-import {doc,setDoc,getDoc,updateDoc,deleteDoc,collection,getDocs,serverTimestamp,setLogLevel,query,where} from 'firebase/firestore';
+import {writeBatch,doc,setDoc,getDoc,updateDoc,deleteDoc,collection,getDocs,serverTimestamp,setLogLevel,query,where} from 'firebase/firestore';
 import {readFileSync} from 'node:fs';
 setLogLevel('silent');
 const env = await initializeTestEnvironment({projectId:'demo-mat',firestore:{
@@ -134,4 +134,25 @@ try {
   await check(true,updateDoc(A('feedback/f'),{status:'done'}));
   await check(true,deleteDoc(A('feedback/f')));
 
+  const session='dosya/ABCDEFGHJKLMNPQRSTUV';
+  const meta={owner:'t',open:true,createdAt:serverTimestamp(),expiresAt:future};
+  await check(false,setDoc(S(session),meta));
+  await check(false,setDoc(T(session),{...meta,expiresAt:new Date(now+3600000)}));
+  await check(true,setDoc(T(session),meta));
+  await check(true,getDoc(S(session)));
+  await check(false,getDocs(collection(student,'dosya')));
+  const part={fid:'f_test',sender:'s',data:'YWJj',idx:0};
+  const chunk=session+'/chunks/f_test_0';
+  await check(false,setDoc(S(chunk),part));
+  const upload=writeBatch(student);
+  upload.set(S(chunk),part);
+  upload.set(S(session+'/files/f_test'),{sender:'s',name:'test.txt',note:'',size:3,type:'text/plain',chunks:1,createdAt:serverTimestamp()});
+  await check(true,upload.commit());
+  await check(false,getDoc(S(chunk)));
+  await check(true,getDoc(T(chunk)));
+  await check(false,updateDoc(S(session),{open:false}));
+  await check(true,updateDoc(T(session),{open:false}));
+  await check(false,updateDoc(T(session),{open:true}));
+  await check(false,setDoc(S(session+'/files/f_closed'),{sender:'s',name:'test.txt',note:'',size:3,type:'text/plain',chunks:1,createdAt:serverTimestamp()}));
+  await check(true,deleteDoc(T(chunk)));
 } finally {await env.cleanup();}

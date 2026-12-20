@@ -186,5 +186,58 @@ service cloud.firestore {
         allow delete: if isOwner();
       }
     }
+
+    // ---------- QR ile Dosya Al: dosya/{code} (geçici aktarım) ----------
+    // Öğretmen oturum açar; telefon anonim oturumla QR koddan parça halinde dosya gönderir (en fazla ~5 MB).
+    match /dosya/{code} {
+      function ses() { return get(/databases/$(database)/documents/dosya/$(code)).data; }
+      function owner() { return signedIn() && ses().owner == request.auth.uid && isApproved(); }
+      function canUpload() {
+        return signedIn() && ses().open == true && request.time <= ses().expiresAt;
+      }
+      allow get: if signedIn() && code.matches('[A-Z2-9]{20}');
+      allow create: if isApproved() && code.matches('[A-Z2-9]{20}')
+        && request.resource.data.keys().hasOnly(['owner','open','createdAt','expiresAt'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.open == true
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(31, 'm');
+      allow update: if owner() && request.resource.data.open == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open']);
+      allow delete: if owner();
+
+      match /files/{fid} {
+        allow read: if owner();
+        allow create: if canUpload() && fid.matches('f_[a-z0-9_]{1,60}')
+          && request.resource.data.keys().hasOnly(['sender','name','size','type','chunks','note','createdAt'])
+          && request.resource.data.sender == request.auth.uid
+          && okText(request.resource.data.name, 160)
+          && request.resource.data.type is string && request.resource.data.type.size() <= 120
+          && request.resource.data.size is int && request.resource.data.size > 0 && request.resource.data.size <= 5242880
+          && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 12
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200
+          && request.resource.data.createdAt == request.time;
+        allow delete: if owner();
+      }
+
+      match /chunks/{cid} {
+        allow read: if owner();
+        function validPart(d) {
+          let file = getAfter(/databases/$(database)/documents/dosya/$(code)/files/$(d.fid)).data;
+          return file.sender == request.auth.uid && file.createdAt == request.time
+            && d.idx < file.chunks && cid == d.fid + '_' + string(d.idx);
+        }
+        allow create: if canUpload()
+          && request.resource.data.keys().hasOnly(['sender','fid','idx','data'])
+          && validPart(request.resource.data)
+          && request.resource.data.sender == request.auth.uid
+          && request.resource.data.fid is string && request.resource.data.fid.size() <= 64
+          && request.resource.data.idx is int && request.resource.data.idx >= 0 && request.resource.data.idx < 12
+          && request.resource.data.data is string && request.resource.data.data.size() <= 750000;
+        allow delete: if owner();
+      }
+    }
   }
 }

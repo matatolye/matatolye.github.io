@@ -2,6 +2,7 @@
 import { fb } from "./fb.js";
 import { adminView } from "./admin.js";
 import { ADMIN_EMAIL, SITE_NAME } from "./config.js";
+let classroomTools;
 
 const $ = s => document.querySelector(s);
 const E = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -272,22 +273,40 @@ function homeView() {
 function oyunlarView() {
   document.body.classList.add("teacher-games");
   const games = [
-    ["yarisma", "Yarışma", "QR kodla canlı yarışma başlat."],
-    ["jeopardy", "Jeopardy", "Kategori ve puan seçin."],
-    ["eslestirme", "Eşleştirme", "İşlemi sonucuyla eşleştirin."],
-    ["hafiza", "Hafıza", "Aynı kartları bulun."],
-    ["kaydirma", "Doğru mu, Yanlış mı?", "Süre bitmeden oy verin."]
+    ["yarisma", "Yarışma", "QR kodla canlı yarışma başlat.", "assets/oyunlar.webp"],
+    ["jeopardy", "Jeopardy", "Kategori ve puan seçin.", "assets/jeopardy.svg"],
+    ["eslestirme", "Eşleştirme", "İşlemi sonucuyla eşleştirin.", "assets/eslestirme.svg"],
+    ["hafiza", "Hafıza", "Aynı kartları bulun.", "assets/hafiza.svg"],
+    ["kaydirma", "Doğru mu, Yanlış mı?", "Süre bitmeden oy verin.", "assets/kaydirma.svg"],
+    ["carkifelek", "Çarkıfelek", "Rastgele öğrenci ve soru seçin.", "assets/compass.svg"],
+    ["milyoner", "Kim Milyoner?", "Ödül merdiveni ve 3 joker.", "assets/oyunlar.webp"],
+    ["cikis", "Çıkış Bileti", "Ders sonu 3–5 soruluk kontrol.", "assets/test.webp"]
   ];
   view.innerHTML = `<section class="desk games" aria-labelledby="games-title">
     <h1 id="games-title">Oyunlar</h1>
-    <div class="desk-grid">${games.map(([id, title, description]) => `
-      <a class="tile oyun-tile" href="#/${id}">
-        <img src="assets/${id === "yarisma" ? "oyunlar.webp" : id + ".svg"}" alt="">
+    <div class="gm-hub-bar">
+      <input type="search" class="gm-hub-search" id="gamesSearch" placeholder="Oyun ara… (örn. çark, milyoner, hafıza)" aria-label="Oyun ara">
+      <div class="gm-hub-shortcuts">
+        <a class="btn sm" href="#/siniflar">Sınıflar & Gruplar</a>
+        <a class="btn sm" href="#/hata-defteri">Hata Defteri</a>
+        <a class="btn sm primary" href="#/dosya-al">QR Dosya Al</a>
+      </div>
+    </div>
+    <div class="desk-grid" id="gamesGrid">${games.map(([id, title, description, img]) => `
+      <a class="tile oyun-tile" href="#/${id}" data-search="${E((title + " " + description).toLocaleLowerCase("tr-TR"))}">
+        <img src="${img}" alt="">
         <div><b>${title}</b><p>${description}</p></div>
         ${icon("arrow")}
       </a>`).join("")}
     </div>
   </section>`;
+  const s = $("#gamesSearch");
+  if (s) s.oninput = () => {
+    const q = s.value.trim().toLocaleLowerCase("tr-TR");
+    view.querySelectorAll("#gamesGrid .oyun-tile").forEach(el => {
+      el.hidden = !!q && !el.dataset.search.includes(q);
+    });
+  };
 }
 
 
@@ -311,6 +330,7 @@ const paths = {
   chat: "M12 3a10 9 0 0 0-8 14l-1 5 6-2a10 9 0 1 0 3-17Z",
   exit: "M11 3H4v18h7m-1-9h11m-5-5 5 5-5 5",
   admin: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6",
+  upload: "M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
   arrow: "M3 12h18m-8-8 8 8-8 8",
   toggle: "m12 5-7 7 7 7m7-14-7 7 7 7"
 };
@@ -344,7 +364,7 @@ function nav() {
   const h = location.hash || "#/";
   const approved = user?.emailVerified && profile?.status === "approved";
   // Katılım, ödev çözümü ve oyun tahtalarında öğretmen çalışma alanını açma.
-  const desk = approved && !/^#\/(katil|odev|tahta)(\/|$)/.test(h) && !h.endsWith("/tahta");
+  const desk = approved && !/^#\/(katil|dosya|odev|tahta)(\/|$)/.test(h) && !h.endsWith("/tahta");
   document.body.classList.toggle("teacher", !!desk);
   document.body.classList.remove("compact", "menu-open");
   const brand = document.querySelector(".top .brand");
@@ -377,7 +397,8 @@ function nav() {
     ${approved ? [
       link("", "Ana sayfa", "home"), link("banka", "Soru bankam", "bank"),
       link("konular", "Konu dizini", "book"), link("test", "Testlerim", "test"),
-      link("oyunlar", "Oyunlar", "games"), link("odevler", "Ödevler", "calendar")
+      link("oyunlar", "Oyunlar", "games"), link("odevler", "Ödevler", "calendar"),
+      link("dosya-al", "Dosya Al", "upload")
     ].join("") : ""}
     <div class="nav-bottom">
       ${desk ? link("profil", "Profilim", "profile") : ""}
@@ -407,14 +428,17 @@ async function route() {
   const h = location.hash.replace(/^#/, "") || "/";
   document.body.classList.remove("jp-live", "login", "yz", "tahta", "teacher-home", "teacher-games", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
-  const gameScreen = /^\/(oyunlar|jeopardy|eslestirme|hafiza|kaydirma|yarisma|tahta|katil)(\/|$)/.test(h);
+  const gameScreen = /^\/(siniflar|hata-defteri|dosya-al|dosya|carkifelek|milyoner|cikis|oyunlar|jeopardy|eslestirme|hafiza|kaydirma|yarisma|tahta|katil)(\/|$)/.test(h);
   document.body.classList.toggle("game-screen", gameScreen);
   document.querySelectorAll("link.game-style").forEach(link => { link.media = gameScreen ? "all" : "not all"; });
+  classroomTools?.setClassroomToolsVisible(false);
   user = fb.user();
   if (profUid !== user?.uid) profile = null;
   if (h === "/kvkk") { nav(); return kvkkView(); }
   // Öğrenciler hesapsız (misafir) katılır
   if (h === "/katil" || h.startsWith("/katil/")) { nav(); return openTool(() => import("./yarisma.js"), "joinView", scope, decodeURIComponent(h.slice(7))); }
+  // QR ile telefonda dosya gönderme: hesapsız anonim oturumla çalışır
+  if (h.startsWith("/dosya/")) { nav(); return openTool(() => import("./dosya-al.js"), "dosyaGonderView", scope, decodeURIComponent(h.slice(7))); }
   // Ödev (öğrenci): hesapsız, anonim oturumla çözülür
   if (h.startsWith("/odev/")) { nav(); if (!fb.user()) { view.innerHTML = '<div class="card"><p class=mu>Yükleniyor…</p></div>'; fb.anon().catch(e => toast(msg(e), "err")); return; } return openTool(() => import("./odev.js"), "odevOgrenciView", scope, decodeURIComponent(h.slice(6))); }
   if (user?.isAnonymous) { if (h === "/kayit") return registerView(); profile = null; nav(); return loginView(); }
@@ -454,7 +478,30 @@ async function route() {
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
   const ctx = { ...scope, uid: user.uid, profile };
   if (h === "/profil" && profile.status === "approved") return profileView();
+  if (profile.status === "approved") {
+    try {
+      classroomTools ||= await import("./araclar.js");
+      if (!current()) return;
+      classroomTools.mountClassroomTools(user.uid);
+      classroomTools.setClassroomToolsVisible(true);
+    } catch (e) {
+      if (!current()) return;
+      toast("Ders araçları yüklenemedi.", "err");
+    }
+  }
   if (h === "/oneri") return openTool(() => import("./feedback.js"), "feedbackView", ctx);
+  if (h === "/dosya-al") return openTool(() => import("./dosya-al.js"), "dosyaAlView", ctx);
+  if (h === "/siniflar") return openTool(() => import("./sinif.js"), "siniflarView", ctx);
+  if (h === "/hata-defteri") return openTool(() => import("./sinif.js"), "hataDefteriView", ctx);
+  if (h === "/carkifelek") return openTool(() => import("./carkifelek.js"), "carkifelekView", ctx);
+  if (h.startsWith("/carkifelek/") && h.endsWith("/tahta")) return openTool(() => import("./carkifelek.js"), "carkifelekTahta", ctx, decodeURIComponent(h.slice(12, -6)));
+  if (h.startsWith("/carkifelek/")) return openTool(() => import("./carkifelek.js"), "carkifelekBuilder", ctx, decodeURIComponent(h.slice(12)));
+  if (h === "/milyoner") return openTool(() => import("./milyoner.js"), "milyonerView", ctx);
+  if (h.startsWith("/milyoner/") && h.endsWith("/tahta")) return openTool(() => import("./milyoner.js"), "milyonerTahta", ctx, decodeURIComponent(h.slice(10, -6)));
+  if (h.startsWith("/milyoner/")) return openTool(() => import("./milyoner.js"), "milyonerBuilder", ctx, decodeURIComponent(h.slice(10)));
+  if (h === "/cikis") return openTool(() => import("./cikis.js"), "cikisView", ctx);
+  if (h.startsWith("/cikis/") && h.endsWith("/tahta")) return openTool(() => import("./cikis.js"), "cikisTahta", ctx, decodeURIComponent(h.slice(7, -6)));
+  if (h.startsWith("/cikis/")) return openTool(() => import("./cikis.js"), "cikisBuilder", ctx, decodeURIComponent(h.slice(7)));
   if (h === "/kes") return openTool(() => import("./soru.js"), "kesView", ctx);
   if (h === "/banka") return openTool(() => import("./soru.js"), "bankaView", ctx);
   if (h === "/konular") return openTool(() => import("./soru.js"), "dizinView", ctx);

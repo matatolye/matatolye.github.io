@@ -8,7 +8,7 @@ import {
   signOut, sendEmailVerification, sendPasswordResetEmail, reload, signInAnonymously
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, collection, query, where, getDocs, getDocsFromServer, limit, serverTimestamp, orderBy, writeBatch, deleteDoc, onSnapshot
+  getFirestore, initializeFirestore, doc, getDoc, getDocFromServer, setDoc, updateDoc, collection, query, where, getDocs, getDocsFromServer, limit, serverTimestamp, orderBy, writeBatch, deleteDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
@@ -17,7 +17,13 @@ const auth = initializeAuth(app, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence]
 });
 auth.languageCode = "tr";
-const db = getFirestore(app);
+// MEB/FATİH gibi katı okul ağları ve vekil sunucularda WebChannel takılmasını önlemek için long polling otomatik algılansın.
+let db;
+try {
+  db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+} catch {
+  db = getFirestore(app);
+}
 
 const cache = uid => ({ uid, qs: null, tests: null, comps: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), feedback: shortCache(), users: shortCache(), tok: null });
 let C = cache(null);  // Her oturumun önbelleği ayrı; eski isteğin cevabı yeni oturuma yazılmaz.
@@ -246,6 +252,70 @@ export const fb = {
       for (let i = 0; i < ds.length; i += 400) { const b = writeBatch(db); ds.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
     }
     await deleteDoc(doc(db, "live", code));
+  },
+  // ---------- QR ile Dosya Al: dosya/{code} ----------
+  createDosyaSession: (code, uid, ttlMs = 30 * 60 * 1000) => setDoc(doc(db, "dosya", code), {
+    owner: uid,
+    open: true,
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + ttlMs)
+  }),
+  getDosyaSession: async code => {
+    const s = await getDocFromServer(doc(db, "dosya", code));
+    return s.exists() ? { id: s.id, ...s.data() } : null;
+  },
+  watchDosyaSession: (code, cb, err) => onSnapshot(doc(db, "dosya", code), s => cb(s.exists() ? { id: s.id, ...s.data() } : null), err),
+  watchDosyaFiles: (code, cb, err) => onSnapshot(query(collection(db, "dosya", code, "files"), orderBy("createdAt", "desc")), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err),
+  sendDosyaFile: async (code, meta, chunks, senderUid, onProgress) => {
+    const batch = writeBatch(db);
+    const fid = "f_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+    for (let i = 0; i < chunks.length; i++) {
+      batch.set(doc(db, "dosya", code, "chunks", `${fid}_${i}`), {
+        sender: senderUid,
+        fid,
+        idx: i,
+        data: chunks[i]
+      });
+      if (onProgress) onProgress(i + 1, chunks.length);
+    }
+    batch.set(doc(db, "dosya", code, "files", fid), {
+      sender: senderUid,
+      name: meta.name,
+      type: meta.type || "application/octet-stream",
+      size: meta.size,
+      chunks: chunks.length,
+      note: (meta.note || "").slice(0, 200),
+      createdAt: serverTimestamp()
+    });
+    await batch.commit();
+    return fid;
+  },
+  getDosyaChunks: async (code, fid, count) => {
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      const s = await getDocFromServer(doc(db, "dosya", code, "chunks", `${fid}_${i}`));
+      if (!s.exists()) throw new Error("Dosya parçası eksik.");
+      out.push(s.data().data);
+    }
+    return out;
+  },
+  deleteDosyaFile: async (code, fid, count) => {
+    const b = writeBatch(db);
+    for (let i = 0; i < count; i++) b.delete(doc(db, "dosya", code, "chunks", `${fid}_${i}`));
+    b.delete(doc(db, "dosya", code, "files", fid));
+    await b.commit();
+  },
+  deleteDosyaSession: async code => {
+    await updateDoc(doc(db, "dosya", code), {open:false});
+    for (const sub of ["chunks", "files"]) {
+      const ds = (await getDocsFromServer(collection(db, "dosya", code, sub))).docs;
+      for (let i = 0; i < ds.length; i += 200) {
+        const b = writeBatch(db);
+        ds.slice(i, i + 200).forEach(d => b.delete(d.ref));
+        await b.commit();
+      }
+    }
+    await deleteDoc(doc(db, "dosya", code));
   },
   setStatus: async (uid, status) => {
     const session = C;
