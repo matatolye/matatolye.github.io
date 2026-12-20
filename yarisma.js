@@ -1,7 +1,18 @@
 // MatAtölye · 4. adım: yarışma modu (kurulum, tahta, öğrenci/grup telefonu)
 import { mapLimit, presencePolicy, canHeartbeat, onDetach } from "./perf.js";
-import { oyunSekmeleri, tahtaSonucu } from "./game-common.js";
+import { oyunSekmeleri, tahtaSonucu, confirmGameDialog, openGameModal } from "./game-common.js";
 export { oyunSekmeleri, tahtaSonucu };
+const copyText = async (txt, toast, okMsg) => {
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(txt);
+    else {
+      const ta = document.createElement("textarea");
+      ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    }
+    toast(okMsg);
+  } catch { toast("Kopyalanamadı, metni seçip kopyalayabilirsin.", "err"); }
+};
 import { QR } from "./qr.js";
 import { makePdf } from "./pdfyaz.js";
 import { manuelForm, soruEkleSecimi } from "./manuel.js";
@@ -44,6 +55,8 @@ const SFX = {
   join() { tone(880, 0, .1, "sine", .15); tone(1320, .1, .15, "sine", .15); },
   gong() { [[82, .5], [123, .42], [165, .3], [247, .22], [331, .14]].forEach(([f, v]) => tone(f, 0, 5, "sine", v)); tone(55, 0, 2.8, "triangle", .35); tone(1800, 0, .08, "square", .04); },
   first() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .1, .22, "square", .14)); tone(1568, .42, .6, "triangle", .28); },
+  opt() { tone(520, 0, .055, "triangle", .14, 620); },
+  lock() { tone(360, 0, .06, "triangle", .18, 720); tone(660, .05, .09, "sine", .16); },
   spin() { let t = 0, d = .03; while (t < 4.05) { tone(1700, t, .03, "square", .05); d *= 1.075; t += d; } },
   w: [() => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .09, .25, "triangle", .28)); },
     () => { [1319, 1568, 2093].forEach((f, i) => tone(f, i * .16, .9, "sine", .22)); },
@@ -151,37 +164,97 @@ function reportPdf(d, title) {
 
 export async function compsView(ctx) {
   const { view, $, E, toast, run, fb, uid, msg } = ctx;
-  view.innerHTML = `<div class="card wide"><div class=row><h1>🎮 Oyunlar</h1><a class="btn primary" href="#/yarisma/yeni">＋ Yeni yarışma</a></div>${oyunSekmeleri("y")}<div id=cl class=mu>Yükleniyor…</div><div id=rl></div></div>`;
-  let list; try { list = (await fb.listComps(uid)).filter(c => !c.tip); } catch (e) { $("#cl").innerHTML = `<p class=err>${E(msg(e))}</p>`; return; }
+  view.innerHTML = `<div class="jp-workspace">
+    <div class="jp-page-head">
+      <div>
+        <a class="jp-back-link" href="#/oyunlar" style="margin-bottom:6px">← Oyunlar</a>
+        <h1>Yarışma</h1>
+        <p class="jp-page-sub">QR kodla telefonlardan veya gruplarla canlı bilgi yarışması başlat.</p>
+      </div>
+      <a class="btn primary" href="#/yarisma/yeni">＋ Yeni yarışma</a>
+    </div>
+    <div id="cl" class="mu" style="margin-top:16px">Yükleniyor…</div>
+    <div id="rl"></div>
+  </div>`;
+  let list; try { list = (await fb.listComps(uid)).filter(c => !c.tip); } catch (e) { $("#cl").innerHTML = `<p class="err">${E(msg(e))}</p>`; return; }
   const draw = () => {
-    if (!list.length) { $("#cl").innerHTML = `<div class="drop mu">Henüz yarışma kurmadın. <a href="#/yarisma/yeni">Yeni yarışma</a> oluştur; sorularını bankandan seç.</div>`; return; }
-    $("#cl").innerHTML = `<div class=tw><table><tr><th>Yarışma</th><th>Tür</th><th>Soru</th><th></th></tr>${list.map(c => `<tr><td><a href="#/yarisma/${E(c.id)}"><b>${E(c.title || "Adsız yarışma")}</b></a>${c.liveCode ? `<br><span class="st approved">● Canlı: ${E(c.liveCode)}</span>` : ""}</td>
-      <td class=sm>${c.kind === "birey" ? "Bireysel" : `${c.groups} grup`} · ${c.flow === "soru" ? "soru soru" : "aşama aşama"}</td><td>${(c.stages || []).reduce((t, s) => t + (s.qs || []).length, 0)}</td>
-      <td class=acts>${c.liveCode ? `<a class="btn sm primary" href="#/tahta/${E(c.liveCode)}">Tahtaya dön</a>` : `<a class="btn sm" href="#/yarisma/${E(c.id)}">Aç</a>`}<button class="btn sm danger" data-del="${E(c.id)}">Sil</button></td></tr>`).join("")}</table></div>`;
-    $("#cl").querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (!confirm("Bu yarışma silinsin mi? (Bankadaki sorular silinmez.)")) return; run(b, async () => { await fb.deleteComp(uid, b.dataset.del); list = list.filter(c => c.id !== b.dataset.del); toast("Silindi."); draw(); }); });
+    if (!list.length) {
+      $("#cl").innerHTML = `<div class="jp-empty">
+        <img class="jp-empty-art" src="assets/oyunlar.webp" alt="">
+        <h2>Henüz yarışma yok</h2>
+        <p>Soru bankandan aşamalı veya soru soru canlı yarışma oluşturup QR kodla başlat.</p>
+        <a class="btn primary" href="#/yarisma/yeni">İlk yarışmanı kur</a>
+      </div>`;
+      return;
+    }
+    $("#cl").innerHTML = `<div class="jp-list-grid">${list.map(c => {
+      const qCount = (c.stages || []).reduce((t, s) => t + (s.qs || []).length, 0);
+      const kindText = c.kind === "birey" ? "Bireysel" : `${c.groups} grup`;
+      const flowText = c.flow === "soru" ? "Soru soru" : "Aşama aşama";
+      return `<article class="jp-game-card">
+        <div class="gm-comp-card-preview" aria-hidden="true">
+          <strong>${qCount} soru</strong>
+          <span>${E(kindText)} · ${E(flowText)}</span>
+        </div>
+        <div class="jp-card-body">
+          <h2 class="jp-card-title">${E(c.title || "Adsız yarışma")}</h2>
+          <div class="jp-meta">${c.liveCode ? `<span class="gm-live-note">Canlı kod: ${E(c.liveCode)}</span>` : `${(c.stages || []).length} aşama · ${E(kindText)}`}</div>
+          <div class="jp-card-actions">
+            ${c.liveCode
+              ? `<a class="btn primary jp-btn-play" href="#/tahta/${E(c.liveCode)}">Tahtaya dön</a>`
+              : `<a class="btn primary jp-btn-play" href="#/yarisma/${E(c.id)}">Düzenle</a>`}
+            <button type="button" class="btn danger" data-del="${E(c.id)}">Sil</button>
+          </div>
+        </div>
+      </article>`;
+    }).join("")}</div>`;
+    $("#cl").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const ok = await confirmGameDialog({
+        title: "Yarışmayı sil",
+        text: "Bu yarışma kalıcı olarak silinecek. Bankadaki sorular korunur.",
+        confirmLabel: "Sil",
+        danger: true,
+        root: view
+      });
+      if (!ok) return;
+      run(b, async () => { await fb.deleteComp(uid, b.dataset.del); list = list.filter(c => c.id !== b.dataset.del); toast("Silindi."); draw(); });
+    });
   };
   draw();
   try {
     const rs = await fb.listResults(uid);
     if (rs.length) {
       $("#rl").innerHTML = `<h3 style="margin-top:24px">📊 Geçmiş sonuçlar</h3><div class=tw><table><tr><th>Yarışma</th><th>Tarih</th><th>Sıralama</th><th></th></tr>${rs.slice(0, 30).map((r, i) => `<tr><td>${E(r.title || "")}</td><td class=sm>${r.at?.seconds ? new Date(r.at.seconds * 1000).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
-        <td class=sm>${(r.ranking || []).slice(0, 8).map((x, j) => `${j + 1}. ${E(x.name)} <b>${x.tot}</b>`).join(" · ")}</td><td>${r.detail ? `<button class="btn sm" data-rep="${i}">📄 Rapor</button>` : `<span class="mu sm">rapor yok</span>`}</td></tr>`).join("")}</table></div>`;
+        <td class=sm>${(r.ranking || []).slice(0, 8).map((x, j) => `${j + 1}. ${E(x.name)} <b>${x.tot}</b>`).join(" · ")}</td><td>${r.detail ? `<button class="btn sm" data-rep="${i}">Rapor</button>` : `<span class="mu sm">rapor yok</span>`}</td></tr>`).join("")}</table></div>`;
       $("#rl").querySelectorAll("[data-rep]").forEach(b => b.onclick = () => openReport(rs[+b.dataset.rep]));
     }
   } catch (e) { console.warn(e); }
   function openReport(r) {
     const d = r.detail, title = `${r.title || "Yarışma"} - rapor`;
-    const m = document.createElement("div"); m.className = "modal";
     const tb = (head, rows) => `<div class=tw><table><tr>${head.map(h => `<th>${E(h)}</th>`).join("")}</tr>${rows.map(x => `<tr>${x.map(v => `<td>${E(String(v ?? ""))}</td>`).join("")}</tr>`).join("")}</table></div>`;
-    m.innerHTML = `<div class=mbox><div class=row><h3>📄 ${E(title.replace(" - rapor", ""))}</h3><button class="btn sm ghost" id=rx>✕ Kapat</button></div>
-      <h4>Sorular <span class="mu sm">· doğruluk = doğru / cevaplayan</span></h4>${tb(["Aşama", "Soru", "Doğru cevap", "Cevaplayan", "Doğru", "Doğruluk", "Dağılım"], d.sorular.map(x => [x.asama, x.no, x.cevap || "?", x.cevaplayan, x.dogru, pct(x.dogru, x.cevaplayan), Object.entries(x.dagilim).map(([a, n]) => `${a}:${n}`).join(" ")]))}
-      <h4>Gruplar</h4>${tb(["Grup", "Puan", "Doğru", "Cevaplanan", "Aşama puanları"], gruplarSatir(d))}
-      <div class=row style="margin-top:14px"><button class="btn" id=rcsv>⬇️ Excel (CSV)</button><button class="btn primary" id=rpdf>⬇️ PDF</button></div></div>`;
-    document.body.append(m);
-    m.onclick = e => { if (e.target === m) m.remove(); };
-    m.querySelector("#rx").onclick = () => m.remove();
-    m.querySelector("#rcsv").onclick = () => saveBlob(new Blob([reportCSV(d, r.title || "Yarışma")], { type: "text/csv;charset=utf-8" }), title + ".csv");
-    m.querySelector("#rpdf").onclick = () => saveBlob(new Blob([reportPdf(d, r.title || "Yarışma")], { type: "application/pdf" }), title + ".pdf");
+    const modal = openGameModal({
+      root: view,
+      html: `<div class="gm-report-modal">
+        <div class="jp-modal-head">
+          <div>
+            <p class="jp-modal-kicker">Yarışma raporu</p>
+            <h2 class="jp-modal-title">${E(r.title || "Yarışma")}</h2>
+          </div>
+          <button type="button" class="jp-close" id="rx" aria-label="Kapat">×</button>
+        </div>
+        <h4>Sorular <span style="font-weight:400;font-size:0.84rem;color:#a8bad6">· doğruluk = doğru / cevaplayan</span></h4>
+        ${tb(["Aşama", "Soru", "Doğru cevap", "Cevaplayan", "Doğru", "Doğruluk", "Dağılım"], d.sorular.map(x => [x.asama, x.no, x.cevap || "?", x.cevaplayan, x.dogru, pct(x.dogru, x.cevaplayan), Object.entries(x.dagilim).map(([a, n]) => `${a}:${n}`).join(" ")]))}
+        <h4>Gruplar</h4>
+        ${tb(["Grup", "Puan", "Doğru", "Cevaplanan", "Aşama puanları"], gruplarSatir(d))}
+        <div class="jp-modal-footer">
+          <button type="button" class="jp-btn subtle" id="rcsv">Excel (CSV)</button>
+          <button type="button" class="jp-btn gold" id="rpdf">PDF indir</button>
+        </div>
+      </div>`
+    });
+    modal.box.querySelector("#rx").onclick = modal.close;
+    modal.box.querySelector("#rcsv").onclick = () => saveBlob(new Blob([reportCSV(d, r.title || "Yarışma")], { type: "text/csv;charset=utf-8" }), title + ".csv");
+    modal.box.querySelector("#rpdf").onclick = () => saveBlob(new Blob([reportPdf(d, r.title || "Yarışma")], { type: "application/pdf" }), title + ".pdf");
   }
 }
 
@@ -203,7 +276,19 @@ export async function compBuilder(ctx, id) {
   C.stages.forEach(s => s.qs = (s.qs || []).filter(x => byId[x]));
   let compId = id === "yeni" ? null : id;
 
-  view.innerHTML = `<div class="card wide yb"><div class=row><h1>🏆 Yarışma kur</h1><div class=row><a class=btn href="#/yarisma">Yarışmalarım</a><button class="btn primary commit" id=save>Kaydet</button><button class="btn primary" id=live>▶ Canlı başlat</button></div></div><div id=form></div></div>`;
+  view.innerHTML = `<div class="jp-workspace">
+    <div class="jp-builder-bar">
+      <div class="jp-builder-title-wrap">
+        <a class="jp-back-link" href="#/yarisma">← Yarışma oyunları</a>
+        <h1>${compId ? "Yarışma düzenle" : "Yeni yarışma"}</h1>
+      </div>
+      <div class="jp-builder-actions">
+        <button type="button" class="btn primary commit" id="save">Kaydet</button>
+        <button type="button" class="btn primary" id="live">Canlı başlat</button>
+      </div>
+    </div>
+    <div class="card wide yb" style="max-width:none"><div id="form"></div></div>
+  </div>`;
   const seg = (id, opts, val) => `<div class=seg id=${id}>${opts.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(val) ? "on" : ""}">${t}</button>`).join("")}</div>`;
   function draw() {
     const tUnit = C.flow === "soru" ? "sn / soru" : "dk / aşama";
@@ -238,9 +323,12 @@ export async function compBuilder(ctx, id) {
     $("#f_wheel").onchange = () => { read(); draw(); };
     $("#form").querySelectorAll(".stg").forEach(el => {
       const s = +el.dataset.s, S = C.stages[s];
-      el.onclick = e => {
+      el.onclick = async e => {
         const t = e.target, d = t.dataset;
-        if (d.rm != null) { if (confirm("Bu aşama silinsin mi?")) { read(); C.stages.splice(s, 1); draw(); } }
+        if (d.rm != null) {
+          const ok = await confirmGameDialog({ title: "Aşamayı sil", text: `"${S.name}" aşaması kaldırılacak.`, confirmLabel: "Sil", danger: true, root: view });
+          if (ok) { read(); C.stages.splice(s, 1); draw(); }
+        }
         else if (d.l != null && +d.l > 0) { read(); [S.qs[+d.l - 1], S.qs[+d.l]] = [S.qs[+d.l], S.qs[+d.l - 1]]; draw(); }
         else if (d.r != null && +d.r < S.qs.length - 1) { read(); [S.qs[+d.r + 1], S.qs[+d.r]] = [S.qs[+d.r], S.qs[+d.r + 1]]; draw(); }
         else if (d.x != null) { read(); S.qs.splice(+d.x, 1); draw(); }
@@ -500,10 +588,20 @@ export async function boardView(ctx, code) {
     $("#bctl").innerHTML = h;
     const on = (id, f) => { const el = $("#" + id); if (el) el.onclick = f; };
     on("c_start", () => { ac(); startWindow(); }); on("c_pause", pause); on("c_resume", resume); on("c_min", addMin);
-    on("c_end", () => { if (confirm("Süre şimdi bitirilsin mi?")) endWindow(); }); on("c_next", next);
+    on("c_end", async () => {
+      const ok = await confirmGameDialog({ title: "Süreyi bitir", text: "Süre şimdi bitirilip çözüme geçilecek.", confirmLabel: "Bitir", danger: true, root });
+      if (ok) endWindow();
+    }); on("c_next", next);
     on("c_qr", qrModal); on("c_mute", () => { muted = !muted; try { localStorage.setItem("mt_mute", muted ? "1" : "0"); } catch { } if (!muted) tone(880, 0, .12, "sine", .2); controls(); });
-    on("c_fin", () => { if (confirm("Yarışma şimdi bitirilsin ve sonuçlar gösterilsin mi?")) { if (L.phase === "run") endWindow(); finish(); } });
-    on("c_close", () => { if (!confirm("Canlı yarışma kapatılsın mı? Telefonlar bağlantıyı kaybeder; sonuçlar 'Yarışmalarım'da kalır.")) return; run($("#c_close"), async () => { await fb.deleteLive(code); try { const c = await fb.getComp(uid, L.compId); if (c) { delete c.liveCode; await fb.saveComp(uid, L.compId, c); } } catch { } toast("Canlı yarışma kapatıldı."); location.hash = "#/yarisma"; }); });
+    on("c_fin", async () => {
+      const ok = await confirmGameDialog({ title: "Yarışmayı bitir", text: "Yarışma şimdi sonlandırılacak ve sonuçlar gösterilecek.", confirmLabel: "Bitir", danger: true, root });
+      if (ok) { if (L.phase === "run") endWindow(); finish(); }
+    });
+    on("c_close", async () => {
+      const ok = await confirmGameDialog({ title: "Canlı yarışmayı kapat", text: "Telefonlar bağlantıyı kaybeder; sonuçlar Yarışmalarım bölümünde kalır.", confirmLabel: "Kapat", danger: true, root });
+      if (!ok) return;
+      run($("#c_close"), async () => { await fb.deleteLive(code); try { const c = await fb.getComp(uid, L.compId); if (c) { delete c.liveCode; await fb.saveComp(uid, L.compId, c); } } catch { } toast("Canlı yarışma kapatıldı."); location.hash = "#/yarisma"; });
+    });
   }
   // proje1 tarzı grup kartı: ad + bağlantı, durum etiketi, kilit/ipucu, çark, soru değeri, puan
   function gcard(g) {
@@ -560,9 +658,15 @@ export async function boardView(ctx, code) {
           <p class=dc>${tipOf(L, k) === "acik" && !key[k] ? "Model cevap yok · öğretmen değerlendirir" : `Doğru cevap: <b class=bigans>${E(cevapGoster(tipOf(L, k), key[k]))}</b>`}</p>
           <div class=marks>${act.map(p => { const o = sc[p.id].per[k]; return `<button class="mk ${o.pend ? "pend" : o.ok ? "ok" : o.a ? "no" : "nil"}" data-p="${E(p.id)}" data-k=${k} title="Değiştirmek için dokun">${E(nm(p))}: ${E(o.a || "—")} ${o.pend ? "⏳" : o.ok ? "✔" : "✘"} <b>${o.pts > 0 ? "+" : ""}${o.pts}</b>${o.spd ? ` ⚡` : ""}${o.hint ? " 💡" : ""}</button>`; }).join("")}</div></div>`; }).join("")}</div>
         </div><div class=revr>${scoreTable(true)}</div></div>`;
-      m.querySelectorAll(".mk").forEach(b => b.onclick = () => {
+      m.querySelectorAll(".mk").forEach(b => b.onclick = async () => {
         const p = b.dataset.p, k = b.dataset.k, cur = sc[p].per[k].ok;
-        if (!confirm(`${b.textContent.split(":")[0]} için bu soru ${cur ? "YANLIŞ" : "DOĞRU"} sayılsın mı?`)) return;
+        const ok = await confirmGameDialog({
+          title: "Değerlendirmeyi değiştir",
+          text: `${b.textContent.split(":")[0]} için bu soru ${cur ? "YANLIŞ" : "DOĞRU"} sayılsın mı?`,
+          confirmLabel: cur ? "Yanlış say" : "Doğru say",
+          root
+        });
+        if (!ok) return;
         (B.ov[p] ??= {})[k] = !cur; persist(); republish();
       });
     } else {
@@ -586,8 +690,28 @@ export async function boardView(ctx, code) {
   }
   root.addEventListener("click", e => { if (e.target.closest("[data-edit]")) { editPts = !editPts; draw(); return; } const b = e.target.closest("[data-adj]"); if (!b) return; B.adj[b.dataset.adj] = (B.adj[b.dataset.adj] || 0) + +b.dataset.v; persist(); if (["reveal", "end"].includes(L.phase)) republish(); else draw(); });
   function qrModal() {
-    const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="mbox qrm"><h2>📱 Yarışmaya katıl</h2><div class=qrbig>${QR.svg(joinURL(code), 520)}</div><div class=code>${code}</div><p class="mu sm">${E(joinURL(code))}</p><button class="btn primary">Kapat</button></div>`;
-    m.onclick = e => { if (e.target === m || e.target.tagName === "BUTTON") m.remove(); }; document.body.append(m);
+    const url = joinURL(code);
+    const modal = openGameModal({
+      compact: true,
+      root,
+      html: `<div class="jp-modal-head">
+          <div>
+            <p class="jp-modal-kicker">Canlı katılım</p>
+            <h2 class="jp-modal-title">Yarışmaya katıl</h2>
+          </div>
+          <button type="button" class="jp-close" data-x aria-label="Kapat">×</button>
+        </div>
+        <div style="background:#fff;padding:12px;border-radius:14px;display:flex;justify-content:center">${QR.svg(url, 320)}</div>
+        <div style="text-align:center;font-family:Fraunces Variable,Georgia,serif;font-size:2.4rem;font-weight:700;letter-spacing:0.12em;color:#ffe69c;font-variant-numeric:tabular-nums">${code}</div>
+        <p style="margin:0;text-align:center;font-size:0.84rem;color:#a8bad6;overflow-wrap:anywhere">${E(url)}</p>
+        <div class="gm-copy-row">
+          <button type="button" class="jp-btn subtle" data-cp-code>Kodu kopyala</button>
+          <button type="button" class="jp-btn gold" data-cp-url>Linki kopyala</button>
+        </div>`
+    });
+    modal.box.querySelector("[data-x]").onclick = modal.close;
+    modal.box.querySelector("[data-cp-code]").onclick = () => copyText(code, toast, "Katılım kodu kopyalandı.");
+    modal.box.querySelector("[data-cp-url]").onclick = () => copyText(url, toast, "Katılım bağlantısı kopyalandı.");
   }
   addEventListener("pointerdown", () => ac(), { once: true });
   draw();
@@ -774,13 +898,26 @@ export async function joinView(ctx, codeIn) {
     root.querySelectorAll(".txa").forEach(inp => { inp.oninput = () => { const k = inp.dataset.tx; sel[k] = inp.value.trim(); const lk = inp.closest(".pq")?.querySelector("[data-lock]"); if (lk) lk.disabled = !sel[k] || !canAns(); }; });
     root.querySelectorAll(".pq").forEach(el => {
       const k = el.dataset.k;
-      el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { sel[k] = b.dataset.c; draw(); });
+      el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { sel[k] = b.dataset.c; SFX.opt(); draw(); });
       const lk = el.querySelector("[data-lock]"); if (lk) lk.onclick = async () => {
-        if (!sel[k] || !confirm(`${+k.split("_")[1] + 1}. soru için cevabın "${sel[k]}" olarak kilitlensin mi? Sonra değiştiremezsin.`)) return;
-        lk.disabled = true; try { await fb.updatePlayer(code, pid, { ["a." + k]: sel[k] }); P.a = { ...P.a, [k]: sel[k] }; draw(); } catch (e) { toast(msg(e), "err"); lk.disabled = false; }
+        if (!sel[k]) return;
+        const ok = await confirmGameDialog({
+          title: "Cevabı kilitle",
+          text: `${+k.split("_")[1] + 1}. soru için cevabın "${sel[k]}" olarak kilitlenecek. Sonra değiştiremezsin.`,
+          confirmLabel: "Kilitle",
+          root
+        });
+        if (!ok) return;
+        lk.disabled = true; try { await fb.updatePlayer(code, pid, { ["a." + k]: sel[k] }); P.a = { ...P.a, [k]: sel[k] }; SFX.lock(); draw(); } catch (e) { toast(msg(e), "err"); lk.disabled = false; }
       };
       const hn = el.querySelector("[data-hint]"); if (hn) hn.onclick = async () => {
-        if (!confirm("Yarı yarıya jokeri kullanılsın mı? İki yanlış şık elenir, bedeli puanından düşülür.")) return;
+        const ok = await confirmGameDialog({
+          title: "Yarı yarıya jokeri",
+          text: "İki yanlış şık elenir; joker bedeli puanından düşülür.",
+          confirmLabel: "Kullan",
+          root
+        });
+        if (!ok) return;
         hn.disabled = true; try { await fb.updatePlayer(code, pid, { ["h." + k]: 1 }); P.h = { ...P.h, [k]: 1 }; draw(); } catch (e) { toast(msg(e), "err"); }
       };
     });
