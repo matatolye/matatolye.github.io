@@ -11,6 +11,7 @@ import {
 } from "./game-common.js";
 import { etiket } from "./konular.js";
 import { onDetach } from "./perf.js";
+import { printCardPairs } from "./sinif.js";
 
 export const CIFT_MAX = 8;
 export const PUAN_SECENEK = [5, 10, 20];
@@ -98,11 +99,19 @@ export async function hafizaView(ctx) {
           <div class="jp-card-actions">
             <a class="btn primary jp-btn-play" href="#/hafiza/${E(c.id)}/tahta">Tahtada aç</a>
             <a class="btn" href="#/hafiza/${E(c.id)}">Düzenle</a>
+            <button type="button" class="btn" data-print="${E(c.id)}">A4 Yazdır</button>
             <button type="button" class="btn danger" data-del="${E(c.id)}" aria-label="${E(c.title || "Adsız hafıza oyunu")} oyununu sil">Sil</button>
           </div>
         </div>
       </article>`;
     }).join("")}</div>`;
+
+    view.querySelectorAll("[data-print]").forEach(btn => {
+      btn.onclick = () => {
+        const game = list.find(x => x.id === btn.dataset.print);
+        if (game) printCardPairs({ title: game.title || "Hafıza", pairs: game.pairs || [] });
+      };
+    });
 
     view.querySelectorAll("[data-del]").forEach(btn => {
       btn.onclick = async () => {

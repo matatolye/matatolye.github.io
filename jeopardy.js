@@ -2,6 +2,7 @@
 import { KONU, SINIFLAR, etiket } from "./konular.js";
 import { tahtaSonucu, createGameAudio } from "./game-common.js";
 import { onDetach } from "./perf.js";
+import { addMistake } from "./sinif.js";
 
 export const DEGERLER = [100, 200, 300, 400, 500];
 export const CEZA = [0, 10, 20, 25, 50];
@@ -912,6 +913,7 @@ export async function jeopardyTahta(ctx, id) {
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               ${qAnswer ? `<button type="button" class="jp-ctrl" id="jpAnsBtn">${answerShown ? "Cevabı gizle" : "Cevabı göster"}</button>
               <span class="jp-answer-reveal" id="jpAnsBox" ${answerShown ? "" : "hidden"}>Cevap: ${E(qAnswer)}</span>` : ""}
+              <button type="button" class="jp-ctrl" id="jpMistakeBtn">+ Hata defteri</button>
             </div>
           </div>` : ""}
           <div class="jp-question-frame" id="jpQFrame">${imageHTML}</div>
@@ -919,6 +921,16 @@ export async function jeopardyTahta(ctx, id) {
           <div class="jp-answer-actions" id="jpQBtns"></div>`;
 
         modal.box.querySelector("[data-x]").onclick = modal.close;
+
+        const misBtn = modal.box.querySelector("#jpMistakeBtn");
+        if (misBtn) {
+          misBtn.onclick = () => {
+            addMistake({ qid, kod: c.kod || "", answer: qAnswer, game: "Jeopardy" });
+            misBtn.disabled = true;
+            misBtn.textContent = "Eklendi ✓";
+            toast("Soru hata defterine eklendi.");
+          };
+        }
 
         const ansBtn = modal.box.querySelector("#jpAnsBtn");
         const ansBox = modal.box.querySelector("#jpAnsBox");

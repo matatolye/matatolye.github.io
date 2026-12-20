@@ -355,3 +355,26 @@ export async function pickQuestionImageModal({ fb, uid, E, root, etiketFn, onPic
   if (search) search.oninput = render;
   render();
 }
+
+/** Metni panoya kopyalar (Clipboard API + güvenli yedek yöntem) */
+export async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return !!ok;
+  } catch {
+    return false;
+  }
+}
