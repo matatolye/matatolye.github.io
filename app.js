@@ -174,15 +174,25 @@ function homeView() {
 }
 
 function oyunlarView() {
-  const oyunlar = [
-    ["🏆", "Yarışma", "Grup ya da bireysel, QR ile katılımlı canlı sınıf yarışması.", "#/yarisma"],
-    ["🎯", "Jeopardy", "Kategoriler ve puan değerli kareler; tahtada gruplar sırayla açar.", "#/jeopardy"],
-    ["🔗", "Eşleştirme", "Terim-tanım ya da işlem-sonuç çiftlerini sırayla eşleştirin.", "#/eslestirme"],
-    ["🧠", "Hafıza", "Kartları açıp aynı çiftleri bulun, eşleşen çift puan kazandırır.", "#/hafiza"],
-    ["🃏", "Doğru mu, Yanlış mı?", "İfadeleri sınıfla birlikte çözün; süre, oy ve açıklama ile.", "#/kaydirma"]
+  const games = [
+    ["yarisma", "Yarışma", "Öğrenciler QR kodla katılsın, bireysel ya da takım olarak yarışsın."],
+    ["jeopardy", "Jeopardy", "Takımlar sırayla kategori ve puan seçsin."],
+    ["eslestirme", "Eşleştirme", "Terimleri tanımlarla, işlemleri sonuçlarla eşleştirin."],
+    ["hafiza", "Hafıza", "Kartları açın, aynı çiftleri bularak puan kazanın."],
+    ["kaydirma", "Doğru mu, Yanlış mı?", "Süre dolmadan oy verin, sonra açıklamayı inceleyin."]
   ];
-  view.innerHTML = shell(`<div class=oyun-tiles>${oyunlar.map(([i, t, d, href]) => `<a class=oyun-tile href="${href}"><div class=ic>${i}</div><b>${t}</b><p>${d}</p></a>`).join("")}</div>`, true);
+  view.innerHTML = `<section class="desk games" aria-labelledby="games-title">
+    <h1 id="games-title">Oyunlar</h1>
+    <div class="desk-grid">${games.map(([id, title, description]) => `
+      <a class="tile oyun-tile" href="#/${id}">
+        <img src="assets/${id === "yarisma" ? "oyunlar.webp" : id + ".svg"}" alt="">
+        <div><b>${title}</b><p>${description}</p></div>
+        ${icon("arrow")}
+      </a>`).join("")}
+    </div>
+  </section>`;
 }
+
 
 function kvkkView() {
   view.innerHTML = shell(`<h1>Aydınlatma metni (taslak)</h1>

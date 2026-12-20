@@ -224,3 +224,33 @@
   .desk .tile p { font-size: 15px }
   .welcome img { display: block }
 }
+
+/* Oyun seçimi, ana sayfadaki kartları kullanır. */
+.games { max-width: 1120px }
+.games h1 {
+  font: 700 clamp(30px, 5cqw, 48px)/1.15 var(--headline);
+  letter-spacing: -.035em;
+  margin: 0 0 clamp(18px, 3cqw, 30px);
+}
+.games .oyun-tile { gap: 4%; grid-template-columns: 26% minmax(0,1fr) 22px; padding: 16px 5% }
+.games .oyun-tile b { text-wrap: balance; font-size: clamp(19px, 2.9cqw, 30px) }
+.games .oyun-tile p { font-size: clamp(15px, 1.95cqw, 19px) }
+.games .oyun-tile img { max-height: 130px }
+@container (min-width: 540px) {
+  .games .oyun-tile:first-child {
+    grid-column: 1 / -1;
+    grid-template-columns: 12.8% minmax(0,1fr) 22px;
+    gap: 2%;
+    padding-inline: 2.5%;
+  }
+}
+@container (max-width: 699px) {
+  .games .desk-grid { gap: 12px }
+  .games .oyun-tile { padding-block: 12px; grid-template-columns: 24% minmax(0,1fr) 16px }
+  .games .oyun-tile:first-child { grid-template-columns: 12% minmax(0,1fr) 16px }
+}
+@container (max-width: 539px) {
+  .games .oyun-tile:first-child { grid-template-columns: 24% minmax(0,1fr) 16px }
+  .games .oyun-tile { min-height: 104px }
+  .games .oyun-tile img { max-height: 90px }
+}

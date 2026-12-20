@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 170">
+<defs>
+<linearGradient id="navy" x2=".45" y2="1"><stop stop-color="#425677"/><stop offset=".45" stop-color="#1a2c48"/><stop offset="1" stop-color="#091529"/></linearGradient>
+<linearGradient id="gold" x2=".85" y2=".65"><stop stop-color="#bc7721"/><stop offset=".28" stop-color="#fff1b1"/><stop offset=".57" stop-color="#e5a332"/><stop offset=".85" stop-color="#ffdf85"/><stop offset="1" stop-color="#a76014"/></linearGradient>
+<linearGradient id="paper" x2=".65" y2="1"><stop stop-color="#fffef9"/><stop offset="1" stop-color="#e5d1ae"/></linearGradient>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%"><feDropShadow dy="5" stdDeviation="3" flood-color="#231505" flood-opacity=".26"/></filter>
+</defs>
+<g filter="url(#shadow)" stroke-linejoin="round"><g transform="translate(10 29) rotate(-7 80 55)">
+<rect width="160" height="118" rx="12" fill="#091223"/>
+<rect width="160" height="112" rx="12" fill="url(#navy)" stroke="url(#gold)" stroke-width="3"/>
+<g transform="translate(10 10)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">100</text></g><g transform="translate(58 10)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">100</text></g><g transform="translate(106 10)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">100</text></g><g transform="translate(10 42)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">200</text></g><g transform="translate(58 42)">
+<rect width="43" height="28" rx="4" fill="url(#gold)" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#17243c">200</text></g><g transform="translate(106 42)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">200</text></g><g transform="translate(10 74)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">300</text></g><g transform="translate(58 74)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">300</text></g><g transform="translate(106 74)">
+<rect width="43" height="28" rx="4" fill="#12213b" stroke="#60708a"/>
+<text x="21.5" y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#ffe3a1">300</text></g>
+</g></g>
+</svg>

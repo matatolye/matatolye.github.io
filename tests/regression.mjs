@@ -60,7 +60,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=34',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=35',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -179,7 +179,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./admin.js','./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=34');
+   assert.equal(imports[m[1]],m[1]+'?v=35');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -381,6 +381,12 @@ test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kut
   assert.equal($('.tile[href="#/oneri"]'),null);
   assert.ok($('#nav .nav-bottom a[href="#/oneri"]'));
   assert.ok($('#nav .nav-bottom #logout'));
+  history.replaceState(null,'','/#/oyunlar');hashCallback();
+  await until(()=>$('.games'));
+  const games=[...document.querySelectorAll('.games a')];
+  assert.deepEqual(games.map(a=>a.getAttribute('href')),
+    ['#/yarisma','#/jeopardy','#/eslestirme','#/hafiza','#/kaydirma']);
+  for(const link of games) assert.ok(readFileSync(link.querySelector('img').getAttribute('src')).length);
   assert.equal(adminReads,0);
   user={uid:'admin',email:ADMIN_EMAIL,emailVerified:true};
   history.replaceState(null,'','/#/yonetici');authCallback();
