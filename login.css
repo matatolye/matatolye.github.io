@@ -8,6 +8,7 @@ body.login {
 }
 .login .top { display: none }
 .login main {
+  margin: 0;
   display: grid;
   place-items: center;
   min-height: 100vh;
