@@ -139,14 +139,39 @@ function registerView() {
   };
 }
 
-function verifyView() {
-  view.innerHTML = shell(`<h1>E-postanı doğrula</h1>
-  <p><b>${E(user.email)}</b> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkladıktan sonra aşağıdaki düğmeye bas.</p>
-  <p class=mu>E-posta gelmediyse gereksiz (spam) klasörüne de bak.</p>
-  <div class=row><button class="btn primary" id=done>Doğruladım</button><button class=btn id=again>Bağlantıyı tekrar gönder</button><button class="btn ghost" id=out>Çıkış</button></div>`);
-  $("#done").onclick = () => run($("#done"), async () => { user = await fb.reloadUser(); if (!user.emailVerified) toast("Henüz doğrulanmamış görünüyor. Bağlantıya tıkladığından emin ol.", "err"); await route() });
-  $("#again").onclick = () => run($("#again"), async () => { await fb.sendVerify(); toast("Bağlantı tekrar gönderildi.") });
+function accountStep(verified) {
+  document.body.classList.add("login");
+  view.innerHTML = `<section class="login-panel account-step" aria-labelledby="step-title">
+    ${loginArt}
+    <div class="login-fields">
+      <ol class="account-progress" aria-label="Kayıt adımları">
+        <li ${verified ? "" : 'aria-current="step"'}><span>${verified ? "✓" : "1"}</span>E-posta</li>
+        <li ${verified ? 'aria-current="step"' : ""}><span>2</span>Yönetici onayı</li>
+      </ol>
+      ${verified ? `
+        <h1 id="step-title">Yönetici onayı bekleniyor</h1>
+        <p>E-posta adresini doğruladın. Yönetici kaydını onayladığında öğretmen araçlarını kullanabilirsin.</p>
+        <p class="step-note">Durumu şimdi kontrol edebilir veya daha sonra tekrar giriş yapabilirsin.</p>
+        <button class="btn primary" id="re">Durumu yenile</button>` : `
+        <h1 id="step-title">E-postanı doğrula</h1>
+        <p><strong>${E(user.email)}</strong> adresine gönderilen bağlantıyı aç. Ardından buraya dönüp “Doğruladım” düğmesine bas.</p>
+        <p class="step-note">E-posta gelmediyse gereksiz posta klasörünü kontrol et.</p>
+        <button class="btn primary" id="done">Doğruladım</button>
+        <button class="btn" id="again">Bağlantıyı tekrar gönder</button>`}
+      <button class="btn ghost" id="out">Çıkış yap</button>
+    </div>
+  </section>`;
   $("#out").onclick = logout;
+  if (verified) {
+    $("#re").onclick = () => run($("#re"), route);
+    return;
+  }
+  $("#done").onclick = () => run($("#done"), async () => {
+    user = await fb.reloadUser();
+    if (!user.emailVerified) return toast("E-posta henüz doğrulanmadı. Gelen bağlantıyı açıp tekrar dene.", "err");
+    await route();
+  });
+  $("#again").onclick = () => run($("#again"), async () => { await fb.sendVerify(); toast("Bağlantı tekrar gönderildi.") });
 }
 
 function statusView(title, text) {
@@ -329,7 +354,7 @@ async function route() {
   if (user?.isAnonymous) { if (h === "/kayit") return registerView(); profile = null; nav(); return loginView(); }
   if (!user) { profile = null; profUid = null; nav(); return h === "/kayit" ? registerView() : loginView() }
   if (h === "/kayit" || h === "/giris") { location.hash = "#/"; return }
-  if (!user.emailVerified) { nav(); return verifyView() }
+  if (!user.emailVerified) { nav(); return accountStep(false) }
   // Profil her sayfa geçişinde yeniden indirilmez: onaylı kullanıcıda oturum boyunca bellekte kalır
   const knownAdminRoute = isAdmin() && profUid === user.uid && (h === "/yonetici" || h === "/yonetici/oneri");
   if (!knownAdminRoute && !(profile && profUid === user.uid && profile.status === "approved")) {
@@ -358,7 +383,7 @@ async function route() {
   if (h === "/yonetici" && isAdmin()) return adminView({...scope,uid:user.uid});
   if (h === "/yonetici/oneri" && isAdmin()) return openTool(() => import("./feedback.js"), "feedbackView", {...scope, uid:user.uid}, true);
   if (!profile) return statusView("Profil bulunamadı", "Hesabına ait profil bilgisi yok. Çıkış yapıp yeniden kayıt olmayı dene ya da yöneticiye yaz.");
-  if (profile.status === "pending") return isAdmin() ? adminView({...scope,uid:user.uid}) : statusView("Onay bekleniyor ⏳", "Kaydın alındı. Yönetici onayladıktan sonra tüm araçları kullanabileceksin. Onaylandığında bu sayfayı yenilemen yeterli.");
+  if (profile.status === "pending") return isAdmin() ? adminView({...scope,uid:user.uid}) : accountStep(true);
   if (profile.status === "rejected") return statusView("Başvuru onaylanmadı", "Kaydın şu an için onaylanmadı. Bir yanlışlık olduğunu düşünüyorsan yöneticiyle iletişime geç.");
   if (profile.status === "suspended") return statusView("Hesap askıda", "Hesabın geçici olarak askıya alındı. Ayrıntı için yöneticiyle iletişime geç.");
   const ctx = { ...scope, uid: user.uid, profile };

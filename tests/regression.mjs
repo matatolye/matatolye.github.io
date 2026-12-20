@@ -60,7 +60,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=36',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=37',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -179,7 +179,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./admin.js','./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=36');
+   assert.equal(imports[m[1]],m[1]+'?v=37');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -388,6 +388,25 @@ test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kut
     ['#/yarisma','#/jeopardy','#/eslestirme','#/hafiza','#/kaydirma']);
   for(const link of games) assert.ok(readFileSync(link.querySelector('img').getAttribute('src')).length);
   assert.equal(adminReads,0);
+  user={uid:'new',email:'<b>teacher</b>@example.org',emailVerified:false};
+  fake.reloadUser=async()=>user;
+  history.replaceState(null,'','/#/');authCallback();
+  await until(()=>$('#done'));
+  assert.equal($('.account-step strong').textContent,user.email);
+  assert.equal($('.account-step strong b'),null);
+  assert.equal($('#re'),null);
+  let status='pending';
+  const originalProfile=fake.getProfile;
+  fake.getProfile=async()=>({name:'Yeni öğretmen',status});
+  user.emailVerified=true;
+  $('#done').click();
+  await until(()=>$('.account-step #re'));
+  assert.equal($('.desk'),null);
+  status='approved';
+  $('#re').click();
+  await until(()=>$('.welcome'));
+  assert.ok(!document.body.classList.contains('login'));
+  fake.getProfile=originalProfile;
   user={uid:'admin',email:ADMIN_EMAIL,emailVerified:true};
   history.replaceState(null,'','/#/yonetici');authCallback();
   await until(()=>typeof releaseProfile==='function');
