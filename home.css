@@ -163,7 +163,8 @@
 .welcome p, .desk .tile p { color: #3b5576; margin: .35em 0 0 }
 .welcome p { font-size: clamp(17px, 2.6cqw, 28px) }
 .welcome img { width: 21%; height: auto }
-.welcome span {
+.welcome .avatar {
+  text-decoration: none; color: inherit;
   display: grid;
   place-items: center;
   width: clamp(44px, 7cqw, 76px);
@@ -234,3 +235,27 @@
 }
 .games .desk-grid { grid-auto-rows: 1fr }
 .games .tile b { text-wrap: balance }
+
+.my-profile { max-width: 880px; overflow-wrap: anywhere }
+.my-profile h1 { font: 700 clamp(30px,5cqw,44px)/1.15 var(--headline); letter-spacing: -.035em; margin-bottom: 20px }
+.my-profile h2 { font: 700 22px/1.2 var(--headline); margin: 0 }
+.my-profile .card, .profile-summary { max-width: none; margin-bottom: 18px; padding: clamp(18px,3cqw,28px) }
+.profile-summary { display: flex; gap: 18px; align-items: center; background: var(--ink); color: white; border-radius: 18px }
+.profile-summary span { display: grid; place-items: center; flex: none; width: clamp(52px,9cqw,76px); aspect-ratio: 1; border-radius: 50%; color: var(--ink); background: #7fb8ff; font-size: 23px; font-weight: 700 }
+.profile-summary h2 { font-size: clamp(22px,3.5cqw,30px); color: white }
+.profile-summary p { margin: 5px 0 0; color: #dbe6f7 }
+.profile-summary img { width: 112px; margin-left: auto }
+.profile-fields { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 16px; margin-block: 20px }
+.profile-fields label { margin: 0; min-width: 0; font-size: 16px }
+.profile-fields input { font-weight: 400; margin-top: 7px }
+.profile-actions, .profile-security { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px }
+.profile-security { justify-content: space-between; padding-top: 18px }
+.profile-security + .profile-security { margin-top: 18px; border-top: 1px solid #dce1e9 }
+.profile-security p { color: #49566c; margin: 4px 0 0 }
+.profile-security span { color: #197132; font-weight: 700 }
+@container (max-width: 620px) {
+  .profile-fields { grid-template-columns: 1fr }
+  .profile-summary img { display: none }
+  .profile-actions .btn { flex: 1 1 auto }
+}
+.profile-actions .btn.primary { width: auto; margin-top: 0 }
