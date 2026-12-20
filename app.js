@@ -174,12 +174,13 @@ function homeView() {
 }
 
 function oyunlarView() {
+  document.body.classList.add("teacher-games");
   const games = [
-    ["yarisma", "Yarışma", "Öğrenciler QR kodla katılsın, bireysel ya da takım olarak yarışsın."],
-    ["jeopardy", "Jeopardy", "Takımlar sırayla kategori ve puan seçsin."],
-    ["eslestirme", "Eşleştirme", "Terimleri tanımlarla, işlemleri sonuçlarla eşleştirin."],
-    ["hafiza", "Hafıza", "Kartları açın, aynı çiftleri bularak puan kazanın."],
-    ["kaydirma", "Doğru mu, Yanlış mı?", "Süre dolmadan oy verin, sonra açıklamayı inceleyin."]
+    ["yarisma", "Yarışma", "QR kodla canlı yarışma başlat."],
+    ["jeopardy", "Jeopardy", "Kategori ve puan seçin."],
+    ["eslestirme", "Eşleştirme", "İşlemi sonucuyla eşleştirin."],
+    ["hafiza", "Hafıza", "Aynı kartları bulun."],
+    ["kaydirma", "Doğru mu, Yanlış mı?", "Süre bitmeden oy verin."]
   ];
   view.innerHTML = `<section class="desk games" aria-labelledby="games-title">
     <h1 id="games-title">Oyunlar</h1>
@@ -305,7 +306,7 @@ async function route() {
     } catch (e) { if (current()) target.innerHTML = `<div class="card"><p class="err">${E(msg(e))}</p><button class="btn" id=routeRetry>Yeniden dene</button></div>`; if (current()) $("#routeRetry").onclick = route; }
   }
   const h = location.hash.replace(/^#/, "") || "/";
-  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
+  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "teacher-games", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
   user = fb.user();
   if (profUid !== user?.uid) profile = null;
