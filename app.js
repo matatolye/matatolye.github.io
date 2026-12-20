@@ -352,7 +352,7 @@ function nav() {
     brand.onclick = () => { if (mobile.matches) syncMenu(); };
     brand.innerHTML = desk
       ? '<img class="full-logo" src="assets/logo.svg" alt="MatAtölye"><img class="mark" src="assets/mark.svg" alt="MatAtölye">'
-      : '📐 MatAtölye';
+      : document.body.classList.contains("game-screen") ? '<img class="full-logo" src="assets/logo.svg" alt="MatAtölye">' : '📐 MatAtölye';
     $("#menuToggle")?.remove();
     if (desk) {
       brand.insertAdjacentHTML("afterend", `<button type="button" id="menuToggle" aria-controls="nav">${icon("toggle")}</button>`);
@@ -405,8 +405,11 @@ async function route() {
     } catch (e) { if (current()) target.innerHTML = `<div class="card"><p class="err">${E(msg(e))}</p><button class="btn" id=routeRetry>Yeniden dene</button></div>`; if (current()) $("#routeRetry").onclick = route; }
   }
   const h = location.hash.replace(/^#/, "") || "/";
-  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "teacher-games", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
+  document.body.classList.remove("jp-live", "login", "yz", "tahta", "teacher-home", "teacher-games", "menu-open");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
+  const gameScreen = /^\/(oyunlar|jeopardy|eslestirme|hafiza|kaydirma|yarisma|tahta|katil)(\/|$)/.test(h);
+  document.body.classList.toggle("game-screen", gameScreen);
+  document.querySelectorAll("link.game-style").forEach(link => { link.media = gameScreen ? "all" : "not all"; });
   user = fb.user();
   if (profUid !== user?.uid) profile = null;
   if (h === "/kvkk") { nav(); return kvkkView(); }
