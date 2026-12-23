@@ -12,6 +12,7 @@ import {
 import { etiket } from "./konular.js";
 import { onDetach } from "./perf.js";
 import { printCardPairs } from "./sinif.js";
+import { soruReferansiOlustur, depoReferanslariniCoz, soruGorselGetir } from "./soru-kaynak.js";
 
 export const CIFT_MAX = 8;
 export const PUAN_SECENEK = [5, 10, 20];
@@ -166,6 +167,7 @@ export async function hafizaBuilder(ctx, id) {
   if (C.combo === undefined) C.combo = true;
   if (!C.kapanmaSure) C.kapanmaSure = 1500;
   if (C.onIzleme === undefined) C.onIzleme = false;
+  if (!C.depoRefs || typeof C.depoRefs !== "object") C.depoRefs = {};
 
   let cid = id === "yeni" ? null : id;
   let detached = false;
@@ -300,7 +302,10 @@ export async function hafizaBuilder(ctx, id) {
           root: view,
           etiketFn: etiket,
           onPick: q => {
-            if (q.thumb) thumbMap.set(q.id, q.thumb);
+            const thumb = q.gorselUrl || q.thumb;
+            if (thumb) thumbMap.set(q.id, thumb);
+            const ref = soruReferansiOlustur(q);
+            if (ref) C.depoRefs[q.id] = ref;
             C.pairs[idx][`${side}Img`] = q.id;
             draw();
           }
@@ -336,6 +341,11 @@ export async function hafizaBuilder(ctx, id) {
         if (p.bonus) obj.bonus = true;
         return obj;
       });
+      const usedIds = new Set(cleanPairs.flatMap(p => [p.solImg, p.sagImg]).filter(Boolean));
+      const cleanDepoRefs = {};
+      for (const [k, v] of Object.entries(C.depoRefs || {})) {
+        if (usedIds.has(k) && v?.kaynak === "matatolye") cleanDepoRefs[k] = v;
+      }
       cid = await fb.saveComp(uid, cid, {
         tip: "hafiza",
         title: C.title,
@@ -343,7 +353,8 @@ export async function hafizaBuilder(ctx, id) {
         puan: C.puan,
         combo: C.combo !== false,
         kapanmaSure: +C.kapanmaSure || 1500,
-        onIzleme: !!C.onIzleme
+        onIzleme: !!C.onIzleme,
+        depoRefs: cleanDepoRefs
       });
       if (location.hash !== "#/hafiza/" + cid) history.replaceState(null, "", "#/hafiza/" + cid);
       toast("Hafıza oyunu kaydedildi.");
@@ -354,14 +365,18 @@ export async function hafizaBuilder(ctx, id) {
   draw();
 
   if (C.pairs.some(p => p.solImg || p.sagImg)) {
-    fb.listQuestions(uid).then(bank => {
+    Promise.all([
+      fb.listQuestions(uid).catch(() => []),
+      depoReferanslariniCoz(C.depoRefs).catch(() => ({}))
+    ]).then(([bank, depoMap]) => {
       if (detached) return;
       let changed = false;
       for (const q of bank) {
-        if (q.thumb && !thumbMap.has(q.id)) {
-          thumbMap.set(q.id, q.thumb);
-          changed = true;
-        }
+        if (q.thumb && !thumbMap.has(q.id)) { thumbMap.set(q.id, q.thumb); changed = true; }
+      }
+      for (const q of Object.values(depoMap)) {
+        const src = q.gorselUrl || q.thumb;
+        if (src && !thumbMap.has(q.id)) { thumbMap.set(q.id, src); changed = true; }
       }
       if (changed) { oku(); draw(); }
     }).catch(() => { });
@@ -811,7 +826,7 @@ export async function hafizaTahta(ctx, id) {
   if (imgIds.length) {
     Promise.all(imgIds.map(async qid => {
       try {
-        const src = await fb.getQuestionImg(uid, qid);
+        const src = await soruGorselGetir(fb, uid, qid, C.depoRefs);
         if (src) imgMap.set(qid, src);
       } catch { }
     })).then(() => {

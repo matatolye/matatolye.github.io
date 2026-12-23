@@ -2,7 +2,17 @@
 import { etiket } from "./konular.js";
 import { onDetach } from "./perf.js";
 import { createGameAudio, confirmGameDialog, toggleStageFullscreen } from "./game-common.js";
-import { addMistake, matchTopicFilter, mountCascadeTopicFilter } from "./sinif.js";
+import { addMistake, matchTopicFilter } from "./sinif.js";
+import { ZORLUKLAR, zorlukEtiketi, gecerliZorluk } from "./soru-depo.js";
+import {
+  gecerliKaynak,
+  depoRefsTopla,
+  depoReferanslariniCoz,
+  depoSorulariniYukle,
+  soruCozumleriHazirla,
+  soruGorselGetir,
+  mountKaynakliHavuz
+} from "./soru-kaynak.js";
 
 function filterLabel(C) {
   if (C.kod) return etiket(C.kod, true) || C.kod;
@@ -108,9 +118,19 @@ export async function cikisBuilder(ctx, id) {
 
   let cid = id === "yeni" ? null : id;
   let pickedIds = new Set(Array.isArray(C.qids) ? C.qids : []);
-  let filter = { sinif: C.sinif || "", tema: C.tema || "", kod: C.kod || "" };
+  const depoMap = await depoReferanslariniCoz(C.depoRefs);
+  const byId = Object.assign(Object.create(null), depoMap, Object.fromEntries(bank.map(q => [q.id, q])));
+  let filter = {
+    kaynak: gecerliKaynak(C.kaynak || "kisisel", true),
+    sinif: C.sinif || "",
+    tema: C.tema || "",
+    kod: C.kod || "",
+    zorluklar: Array.isArray(C.zorluklar) ? [...C.zorluklar] : []
+  };
+  let latestPool = [];
 
   function renderMatchInfo(matched) {
+    for (const q of matched) byId[q.id] = q;
     const info = $("#exMatchInfo");
     const listBox = $("#exQPickList");
     if (info) {
@@ -120,10 +140,18 @@ export async function cikisBuilder(ctx, id) {
     }
     if (listBox) {
       if (!matched.length) { listBox.innerHTML = `<p class="mu sm">Bu filtrede soru bulunamadı.</p>`; return; }
-      listBox.innerHTML = matched.slice(0, 60).map(q => `<label class="mt-qcheck">
+      listBox.innerHTML = matched.slice(0, 60).map(q => {
+        const baslik = q.kaynak === "matatolye"
+          ? (q.altBaslik || q.tema || "MatAtölye")
+          : (q.kod ? etiket(q.kod, true) : "Konusuz");
+        const ek = q.kaynak === "matatolye"
+          ? ` · ${zorlukEtiketi(q.zorluk) || "Orta"} · MatAtölye`
+          : (q.answer ? ` · Cevap: ${q.answer}` : "");
+        return `<label class="mt-qcheck">
         <input type="checkbox" data-qpick="${E(q.id)}" ${pickedIds.has(q.id) ? "checked" : ""}>
-        <span><strong>${E(q.kod ? etiket(q.kod, true) : "Konusuz")}</strong>${q.answer ? ` · Cevap: ${E(q.answer)}` : ""}</span>
-      </label>`).join("");
+        <span><strong>${E(baslik)}</strong>${E(ek)}</span>
+      </label>`;
+      }).join("");
       listBox.querySelectorAll("[data-qpick]").forEach(chk => chk.onchange = () => {
         if (chk.checked) pickedIds.add(chk.dataset.qpick);
         else pickedIds.delete(chk.dataset.qpick);
@@ -136,7 +164,6 @@ export async function cikisBuilder(ctx, id) {
   }
 
   function render() {
-    const matched = bank.filter(q => matchTopicFilter(q, filter));
     view.innerHTML = `<div class="jp-workspace">
       <div class="jp-builder-bar">
         <div class="jp-builder-title-wrap">
@@ -180,39 +207,45 @@ export async function cikisBuilder(ctx, id) {
       </section>
     </div>`;
 
-    mountCascadeTopicFilter({
+    mountKaynakliHavuz({
       container: $("#exCascade"),
       bank,
       initial: filter,
-      onChange: (next, matchedQs) => {
-        filter = next;
-        renderMatchInfo(matchedQs);
+      onChange: ({ kaynak, sinif, tema, kod, zorluklar, havuz }) => {
+        filter = { kaynak, sinif, tema, kod, zorluklar };
+        latestPool = havuz || [];
+        renderMatchInfo(latestPool);
       }
     });
-    renderMatchInfo(matched);
 
     $("#exClearPick").onclick = () => {
       pickedIds.clear();
-      renderMatchInfo(bank.filter(q => matchTopicFilter(q, filter)));
+      renderMatchInfo(latestPool);
     };
 
     $("#exSave").onclick = () => run($("#exSave"), async () => {
       const title = $("#exTitle").value.trim().slice(0, 80);
       const count = +$("#exCnt").value || 4;
       const perSec = +$("#exSec").value || 0;
-      const pool = pickedIds.size ? bank.filter(q => pickedIds.has(q.id)) : bank.filter(q => matchTopicFilter(q, filter));
+      const pool = pickedIds.size
+        ? [...pickedIds].map(x => byId[x]).filter(Boolean)
+        : latestPool;
       if (!title) return toast("Başlık yaz.", "err");
       if (!pool.length) return toast("Seçili filtrede soru bulunamadı.", "err");
+      const depoRefs = pickedIds.size ? depoRefsTopla(pool) : {};
       C = {
         tip: "cikis",
         title,
+        kaynak: filter.kaynak || "kisisel",
         sinif: filter.sinif || "",
         tema: filter.tema || "",
         kod: filter.kod || "",
+        zorluklar: filter.zorluklar || [],
         qids: [...pickedIds],
         count,
         perSec
       };
+      if (Object.keys(depoRefs).length) C.depoRefs = depoRefs;
       cid = await fb.saveComp(uid, cid, C);
       if (location.hash !== "#/cikis/" + cid) history.replaceState(null, "", "#/cikis/" + cid);
       toast("Çıkış bileti kaydedildi.");
@@ -250,9 +283,25 @@ export async function cikisTahta(ctx, id) {
     return;
   }
 
-  const allPool = Array.isArray(C.qids) && C.qids.length
-    ? bank.filter(q => C.qids.includes(q.id))
-    : bank.filter(q => matchTopicFilter(q, C));
+  let allPool = [];
+  if (Array.isArray(C.qids) && C.qids.length) {
+    const depoMap = await depoReferanslariniCoz(C.depoRefs);
+    const byId = Object.assign(Object.create(null), depoMap, Object.fromEntries(bank.map(q => [q.id, q])));
+    allPool = C.qids.map(x => byId[x]).filter(Boolean);
+  } else {
+    const kaynak = gecerliKaynak(C.kaynak || "kisisel", true);
+    const zSet = new Set((C.zorluklar || []).map(gecerliZorluk).filter(Boolean));
+    const kisisel = kaynak === "matatolye"
+      ? []
+      : bank.filter(q => matchTopicFilter(q, C) && (!zSet.size || zSet.size >= ZORLUKLAR.length || zSet.has(gecerliZorluk(q.level))));
+    const merkezi = kaynak === "kisisel"
+      ? []
+      : await depoSorulariniYukle({ sinif: C.sinif, tema: C.tema, kod: C.kod, zorluklar: C.zorluklar }).catch(() => []);
+    const gorulen = new Set();
+    for (const q of [...kisisel, ...merkezi]) {
+      if (!gorulen.has(q.id)) { gorulen.add(q.id); allPool.push(q); }
+    }
+  }
   const perSec = Math.max(0, Number(C.perSec) || 0);
   const deck = Array.isArray(C.qids) && C.qids.length
     ? allPool
@@ -262,6 +311,7 @@ export async function cikisTahta(ctx, id) {
     view.innerHTML = `<div class="jp-stage"><div style="margin:auto;text-align:center"><p>Uygun soru bulunamadı.</p><a class="jp-btn gold" href="#/cikis/${E(id)}">Düzenle</a></div></div>`;
     return;
   }
+  await soruCozumleriHazirla(deck).catch(() => {});
 
   let tallies = deck.map(() => ({ ok: 0, err: 0 }));
   let idx = 0;
@@ -324,7 +374,15 @@ export async function cikisTahta(ctx, id) {
       };
       view.querySelectorAll("[data-mis]").forEach(b => b.onclick = () => {
         const q = deck[+b.dataset.mis];
-        addMistake({ qid: q.id, kod: q.kod || "", answer: q.answer || "", game: "Çıkış Bileti" });
+        addMistake({
+          qid: q.id,
+          kod: q.kod || q.altBaslikKod || "",
+          answer: q.answer || "",
+          game: "Çıkış Bileti",
+          kaynak: q.kaynak || "kisisel",
+          altBaslikKod: q.altBaslikKod || q.kod || "",
+          gorselUrl: q.gorselUrl || ""
+        });
         b.disabled = true; b.textContent = "Eklendi ✓"; toast("Hata defterine eklendi.");
       });
       return;
@@ -373,14 +431,24 @@ export async function cikisTahta(ctx, id) {
     $("#exOkBtn").onclick = () => { t.ok += 1; audio.ok(); $("#exOkBtn").textContent = `✓ Doğru (${t.ok})`; };
     $("#exErrBtn").onclick = () => { t.err += 1; audio.err(); $("#exErrBtn").textContent = `✕ Yanlış (${t.err})`; };
     $("#exNext").onclick = () => {
-      if (t.err > t.ok) addMistake({ qid: q.id, kod: q.kod || "", answer: q.answer || "", game: "Çıkış Bileti" });
+      if (t.err > t.ok) {
+        addMistake({
+          qid: q.id,
+          kod: q.kod || q.altBaslikKod || "",
+          answer: q.answer || "",
+          game: "Çıkış Bileti",
+          kaynak: q.kaynak || "kisisel",
+          altBaslikKod: q.altBaslikKod || q.kod || "",
+          gorselUrl: q.gorselUrl || ""
+        });
+      }
       audio.cardFlip();
       idx += 1; left = perSec; shownAns = false;
       renderLive();
     };
 
     if (!cached) {
-      const src = await fb.getQuestionImg(uid, q.id).catch(() => null);
+      const src = await soruGorselGetir(fb, uid, q, C.depoRefs).catch(() => null);
       if (src) imgCache.set(q.id, src);
       const frame = $("#exFrame");
       if (frame && !detached) frame.innerHTML = src ? `<img src="${E(src)}" alt="Soru görseli">` : `<span class="err">Görsel yüklenemedi.</span>`;

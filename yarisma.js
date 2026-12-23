@@ -16,6 +16,18 @@ const copyText = async (txt, toast, okMsg) => {
 import { QR } from "./qr.js";
 import { makePdf } from "./pdfyaz.js";
 import { manuelForm, soruEkleSecimi } from "./manuel.js";
+import { zorlukEtiketi } from "./soru-depo.js";
+import {
+  gecerliKaynak,
+  depoRefsTopla,
+  depoReferanslariniCoz,
+  soruCozumleriHazirla,
+  soruGorselGetir,
+  gorselBoyutuOlc,
+  kaynakSeciciHTML,
+  kaynakSeciciBagla,
+  mountMerkeziKademeli
+} from "./soru-kaynak.js";
 
 const L5 = "ABCDE";
 const SPD = [15, 10, 5];
@@ -272,7 +284,8 @@ export async function compBuilder(ctx, id) {
   } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
   if (!C) { view.innerHTML = `<div class=card><p class=err>Yarışma bulunamadı.</p><a href="#/yarisma">Yarışmalarım</a></div>`; return; }
   C = { ...DEF(), ...C };
-  const byId = Object.fromEntries(bank.map(q => [q.id, q]));
+  const depoMap = await depoReferanslariniCoz(C.depoRefs);
+  const byId = Object.assign(Object.create(null), depoMap, Object.fromEntries(bank.map(q => [q.id, q])));
   C.stages.forEach(s => s.qs = (s.qs || []).filter(x => byId[x]));
   let compId = id === "yeni" ? null : id;
 
@@ -312,12 +325,17 @@ export async function compBuilder(ctx, id) {
       <div id=stg>${C.stages.map((S, s) => `<div class=stg data-s=${s}>
         <div class="row"><input class=sname value="${E(S.name)}" maxlength=30><button class="btn sm danger" data-rm ${C.stages.length < 2 ? "disabled" : ""}>Aşamayı sil</button></div>
         <div class=two3><label>Soru puanı<input type=number class=spts min=1 max=10000 value=${S.pts}></label><label>Süre (${tUnit})<input type=number class=stime min=1 max=${C.flow === "soru" ? 600 : 120} value=${S.time}></label></div>
-        <div class=qstrip>${S.qs.map((q, i) => `<div class=qs><span class=ord>${i + 1}</span><img src="${E(byId[q].thumb)}" alt=""><span class="ansb ${byId[q].answer ? "" : "none"}">${E(byId[q].answer || "?")}</span>
-          <span class=qsb><button class="btn sm" data-l=${i} title="Sola">◀</button><button class="btn sm" data-r=${i} title="Sağa">▶</button><button class="btn sm danger" data-x=${i}>✕</button></span></div>`).join("")}
+        <div class=qstrip>${S.qs.map((q, i) => {
+          const item = byId[q];
+          const hazir = !!(item.answer || item.tur === "acik" || item.kaynak === "matatolye");
+          const ansText = item.answer || (item.kaynak === "matatolye" ? "Hazır" : "?");
+          return `<div class=qs><span class=ord>${i + 1}</span><img src="${E(item.thumb || item.gorselUrl || "")}" alt=""><span class="ansb ${hazir ? "" : "none"}">${E(ansText)}</span>
+          <span class=qsb><button class="btn sm" data-l=${i} title="Sola">◀</button><button class="btn sm" data-r=${i} title="Sağa">▶</button><button class="btn sm danger" data-x=${i}>✕</button></span></div>`;
+        }).join("")}
           <button class="btn qadd" data-add>＋ Soru ekle</button></div>
       </div>`).join("")}</div>
       <button class=btn id=addst>＋ Aşama ekle</button>
-      <p class="mu sm">Cevabı işaretlenmemiş (?) sorular yarışmada kullanılamaz; önce bankadan cevabını işaretle.</p>`;
+      <p class="mu sm">Cevabı işaretlenmemiş (?) kişisel sorular yarışmada kullanılamaz; MatAtölye Soruları cevap anahtarı başlatılırken otomatik yüklenir.</p>`;
     const bindSeg = (sel, key, num) => $(sel).onclick = e => { const v = e.target.dataset?.v; if (v == null) return; C[key] = num ? +v : v; read(); draw(); };
     bindSeg("#f_kind", "kind"); bindSeg("#f_groups", "groups", 1); bindSeg("#f_flow", "flow"); bindSeg("#f_choices", "choices", 1); bindSeg("#f_wby", "wheelBy");
     $("#f_wheel").onchange = () => { read(); draw(); };
@@ -343,37 +361,144 @@ export async function compBuilder(ctx, id) {
     $("#form").querySelectorAll(".stg").forEach(el => { const S = C.stages[+el.dataset.s]; S.name = clean(el.querySelector(".sname").value) || "Aşama"; S.pts = Math.max(1, Math.min(10000, +el.querySelector(".spts").value || 100)); S.time = Math.max(1, +el.querySelector(".stime").value || 1); });
   }
   function picker(s) {
-    const F = { topic: "" }, S = C.stages[s], used = new Set(C.stages.flatMap(x => x.qs));
+    const F = { kaynak: "kisisel", topic: "", merkeziSorular: [], yukleniyor: false, hata: "", bosNeden: "", altKod: "" };
+    const S = C.stages[s], used = new Set(C.stages.flatMap(x => x.qs));
     const m = document.createElement("div"); m.className = "modal"; document.body.append(m);
     const topics = [...new Set(bank.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-    const dr = () => {
-      const list = bank.filter(q => !F.topic || q.topic === F.topic);
-      const ok = q => q.answer || q.tur === "acik";
-      m.innerHTML = `<div class="mbox big"><div class=row><h3>${E(S.name)} · soru seç</h3><button class="btn primary" id=pk>Tamam (${S.qs.length})</button></div>
-        <label>Konu<select id=pt><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
-        ${bank.length ? "" : `<p class=mu>Bankan boş. Önce <a href="#/kes">kesme aracıyla</a> soru kes.</p>`}
-        <div class=rnd><span>🎲 Konudan rastgele:</span><input id=rn type=number min=1 max=50 value=5 style="width:64px"> soru <button class="btn sm" id=rgo>Çek</button> <span class="mu sm">(Yukarıdaki konu seçilmişse yalnızca o konudan; boş seçili alanda her konudan)</span></div>
-        <div class="qgrid pick">${list.map(q => { const n = S.qs.indexOf(q.id) + 1, other = !n && used.has(q.id); return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${ok(q) ? "" : `disabled title='Cevabı işaretlenmemiş'`}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</b><span class=tp>${E(q.topic || "Konusuz")}</span>${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`; }).join("")}</div></div>`;
-      m.querySelector("#pt").onchange = e => { F.topic = e.target.value; dr(); };
-      m.querySelector("#pk").onclick = () => { m.remove(); draw(); };
-      m.querySelector("#rgo").onclick = () => {
-        const n = Math.max(1, Math.min(50, +m.querySelector("#rn").value || 1));
-        const pool = bank.filter(q => ok(q) && (!F.topic || q.topic === F.topic) && !S.qs.includes(q.id) && !used.has(q.id));
-        for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-        const pick = pool.slice(0, n); S.qs.push(...pick.map(q => q.id));
-        toast(pick.length < n ? `Havuzda yalnızca ${pick.length} uygun soru vardı; hepsi eklendi.` : `${pick.length} soru rastgele eklendi.`); dr();
-      };
-      m.querySelectorAll(".qc").forEach(b => b.onclick = () => { const i = S.qs.indexOf(b.dataset.id); i >= 0 ? S.qs.splice(i, 1) : S.qs.push(b.dataset.id); dr(); });
+    const ok = q => !!(q.answer || q.tur === "acik" || q.kaynak === "matatolye");
+
+    m.innerHTML = `<div class="mbox big">
+      <div class=row><h3>${E(S.name)} · soru seç</h3><button class="btn primary" id=pk>Tamam (${S.qs.length})</button></div>
+      <div id="pkSrc" style="margin:8px 0">${kaynakSeciciHTML(F.kaynak, { ikisiDahil: true })}</div>
+      <div id="pkFilters"></div>
+      <div class=rnd><span>Rastgele ekle:</span><input id=rn type=number min=1 max=50 value=5 style="width:64px"> soru <button class="btn sm" id=rgo>Çek</button> <span class="mu sm">(Aktif filtredeki uygun sorulardan seçilir)</span></div>
+      <div id="pkList"></div>
+    </div>`;
+
+    const pkBtn = m.querySelector("#pk");
+    const filtersEl = m.querySelector("#pkFilters");
+    const listEl = m.querySelector("#pkList");
+
+    const aktifListe = () => {
+      const kis = bank.filter(q => !F.topic || q.topic === F.topic);
+      if (F.kaynak === "kisisel") return kis;
+      if (F.kaynak === "matatolye") return F.merkeziSorular;
+      const gorulen = new Set();
+      const birlesik = [];
+      for (const q of [...kis, ...F.merkeziSorular]) {
+        if (!gorulen.has(q.id)) { gorulen.add(q.id); birlesik.push(q); }
+      }
+      return birlesik;
     };
-    dr();
+
+    const drawList = () => {
+      pkBtn.textContent = `Tamam (${S.qs.length})`;
+      const list = aktifListe();
+      if (F.kaynak !== "kisisel" && F.yukleniyor) {
+        listEl.innerHTML = `<p class="mu sm">MatAtölye Soruları yükleniyor…</p>`;
+        return;
+      }
+      if (F.kaynak === "matatolye" && F.hata) {
+        listEl.innerHTML = `<p class="err">${E(F.hata)}</p>`;
+        return;
+      }
+      if (F.kaynak === "matatolye" && !F.altKod) {
+        listEl.innerHTML = `<p class="mu sm">Soruları görüntülemek için sınıf, tema ve alt başlık seçin.</p>`;
+        return;
+      }
+      if (!list.length) {
+        const bosMsg = F.kaynak === "kisisel"
+          ? (bank.length ? "Bu konuda soru bulunamadı." : `Kişisel soru bankanız boş. Önce <a href="#/kes">kesme aracıyla</a> soru ekleyin veya MatAtölye Soruları sekmesine geçin.`)
+          : E(F.bosNeden || "Seçili filtrede soru bulunamadı.");
+        listEl.innerHTML = `<p class="mu sm">${bosMsg}</p>`;
+        return;
+      }
+      listEl.innerHTML = `<div class="qgrid pick">${list.map(q => {
+        const n = S.qs.indexOf(q.id) + 1;
+        const other = !n && used.has(q.id);
+        const merkez = q.kaynak === "matatolye";
+        const badge = merkez ? (zorlukEtiketi(q.zorluk) || "Hazır") : (q.answer || "?");
+        const etiketTxt = merkez ? (q.altBaslik || q.tema || "MatAtölye") : (q.topic || "Konusuz");
+        return `<button class="qc ${n ? "chosen" : ""} ${other ? "dim" : ""}" data-id="${E(q.id)}" ${ok(q) ? "" : `disabled title='Cevabı işaretlenmemiş'`}>${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb || q.gorselUrl || "")}" alt="" loading=lazy><span class=qm><b class="ansb ${ok(q) ? "" : "none"}">${E(badge)}</b><span class=tp>${E(etiketTxt)}</span>${merkez ? `<span class="mk-src-tag">MatAtölye</span>` : ""}${other ? "<span class=tp>başka aşamada</span>" : ""}</span></button>`;
+      }).join("")}</div>`;
+      listEl.querySelectorAll(".qc").forEach(b => b.onclick = () => {
+        const id = b.dataset.id;
+        const i = S.qs.indexOf(id);
+        if (i >= 0) S.qs.splice(i, 1);
+        else {
+          const found = list.find(x => x.id === id);
+          if (found) byId[id] = found;
+          S.qs.push(id);
+        }
+        drawList();
+      });
+    };
+
+    const drawFilters = () => {
+      filtersEl.innerHTML = "";
+      if (F.kaynak === "kisisel" || F.kaynak === "ikisi") {
+        const kWrap = document.createElement("div");
+        kWrap.innerHTML = `<label>Soru Bankam konusu<select id=pt><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>`;
+        filtersEl.append(kWrap);
+        kWrap.querySelector("#pt").onchange = e => { F.topic = e.target.value; drawList(); };
+      }
+      if (F.kaynak === "matatolye" || F.kaynak === "ikisi") {
+        const mWrap = document.createElement("div");
+        mWrap.style.marginTop = F.kaynak === "ikisi" ? "10px" : "0";
+        filtersEl.append(mWrap);
+        mountMerkeziKademeli({
+          container: mWrap,
+          onChange: ({ sorular, yukleniyor, hata, bosNeden, altKod }) => {
+            F.merkeziSorular = sorular || [];
+            F.yukleniyor = !!yukleniyor;
+            F.hata = hata || "";
+            F.bosNeden = bosNeden || "";
+            F.altKod = altKod || "";
+            for (const q of F.merkeziSorular) byId[q.id] = q;
+            drawList();
+          }
+        });
+      } else {
+        F.merkeziSorular = [];
+        F.yukleniyor = false;
+        F.hata = "";
+        F.altKod = "";
+        drawList();
+      }
+    };
+
+    kaynakSeciciBagla(m.querySelector("#pkSrc"), next => {
+      F.kaynak = gecerliKaynak(next, true);
+      drawFilters();
+    });
+
+    pkBtn.onclick = () => { m.remove(); draw(); };
+    m.querySelector("#rgo").onclick = () => {
+      const n = Math.max(1, Math.min(50, +m.querySelector("#rn").value || 1));
+      const pool = aktifListe().filter(q => ok(q) && !S.qs.includes(q.id) && !used.has(q.id));
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      const pick = pool.slice(0, n);
+      for (const q of pick) byId[q.id] = q;
+      S.qs.push(...pick.map(q => q.id));
+      toast(pick.length < n ? `Havuzda yalnızca ${pick.length} uygun soru vardı; hepsi eklendi.` : `${pick.length} soru rastgele eklendi.`);
+      drawList();
+    };
+
+    drawFilters();
   }
-  const save = async () => { read(); compId = await fb.saveComp(uid, compId, structuredClone(C)); if (location.hash !== "#/yarisma/" + compId) history.replaceState(null, "", "#/yarisma/" + compId); };
+  const syncDepoRefs = () => {
+    const usedQs = C.stages.flatMap(S => (S.qs || []).map(id => byId[id]).filter(Boolean));
+    const refs = depoRefsTopla(usedQs);
+    if (Object.keys(refs).length) C.depoRefs = refs;
+    else delete C.depoRefs;
+  };
+  const save = async () => { read(); syncDepoRefs(); compId = await fb.saveComp(uid, compId, structuredClone(C)); if (location.hash !== "#/yarisma/" + compId) history.replaceState(null, "", "#/yarisma/" + compId); };
   $("#save").onclick = () => run($("#save"), async () => { await save(); toast("Yarışma kaydedildi."); });
   $("#live").onclick = () => run($("#live"), async () => {
     read();
     const st = C.stages.filter(S => S.qs.length);
     if (!st.length) return toast("Önce en az bir aşamaya soru ekle.", "err");
-    if (st.some(S => S.qs.some(q => !byId[q].answer && byId[q].tur !== "acik"))) return toast("Cevabı işaretlenmemiş sorular var.", "err");
+    if (st.some(S => S.qs.some(q => !byId[q].answer && byId[q].tur !== "acik" && byId[q].kaynak !== "matatolye"))) return toast("Cevabı işaretlenmemiş sorular var.", "err");
     // Hangi adımın ne kadar sürdüğünü ölç (tahtada küçük yazıyla gösterilir)
     const btn = $("#live"), tm = [], t0 = now(); let tp = t0;
     const step = (txt) => { btn.textContent = txt; };
@@ -383,16 +508,26 @@ export async function compBuilder(ctx, id) {
     let code = newCode();
     const key = {}, jobs = [], nQ = st.reduce((t, S) => t + S.qs.length, 0); let got = 0;
     step(`2/3 Sorular hazırlanıyor 0/${nQ}…`);
+    const allStageQs = st.flatMap(S => S.qs.map(id => byId[id]).filter(Boolean));
+    await soruCozumleriHazirla(allStageQs);
+    if (st.some(S => S.qs.some(q => !byId[q].answer && byId[q].tur !== "acik"))) {
+      return toast("Bazı soruların cevap anahtarı yüklenemedi.", "err");
+    }
     // Sınırlı paralellik: soru sırası korunur, yüzlerce ağ isteği aynı anda açılmaz.
     for (let s = 0; s < st.length; s++) for (let i = 0; i < st[s].qs.length; i++) {
       const q = byId[st[s].qs[i]]; key[kOf(s, i)] = q.answer;
       jobs.push({ q, s, i });
     }
-    const qs = await mapLimit(jobs, 6, async ({q,s,i}) => {
-      const img = q.tmpImg || await fb.getQuestionImg(uid, q.id).catch(() => null) || q.thumb;
+    const qs = await mapLimit(jobs, 6, async ({ q, s, i }) => {
+      const img = q.tmpImg || await soruGorselGetir(fb, uid, q, C.depoRefs).catch(() => null) || q.thumb;
       if (!img) throw new Error("Bir sorunun görseli bulunamadı.");
+      let w = q.w, h = q.h;
+      if (q.kaynak === "matatolye" && (!w || !h || (w === 800 && h === 480))) {
+        const m = await gorselBoyutuOlc(img).catch(() => null);
+        if (m) { w = m.w; h = m.h; }
+      }
       step(`2/3 Sorular hazırlanıyor ${++got}/${nQ}…`);
-      return { k:kOf(s,i), st:s, i, img, w:q.w, h:q.h, tur:q.tur || "coktan" };
+      return { k: kOf(s, i), st: s, i, img, w, h, tur: q.tur || "coktan" };
     }); mark("indir");
     const types = Object.fromEntries(qs.map(x => [x.k, x.tur]));
     const live = { owner: uid, title: C.title || "Yarışma", kind: C.kind, flow: C.flow, groups: C.kind === "grup" ? C.groups : 0, choices: C.choices, speed: C.speed, wheel: C.wheel, wheelBy: C.wheelBy || "tahta", hint: C.hint, penalty: C.penalty,

@@ -7,7 +7,17 @@ import {
   toggleStageFullscreen,
   fmtNum
 } from "./game-common.js";
-import { addMistake, matchTopicFilter, mountCascadeTopicFilter } from "./sinif.js";
+import { addMistake, matchTopicFilter } from "./sinif.js";
+import { ZORLUKLAR, zorlukEtiketi, gecerliZorluk } from "./soru-depo.js";
+import {
+  gecerliKaynak,
+  depoRefsTopla,
+  depoReferanslariniCoz,
+  depoSorulariniYukle,
+  soruCozumleriHazirla,
+  soruGorselGetir,
+  mountKaynakliHavuz
+} from "./soru-kaynak.js";
 
 const PRIZES = [100, 250, 500, 1000, 2000, 5000, 10000, 25000, 50000, 100000, 250000, 1000000];
 const SAFE_IDXS = new Set([2, 6, 11]);
@@ -125,10 +135,20 @@ export async function milyonerBuilder(ctx, id) {
 
   let cid = id === "yeni" ? null : id;
   let pickedIds = new Set(Array.isArray(C.qids) ? C.qids : []);
-  let filter = { sinif: C.sinif || "", tema: C.tema || "", kod: C.kod || "" };
-  const hasAns = q => !!q.answer;
+  const depoMap = await depoReferanslariniCoz(C.depoRefs);
+  const byId = Object.assign(Object.create(null), depoMap, Object.fromEntries(bank.map(q => [q.id, q])));
+  let filter = {
+    kaynak: gecerliKaynak(C.kaynak || "kisisel", true),
+    sinif: C.sinif || "",
+    tema: C.tema || "",
+    kod: C.kod || "",
+    zorluklar: Array.isArray(C.zorluklar) ? [...C.zorluklar] : []
+  };
+  const hasAns = q => !!(q.answer || q.kaynak === "matatolye");
+  let latestPool = [];
 
   function renderMatchInfo(matched) {
+    for (const q of matched) byId[q.id] = q;
     const info = $("#mlMatchInfo");
     const listBox = $("#mlQPickList");
     if (info) {
@@ -141,10 +161,18 @@ export async function milyonerBuilder(ctx, id) {
         listBox.innerHTML = `<p class="mu sm">Bu filtrede cevaplı soru bulunamadı.</p>`;
         return;
       }
-      listBox.innerHTML = matched.slice(0, 60).map(q => `<label class="mt-qcheck">
+      listBox.innerHTML = matched.slice(0, 60).map(q => {
+        const baslik = q.kaynak === "matatolye"
+          ? (q.altBaslik || q.tema || "MatAtölye")
+          : (q.kod ? etiket(q.kod, true) : "Konusuz");
+        const ek = q.kaynak === "matatolye"
+          ? ` · ${zorlukEtiketi(q.zorluk) || "Orta"} · MatAtölye`
+          : ` · Cevap: ${q.answer}`;
+        return `<label class="mt-qcheck">
         <input type="checkbox" data-qpick="${E(q.id)}" ${pickedIds.has(q.id) ? "checked" : ""}>
-        <span><strong>${E(q.kod ? etiket(q.kod, true) : "Konusuz")}</strong> · Cevap: ${E(q.answer)}</span>
-      </label>`).join("");
+        <span><strong>${E(baslik)}</strong>${E(ek)}</span>
+      </label>`;
+      }).join("");
       listBox.querySelectorAll("[data-qpick]").forEach(chk => chk.onchange = () => {
         if (chk.checked) pickedIds.add(chk.dataset.qpick);
         else pickedIds.delete(chk.dataset.qpick);
@@ -157,7 +185,6 @@ export async function milyonerBuilder(ctx, id) {
   }
 
   function render() {
-    const matched = bank.filter(q => hasAns(q) && matchTopicFilter(q, filter));
     view.innerHTML = `<div class="jp-workspace">
       <div class="jp-builder-bar">
         <div class="jp-builder-title-wrap">
@@ -202,21 +229,21 @@ export async function milyonerBuilder(ctx, id) {
       </section>
     </div>`;
 
-    mountCascadeTopicFilter({
+    mountKaynakliHavuz({
       container: $("#mlCascade"),
       bank,
       filterFn: hasAns,
       initial: filter,
-      onChange: (next, matchedQs) => {
-        filter = next;
-        renderMatchInfo(matchedQs);
+      onChange: ({ kaynak, sinif, tema, kod, zorluklar, havuz }) => {
+        filter = { kaynak, sinif, tema, kod, zorluklar };
+        latestPool = havuz || [];
+        renderMatchInfo(latestPool);
       }
     });
-    renderMatchInfo(matched);
 
     $("#mlClearPick").onclick = () => {
       pickedIds.clear();
-      renderMatchInfo(bank.filter(q => hasAns(q) && matchTopicFilter(q, filter)));
+      renderMatchInfo(latestPool);
     };
 
     $("#mlSave").onclick = () => run($("#mlSave"), async () => {
@@ -224,20 +251,24 @@ export async function milyonerBuilder(ctx, id) {
       const stepCount = +$("#mlSteps").value || 10;
       const soruSure = +$("#mlSure").value || 0;
       const pool = pickedIds.size
-        ? bank.filter(q => hasAns(q) && pickedIds.has(q.id))
-        : bank.filter(q => hasAns(q) && matchTopicFilter(q, filter));
+        ? [...pickedIds].map(x => byId[x]).filter(q => q && hasAns(q))
+        : latestPool;
       if (!title) return toast("Yarışma başlığı yaz.", "err");
       if (pool.length < 4) return toast("En az 4 cevaplı soru gerekli.", "err");
+      const depoRefs = pickedIds.size ? depoRefsTopla(pool) : {};
       C = {
         tip: "milyoner",
         title,
+        kaynak: filter.kaynak || "kisisel",
         sinif: filter.sinif || "",
         tema: filter.tema || "",
         kod: filter.kod || "",
+        zorluklar: filter.zorluklar || [],
         qids: [...pickedIds],
         stepCount,
         soruSure
       };
+      if (Object.keys(depoRefs).length) C.depoRefs = depoRefs;
       cid = await fb.saveComp(uid, cid, C);
       if (location.hash !== "#/milyoner/" + cid) history.replaceState(null, "", "#/milyoner/" + cid);
       toast("Milyoner yarışması kaydedildi.");
@@ -275,9 +306,25 @@ export async function milyonerTahta(ctx, id) {
     return;
   }
 
-  const allPool = Array.isArray(C.qids) && C.qids.length
-    ? bank.filter(q => q.answer && C.qids.includes(q.id))
-    : bank.filter(q => q.answer && matchTopicFilter(q, C));
+  let allPool = [];
+  if (Array.isArray(C.qids) && C.qids.length) {
+    const depoMap = await depoReferanslariniCoz(C.depoRefs);
+    const byId = Object.assign(Object.create(null), depoMap, Object.fromEntries(bank.map(q => [q.id, q])));
+    allPool = C.qids.map(x => byId[x]).filter(q => q && (q.answer || q.kaynak === "matatolye"));
+  } else {
+    const kaynak = gecerliKaynak(C.kaynak || "kisisel", true);
+    const zSet = new Set((C.zorluklar || []).map(gecerliZorluk).filter(Boolean));
+    const kisisel = kaynak === "matatolye"
+      ? []
+      : bank.filter(q => q.answer && matchTopicFilter(q, C) && (!zSet.size || zSet.size >= ZORLUKLAR.length || zSet.has(gecerliZorluk(q.level))));
+    const merkezi = kaynak === "kisisel"
+      ? []
+      : await depoSorulariniYukle({ sinif: C.sinif, tema: C.tema, kod: C.kod, zorluklar: C.zorluklar }).catch(() => []);
+    const gorulen = new Set();
+    for (const q of [...kisisel, ...merkezi]) {
+      if (!gorulen.has(q.id)) { gorulen.add(q.id); allPool.push(q); }
+    }
+  }
   const soruSure = Math.max(0, Number(C.soruSure) || 0);
   const stepCount = Math.max(4, Math.min(12, Number(C.stepCount) || 10));
   const imgCache = new Map();
@@ -354,20 +401,32 @@ export async function milyonerTahta(ctx, id) {
           </div>
         </div>
       </div>`;
-      $("#mlAgain").onclick = () => { initRun(); renderLive(); };
+      $("#mlAgain").onclick = async () => { initRun(); await soruCozumleriHazirla(deck).catch(() => {}); renderLive(); };
       const sm = $("#mlSaveMis");
       if (sm) sm.onclick = () => {
-        addMistake({ qid: lastQ.id, kod: lastQ.kod || "", answer: lastQ.answer || "", game: "Milyoner" });
+        addMistake({
+          qid: lastQ.id,
+          kod: lastQ.kod || lastQ.altBaslikKod || "",
+          answer: lastQ.answer || "",
+          game: "Milyoner",
+          kaynak: lastQ.kaynak || "kisisel",
+          altBaslikKod: lastQ.altBaslikKod || lastQ.kod || "",
+          gorselUrl: lastQ.gorselUrl || ""
+        });
         sm.disabled = true; sm.textContent = "Eklendi ✓"; toast("Hata defterine eklendi.");
       };
       return;
     }
 
     const q = deck[idx];
+    if (q.kaynak === "matatolye" && !q.answer) {
+      await soruCozumleriHazirla([q]).catch(() => {});
+    }
     const prize = ladder[idx];
     const cachedImg = imgCache.get(q.id);
-    const isMC = /^[A-E]$/i.test(String(q.answer || "").trim());
-    const opts = isMC ? ["A", "B", "C", "D"] : [];
+    const ansUpper = String(q.answer || "").trim().toUpperCase();
+    const isMC = /^[A-E]$/.test(ansUpper);
+    const opts = isMC ? (ansUpper === "E" || q.kaynak === "matatolye" ? ["A", "B", "C", "D", "E"] : ["A", "B", "C", "D"]) : [];
 
     view.innerHTML = `<div class="jp-stage" id="mlStage">
       <header class="jp-hud">
@@ -445,12 +504,15 @@ export async function milyonerTahta(ctx, id) {
       });
       pollData = res; audio.daily(); renderLive();
     };
-    $("#jkSwap").onclick = () => {
+    $("#jkSwap").onclick = async () => {
       if (!jokers.swap) return;
       jokers.swap = false;
       const usedIds = new Set(deck.map(x => x.id));
       const repl = shuffle(allPool.filter(x => !usedIds.has(x.id)))[0];
       if (!repl) return toast("Yedek soru kalmadı.", "err");
+      if (repl.kaynak === "matatolye" && !repl.answer) {
+        await soruCozumleriHazirla([repl]).catch(() => {});
+      }
       deck[idx] = repl; eliminated = []; pollData = null; answerShown = false; left = soruSure;
       audio.cardFlip(); renderLive();
     };
@@ -465,12 +527,20 @@ export async function milyonerTahta(ctx, id) {
     };
     $("#mlErr").onclick = () => {
       clearInterval(timerId); audio.err();
-      addMistake({ qid: q.id, kod: q.kod || "", answer: q.answer || "", game: "Milyoner" });
+      addMistake({
+        qid: q.id,
+        kod: q.kod || q.altBaslikKod || "",
+        answer: q.answer || "",
+        game: "Milyoner",
+        kaynak: q.kaynak || "kisisel",
+        altBaslikKod: q.altBaslikKod || q.kod || "",
+        gorselUrl: q.gorselUrl || ""
+      });
       lastAward = safeScore(); status = "fail"; renderLive();
     };
 
     if (!cachedImg) {
-      const src = await fb.getQuestionImg(uid, q.id).catch(() => null);
+      const src = await soruGorselGetir(fb, uid, q, C.depoRefs).catch(() => null);
       if (src) imgCache.set(q.id, src);
       const frame = $("#mlFrame");
       if (frame && !detached) frame.innerHTML = src ? `<img src="${E(src)}" alt="Soru görseli">` : `<span style="color:#7f1d1d">Görsel yüklenemedi.</span>`;
@@ -483,5 +553,6 @@ export async function milyonerTahta(ctx, id) {
     view.innerHTML = `<div class="jp-stage"><div style="margin:auto;text-align:center"><p>Uygun cevaplı soru bulunamadı.</p><a class="jp-btn gold" href="#/milyoner/${E(id)}">Oyunu düzenle</a></div></div>`;
     return;
   }
+  await soruCozumleriHazirla(deck).catch(() => {});
   renderLive();
 }

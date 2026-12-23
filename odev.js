@@ -1,6 +1,7 @@
 import { mapLimit } from "./perf.js";
 // MatAtölye · Dijital test / ödev modu: öğretmen yayınlar, öğrenci okul dışında tablet ya da telefonda çözer
 import { QR } from "./qr.js";
+import { depoReferanslariniCoz, soruCozumleriHazirla, soruGorselGetir } from "./soru-kaynak.js";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const fmt = ms => new Date(ms).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
@@ -24,12 +25,17 @@ const saveBlob = (blob, name) => { const url = URL.createObjectURL(blob), a = do
 
 /* ---------- Öğretmen: yayınla ---------- */
 export async function odevPublishModal(ctx, test) {
-  const { fb, uid, toast, run, msg } = ctx;
-  const bank = await fb.listQuestions(uid), byId = Object.fromEntries(bank.map(q => [q.id, q]));
+  const { fb, uid, toast, run } = ctx;
+  const [bank, depoMap] = await Promise.all([
+    fb.listQuestions(uid),
+    depoReferanslariniCoz(test?.depoRefs)
+  ]);
+  const byId = Object.assign(Object.create(null), Object.fromEntries(bank.map(q => [q.id, q])), depoMap);
   const ids = (test.qs || []).filter(id => byId[id]);
+  await soruCozumleriHazirla(ids.map(id => byId[id]));
   const cevapsiz = ids.filter(id => !byId[id].answer).length;
   const m = document.createElement("div"); m.className = "modal";
-  m.innerHTML = `<div class=mbox><div class=row><h3>📝 Ödev olarak yayınla</h3><button class="btn sm ghost" id=ox>✕ Kapat</button></div>
+  m.innerHTML = `<div class=mbox><div class=row><h3>Ödev olarak yayınla</h3><button class="btn sm ghost" id=ox>Kapat</button></div>
     <p class="mu sm">${ids.length} soru. Öğrenci bağlantıyı ya da QR kodunu açıp hesap açmadan çözer.</p>
     ${cevapsiz ? `<p class=err>${cevapsiz} sorunun cevabı işaretlenmemiş; onlar puanlanmaz.</p>` : ""}
     <label>Ödev adı<input id=ot value="${esc(test.title || test.exam || "Ödev")}" maxlength=100></label>
@@ -45,10 +51,10 @@ export async function odevPublishModal(ctx, test) {
   m.querySelector("#og").onclick = e => { const g = e.target.dataset?.g; if (!g) return; gor = g; m.querySelectorAll("#og button").forEach(b => b.classList.toggle("on", b.dataset.g === g)); };
   const showLink = id => {
     const url = linkOf(id);
-    m.querySelector(".mbox").innerHTML = `<div class=row><h3>✅ Ödev yayında</h3><button class="btn sm ghost" id=ox2>✕ Kapat</button></div>
+    m.querySelector(".mbox").innerHTML = `<div class=row><h3>Ödev yayında</h3><button class="btn sm ghost" id=ox2>Kapat</button></div>
       <div class=qrbig style="max-width:280px">${QR.svg(url, 280)}</div>
       <p class="mu sm"><a href="${esc(url)}" target=_blank>${esc(url)}</a></p>
-      <button class="btn" id=cp>📋 Bağlantıyı kopyala</button>
+      <button class="btn" id=cp>Bağlantıyı kopyala</button>
       <p class="mu sm">Sonuçları ve teslimleri “Ödevler” sayfasından takip edebilirsin.</p>`;
     m.querySelector("#ox2").onclick = close;
     m.querySelector("#cp").onclick = () => { navigator.clipboard?.writeText(url); toast("Bağlantı kopyalandı."); };
@@ -59,9 +65,10 @@ export async function odevPublishModal(ctx, test) {
     if (!(en > b)) throw new Error("Bitiş tarihi başlangıçtan sonra olmalı.");
     if (ids.length > 200) throw new Error("Bir ödev en fazla 200 soru içerebilir.");
     const items = await mapLimit(ids, 6, async id => {
-      const img = await fb.getQuestionImg(uid, id);
+      const q = byId[id];
+      const img = await soruGorselGetir(fb, uid, q, test.depoRefs);
       if (!img) throw new Error("Bir sorunun görseli bulunamadı.");
-      return { img, tur: byId[id].tur || "coktan", cevap: byId[id].answer || "" };
+      return { img, tur: q.tur || "coktan", cevap: q.answer || "" };
     });
     const id = await fb.odevYayinla(uid, { title: ad.slice(0, 100), testTitle: test.title || "", baslangic: b, bitis: en,
       sure: Math.max(0, Math.min(600, +m.querySelector("#os").value || 0)), gorunum: gor, karistir: m.querySelector("#ok").checked }, items);

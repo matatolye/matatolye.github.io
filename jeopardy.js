@@ -3,6 +3,19 @@ import { KONU, SINIFLAR, etiket } from "./konular.js";
 import { tahtaSonucu, createGameAudio } from "./game-common.js";
 import { onDetach } from "./perf.js";
 import { addMistake } from "./sinif.js";
+import { altBaslikSorulariYukle, zorlukEtiketi, soruFiltrele } from "./soru-depo.js";
+import {
+  gecerliKaynak,
+  merkeziSoruyuUyarla,
+  depoRefsTopla,
+  depoReferanslariniCoz,
+  soruCozumleriHazirla,
+  soruGorselGetir,
+  kaynakSeciciHTML,
+  kaynakSeciciBagla,
+  zorlukFiltreHTML,
+  zorlukFiltreBagla
+} from "./soru-kaynak.js";
 
 export const DEGERLER = [100, 200, 300, 400, 500];
 export const CEZA = [0, 10, 20, 25, 50];
@@ -249,14 +262,65 @@ export async function jeopardyBuilder(ctx, id) {
     return;
   }
   let cid = id === "yeni" ? null : id;
-  const cevapli = q => q.answer || q.tur === "acik";
-  const byId = Object.fromEntries(bank.map(q => [q.id, q]));
+  C.kaynak = gecerliKaynak(C.kaynak || "kisisel", true);
+  C.zorluklar = Array.isArray(C.zorluklar) ? [...C.zorluklar] : [];
+  const depoMap = await depoReferanslariniCoz(C.depoRefs);
+  const cevapli = q => !!(q.answer || q.tur === "acik" || q.kaynak === "matatolye");
+  const byId = Object.assign(Object.create(null), depoMap, Object.fromEntries(bank.map(q => [q.id, q])));
+  const depoByKod = new Map();
+
+  async function ensureDepoForCols() {
+    if (C.kaynak === "kisisel") return;
+    const kodlar = [...new Set(C.cols.map(c => c.kod).filter(Boolean))].filter(k => !depoByKod.has(k));
+    if (!kodlar.length) return;
+    await Promise.all(kodlar.map(async kod => {
+      try {
+        const res = await altBaslikSorulariYukle(kod);
+        const list = (res?.sorular || []).map(merkeziSoruyuUyarla).filter(Boolean);
+        for (const q of list) byId[q.id] = q;
+        depoByKod.set(kod, list);
+      } catch {
+        depoByKod.set(kod, []);
+      }
+    }));
+  }
 
   function soruSecenekleri(kod, secili) {
-    const esles = bank.filter(q => cevapli(q) && q.kod === kod);
-    const liste = esles.length ? esles : bank.filter(cevapli);
-    const not = !esles.length && kod ? `<option disabled>Bu konuda cevaplı soru yok; tüm banka gösteriliyor</option>` : "";
-    return `<option value="">— soru seç —</option>${not}${liste.map(q => `<option value="${E(q.id)}" ${q.id === secili ? "selected" : ""}>${E(q.answer || "?")} · ${E(q.kod ? etiket(q.kod, true) : q.topic || "Konusuz")}${q.source ? " · " + E(q.source) : ""}</option>`).join("")}`;
+    const kisiselEsles = bank.filter(q => cevapli(q) && q.kod === kod);
+    const kisiselListe = kisiselEsles.length ? kisiselEsles : bank.filter(cevapli);
+    const merkeziHam = kod ? (depoByKod.get(kod) || []) : [];
+    const merkeziListe = soruFiltrele(merkeziHam, { zorluklar: C.zorluklar });
+
+    let liste = [];
+    if (C.kaynak === "kisisel") liste = kisiselListe;
+    else if (C.kaynak === "matatolye") liste = merkeziListe;
+    else {
+      const gorulen = new Set();
+      for (const q of [...kisiselEsles, ...merkeziListe]) {
+        if (!gorulen.has(q.id)) { gorulen.add(q.id); liste.push(q); }
+      }
+      if (!liste.length) liste = kisiselListe;
+    }
+
+    if (secili && byId[secili] && !liste.some(q => q.id === secili)) {
+      liste = [byId[secili], ...liste];
+    }
+
+    let not = "";
+    if (C.kaynak === "kisisel" && !kisiselEsles.length && kod) {
+      not = `<option disabled>Bu konuda cevaplı soru yok; tüm banka gösteriliyor</option>`;
+    } else if (C.kaynak === "matatolye" && kod && !merkeziListe.length) {
+      not = `<option disabled>Bu alt başlıkta seçili zorlukta merkezi soru yok</option>`;
+    } else if (C.kaynak === "matatolye" && !kod) {
+      not = `<option disabled>Önce sütun konusunu seçin</option>`;
+    }
+
+    return `<option value="">— soru seç —</option>${not}${liste.map(q => {
+      const lbl = q.kaynak === "matatolye"
+        ? `${zorlukEtiketi(q.zorluk) || "Orta"} · MatAtölye · ${q.altBaslik || q.id}`
+        : `${q.answer || "?"} · ${q.kod ? etiket(q.kod, true) : q.topic || "Konusuz"}${q.source ? " · " + q.source : ""}`;
+      return `<option value="${E(q.id)}" ${q.id === secili ? "selected" : ""}>${E(lbl)}</option>`;
+    }).join("")}`;
   }
 
   function stats() {
@@ -299,7 +363,10 @@ export async function jeopardyBuilder(ctx, id) {
           <span>Soru süresi</span>
           <select id="jsure" style="width:auto;min-width:136px;margin:0">${SORU_SURE.map(o => `<option value="${o.v}" ${(+C.soruSure || 0) === o.v ? "selected" : ""}>${o.label}</option>`).join("")}</select>
         </label>
-        <span class="mu sm">Tahtada her soru açıldığında isteğe bağlı geri sayım sayacı ve öğretmen için gizli cevap göstergesi bulunur.</span>
+        <div id="jpSrcWrap" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          ${kaynakSeciciHTML(C.kaynak, { ikisiDahil: true })}
+          ${C.kaynak !== "kisisel" ? zorlukFiltreHTML(C.zorluklar) : ""}
+        </div>
       </div>
 
       <div class="jp-editor-scroll">
@@ -375,17 +442,23 @@ export async function jeopardyBuilder(ctx, id) {
           <button type="button" class="jp-close" data-x aria-label="Kapat">×</button>
         </div>
         <div class="jp-question-frame" id="jpPrevFrame"><span style="color:#49566c">Görsel yükleniyor…</span></div>
-        ${q?.answer ? `<p style="margin:0;color:#ffe69c;font-weight:700">Cevap: ${E(q.answer)}</p>` : ""}
+        <p id="jpPrevAns" style="margin:0;color:#ffe69c;font-weight:700">${q?.answer ? `Cevap: ${E(q.answer)}` : ""}</p>
         <div class="jp-modal-footer"><button type="button" class="jp-btn gold" data-x2>Kapat</button></div>`
     });
     modal.box.querySelector("[data-x]").onclick = modal.close;
     modal.box.querySelector("[data-x2]").onclick = modal.close;
-    const src = await fb.getQuestionImg(uid, qid).catch(() => null);
+    const [src] = await Promise.all([
+      soruGorselGetir(fb, uid, q || qid, C.depoRefs).catch(() => null),
+      q?.kaynak === "matatolye" && !q.answer ? soruCozumleriHazirla([q]).catch(() => {}) : Promise.resolve()
+    ]);
     const frame = modal.box.querySelector("#jpPrevFrame");
-    if (!frame) return;
-    frame.innerHTML = src
-      ? `<img src="${E(src)}" alt="Soru görseli">`
-      : `<span style="color:#7f1d1d">Soru görseli yüklenemedi.</span>`;
+    if (frame) {
+      frame.innerHTML = src
+        ? `<img src="${E(src)}" alt="Soru görseli">`
+        : `<span style="color:#7f1d1d">Soru görseli yüklenemedi.</span>`;
+    }
+    const ansEl = modal.box.querySelector("#jpPrevAns");
+    if (ansEl && q?.answer) ansEl.textContent = `Cevap: ${q.answer}`;
   }
 
   function bind() {
@@ -393,7 +466,23 @@ export async function jeopardyBuilder(ctx, id) {
     $("#jc").onchange = () => { C.ceza = +$("#jc").value; };
     const js = $("#jsure");
     if (js) js.onchange = () => { C.soruSure = +js.value || 0; };
-    view.querySelectorAll("[data-kol]").forEach(el => el.onchange = () => { oku(); draw(); });
+    const srcWrap = $("#jpSrcWrap");
+    if (srcWrap) {
+      kaynakSeciciBagla(srcWrap, async next => {
+        oku();
+        C.kaynak = gecerliKaynak(next, true);
+        await ensureDepoForCols();
+        draw();
+      });
+      if (C.kaynak !== "kisisel") {
+        zorlukFiltreBagla(srcWrap, C.zorluklar, next => {
+          oku();
+          C.zorluklar = next;
+          draw();
+        });
+      }
+    }
+    view.querySelectorAll("[data-kol]").forEach(el => el.onchange = async () => { oku(); await ensureDepoForCols(); draw(); });
     view.querySelectorAll("[data-kolsil]").forEach(el => el.onclick = () => {
       oku();
       if (C.cols.length > 1) C.cols.splice(+el.dataset.kolsil, 1);
@@ -436,13 +525,27 @@ export async function jeopardyBuilder(ctx, id) {
       if (!C.title) return toast("Başlık yaz.", "err");
       if (C.cols.some(c => !c.kod)) return toast("Her sütun için bir konu seç.", "err");
       if (C.cols.some(c => c.cells.some(h => !h.qid))) return toast("Boş kare var; her karede bir soru olmalı.", "err");
-      cid = await fb.saveComp(uid, cid, { tip: "jeopardy", title: C.title, cols: C.cols, ceza: C.ceza, soruSure: +C.soruSure || 0 });
+      const secilenler = C.cols.flatMap(c => c.cells.map(h => byId[h.qid]).filter(Boolean));
+      const depoRefs = depoRefsTopla(secilenler);
+      const payload = {
+        tip: "jeopardy",
+        title: C.title,
+        cols: C.cols,
+        ceza: C.ceza,
+        soruSure: +C.soruSure || 0,
+        kaynak: C.kaynak,
+        zorluklar: C.zorluklar
+      };
+      if (Object.keys(depoRefs).length) payload.depoRefs = depoRefs;
+      C.depoRefs = payload.depoRefs;
+      cid = await fb.saveComp(uid, cid, payload);
       if (location.hash !== "#/jeopardy/" + cid) history.replaceState(null, "", "#/jeopardy/" + cid);
       toast("Jeopardy kaydedildi.");
       draw();
     });
   }
 
+  await ensureDepoForCols();
   draw();
 }
 
@@ -495,6 +598,14 @@ export async function jeopardyTahta(ctx, id) {
     if (detached) return;
     for (const q of bank) if (q.answer) answerMap.set(q.id, q.answer);
   }).catch(() => { });
+  if (C.depoRefs && Object.keys(C.depoRefs).length) {
+    depoReferanslariniCoz(C.depoRefs).then(async dMap => {
+      if (detached) return;
+      const list = Object.values(dMap);
+      await soruCozumleriHazirla(list);
+      for (const q of list) if (q.answer) answerMap.set(q.id, q.answer);
+    }).catch(() => { });
+  }
 
   const pushUndo = () => {
     undoStack.push({
@@ -508,7 +619,7 @@ export async function jeopardyTahta(ctx, id) {
 
   const kaydet = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
   const imgs = {};
-  const loadImg = async qid => (imgs[qid] ??= (await fb.getQuestionImg(uid, qid).catch(() => null)) || "");
+  const loadImg = async qid => (imgs[qid] ??= (await soruGorselGetir(fb, uid, qid, C.depoRefs).catch(() => null)) || "");
   const kk = (ci, r) => `${ci}:${r}`;
   const totalSquares = C.cols.length * DEGERLER.length;
   const usedCount = () => C.cols.reduce((t, c, ci) => t + c.cells.filter((_, r) => S.used[kk(ci, r)]).length, 0);
@@ -883,6 +994,12 @@ export async function jeopardyTahta(ctx, id) {
       let qLeft = soruSure;
       let qPaused = false;
       let answerShown = false;
+      const dRef = C.depoRefs?.[qid] || null;
+      if (!answerMap.get(qid) && dRef) {
+        const tmp = { ...dRef, id: qid };
+        await soruCozumleriHazirla([tmp]).catch(() => {});
+        if (tmp.answer) answerMap.set(qid, tmp.answer);
+      }
       const qAnswer = answerMap.get(qid) || "";
 
       const sonraki = () => {
@@ -925,7 +1042,15 @@ export async function jeopardyTahta(ctx, id) {
         const misBtn = modal.box.querySelector("#jpMistakeBtn");
         if (misBtn) {
           misBtn.onclick = () => {
-            addMistake({ qid, kod: c.kod || "", answer: qAnswer, game: "Jeopardy" });
+            addMistake({
+              qid,
+              kod: c.kod || dRef?.altBaslikKod || "",
+              answer: qAnswer,
+              game: "Jeopardy",
+              kaynak: dRef ? "matatolye" : "kisisel",
+              altBaslikKod: dRef?.altBaslikKod || "",
+              gorselUrl: dRef?.gorselUrl || ""
+            });
             misBtn.disabled = true;
             misBtn.textContent = "Eklendi ✓";
             toast("Soru hata defterine eklendi.");

@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check app.js && node --check fb.js && node --check sinif.js && node --check araclar.js && node --check demo.js",
-    "lint": "node --check server.js && node --check app.js && node --check fb.js && node --check sinif.js && node --check araclar.js && node --check demo.js"
+    "build": "node --check server.js && node --check app.js && node --check fb.js && node --check sinif.js && node --check araclar.js && node --check demo.js && node --check soru-depo.js && node --check soru-kaynak.js && node --check matatolye-sorular.js && node --check test.js && node --check odev.js && node --check game-common.js && node --check eslestirme.js && node --check hafiza.js && node --check kaydirma.js && node --check yarisma.js && node --check jeopardy.js && node --check carkifelek.js && node --check milyoner.js && node --check cikis.js && node --check rt-client.js && node --check yansit.js && node --check canli-ders.js",
+    "lint": "node --check server.js && node --check app.js && node --check fb.js && node --check sinif.js && node --check araclar.js && node --check demo.js && node --check soru-depo.js && node --check soru-kaynak.js && node --check matatolye-sorular.js && node --check test.js && node --check odev.js && node --check game-common.js && node --check eslestirme.js && node --check hafiza.js && node --check kaydirma.js && node --check yarisma.js && node --check jeopardy.js && node --check carkifelek.js && node --check milyoner.js && node --check cikis.js && node --check rt-client.js && node --check yansit.js && node --check canli-ders.js"
   },
   "dependencies": {
     "express": "^5.3.0"

@@ -623,6 +623,7 @@ export function createMathBoard({
   onBgChange,
   onPageChange,
   onLaserMove,
+  onPickBankQuestion = null,
   toast,
   compact = false,
 }) {
@@ -687,6 +688,7 @@ export function createMathBoard({
           <input type="file" id="${uid}_file" accept="application/pdf,image/*" hidden>
           PDF / Görsel Aç
         </label>
+        ${typeof onPickBankQuestion === "function" ? `<button type="button" class="mb-btn" id="${uid}_pickq" title="Soru Bankam veya MatAtölye Soruları'ndan tahtaya ekle">Soru Ekle</button>` : ""}
         <div class="mb-pager" id="${uid}_pager" hidden>
           <button type="button" class="mb-btn" id="${uid}_prev" aria-label="Önceki sayfa">‹</button>
           <span class="mb-page-lbl" id="${uid}_pagelbl">1 / 1</span>
@@ -1080,7 +1082,7 @@ export function createMathBoard({
   updatePermissionUI();
   layoutAndRender();
 
-  return {
+  const api = {
     applyRoomMeta,
     setStrokes,
     refreshPermissions: updatePermissionUI,
@@ -1105,4 +1107,11 @@ export function createMathBoard({
       if (localPdf?.close) { try { localPdf.close(); } catch { } }
     },
   };
+
+  const pickBtn = root.querySelector(`#${uid}_pickq`);
+  if (pickBtn && typeof onPickBankQuestion === "function") {
+    pickBtn.onclick = () => { if (canLoadDoc()) onPickBankQuestion(api); };
+  }
+
+  return api;
 }

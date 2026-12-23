@@ -13,6 +13,8 @@ import {
   createMathBoard,
   createSpeakingMonitor,
 } from "./rt-client.js";
+import { etiket } from "./konular.js";
+import { soruSecModal, soruGorselGetir, gorselBoyutuOlc } from "./soru-kaynak.js";
 
 const LAUNCH_PREF_KEY = "mt_class_launch_v2";
 
@@ -675,6 +677,28 @@ export async function canliDersOdaView(ctx, rawCode = "") {
       onLaserMove: (l) => fb.roomUpdate(roomCode, {
         laser: { peerId: myUid, name: myName, x: l.x, y: l.y, active: l.active, at: Date.now() },
       }).catch(() => { }),
+      onPickBankQuestion: (myRole === "host" && fb.user() && !fb.user().isAnonymous)
+        ? (boardApi) => {
+          const teacherUid = fb.user().uid;
+          soruSecModal({
+            fb,
+            uid: teacherUid,
+            E,
+            root: view,
+            etiketFn: (k) => etiket(k, true),
+            title: "Canlı ders tahtasına soru ekle",
+            onPick: async (q) => {
+              const src = await soruGorselGetir(fb, teacherUid, q).catch(() => null);
+              if (!src) return toast("Soru görseli yüklenemedi.", "err");
+              const size = await gorselBoyutuOlc(src).catch(() => null);
+              const aspect = size && size.h ? Math.max(0.45, Math.min(2.6, size.w / size.h)) : (16 / 10);
+              const lbl = q.altBaslik || (q.kod ? etiket(q.kod, true) : "") || q.topic || "Soru";
+              boardApi.pushFrozenImage(src, aspect, String(lbl).slice(0, 80));
+              toast("Soru ortak tahtaya eklendi.");
+            },
+          });
+        }
+        : null,
       toast,
       compact: true,
     });

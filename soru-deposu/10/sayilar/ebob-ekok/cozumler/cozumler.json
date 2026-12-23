@@ -1,0 +1,373 @@
+{
+  "semaSurum": 1,
+  "surum": 1,
+  "altBaslikKod": "10.3.2",
+  "cozumler": {
+    "MAT-10-SAY-EBOB-T01-S01": {
+      "dogruCevap": "C",
+      "cozum": "48 = $2^4 \\cdot 3^1$ ve 72 = $2^3 \\cdot 3^2$ olduğundan EBOB(48, 72) = $2^3 \\cdot 3^1$ = 24'tür.\nEKOK(48, 72) = $2^4 \\cdot 3^2$ = 144'tür.\nToplamları 24 + 144 = 168'dir.",
+      "cozumPdfSayfa": 13,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S02": {
+      "dogruCevap": "D",
+      "cozum": "EBOB hesaplanırken ortak asal çarpanların küçük kuvvetleri alınır.\nEBOB(A, B) = $2^2 \\cdot 3^2 \\cdot 5^1$ = 4 $\\cdot$ 9 $\\cdot$ 5 = 180'dir.",
+      "cozumPdfSayfa": 13,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S03": {
+      "dogruCevap": "B",
+      "cozum": "72 = $2^3 \\cdot 3^2$ şeklinde asal çarpanlarına ayrılır.\nEBOB(K, L) = 2^min(x,5) $\\cdot$ 3^min(4,y) = $2^3 \\cdot 3^2$ olduğundan min(x, 5) = 3 $\\Rightarrow$ x = 3 ve min(4, y) = 2 $\\Rightarrow$ y = 2 bulunur.\nx $\\cdot$ y = 3 $\\cdot$ 2 = 6'dır.",
+      "cozumPdfSayfa": 13,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S04": {
+      "dogruCevap": "C",
+      "cozum": "Her iki harfin de değiştiği satırlar ortak bölenleri verir: 3. satırda (A, D $\\to$ E, F) 3 ortak bölendir; 4. satırda (E, F $\\to$ G, 1) 5 ortak bölendir.\nDolayısıyla EBOB(A, B) = 3 $\\cdot$ 5 = 15, EKOK(A, B) = 2 $\\cdot$ 2 $\\cdot$ 3 $\\cdot$ 5 $\\cdot$ 7 = 420'dir.\nİstenen oran $\\frac{420}{15}$ = 28'dir.",
+      "cozumPdfSayfa": 13,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S05": {
+      "dogruCevap": "D",
+      "cozum": "I. Ardışık pozitif tam sayılar aralarında asal olduğundan EBOB'ları daima 1'dir (Doğru).\nII. Ardışık çift sayılar 2k ve 2k + 2 olduğundan EBOB(2k, 2k+2) = 2 $\\cdot$ EBOB(k, k+1) = 2'dir, 4 değildir (Yanlış).\nIII. EBOB(a, b) = 1 ise EKOK(a, b) = a $\\cdot$ b'dir (Doğru).",
+      "cozumPdfSayfa": 13,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S06": {
+      "dogruCevap": "C",
+      "cozum": "İki sayıyı kendi EBOB'larına böldüğümüzde elde edilen bölümler aralarında asal olur.\n84 = $2^2 \\cdot$ 3 $\\cdot$ 7 ve 140 = $2^2 \\cdot$ 5 $\\cdot$ 7 olduğundan EBOB(84, 140) = $2^2 \\cdot$ 7 = 28'dir (bölümler 3 ve 5 aralarında asaldır).",
+      "cozumPdfSayfa": 13,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S07": {
+      "dogruCevap": "C",
+      "cozum": "x ve y farklı asal sayılar olduğundan EBOB(x, y) = 1 ve EKOK(x, y) = x $\\cdot$ y'dir.\nx $\\cdot$ y + 1 = 78 $\\Rightarrow$ x $\\cdot$ y = 77 = 7 $\\cdot$ 11 olur.\nx + y = 7 + 11 = 18'dir.",
+      "cozumPdfSayfa": 13,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S08": {
+      "dogruCevap": "C",
+      "cozum": "İki pozitif sayının çarpımı EBOB ile EKOK'larının çarpımına eşittir: 60 $\\cdot$ x = 15 $\\cdot$ 180.\nx = $\\frac{15 \\cdot  180}{60}$ = 15 $\\cdot$ 3 = 45 bulunur (kontrol: EBOB(60, 45) = 15, EKOK(60, 45) = 180).\n45 sayısının rakamları toplamı 4 + 5 = 9'dur.",
+      "cozumPdfSayfa": 14,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S09": {
+      "dogruCevap": "D",
+      "cozum": "Paydaları eşitleyelim: EKOK(24, 18, 15) = 360'tır.\nToplam $\\frac{15 + 20 + 24}{360}$ = $\\frac{59}{360}$ olur. 59 asal olup 360 ile aralarında asaldır.\nBu kesrin tam sayı olması için en az 360 ile çarpılması gerekir.",
+      "cozumPdfSayfa": 14,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T01-S10": {
+      "dogruCevap": "C",
+      "cozum": "Eşitliklerden x $\\cdot$ y = 180 ve x $\\cdot$ z = 126 elde edilir. Dolayısıyla x sayısı hem 180'i hem de 126'yı bölen ortak bir bölendir.\ny + z = $\\frac{180 + 126}{x}$ = $\\frac{306}{x}$ toplamının en küçük olması için x en büyük seçilmelidir.\nEBOB(180, 126) = 18 olduğundan x = 18 için y = 10, z = 7 ve y + z = 10 + 7 = 17 bulunur.",
+      "cozumPdfSayfa": 14,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S01": {
+      "dogruCevap": "C",
+      "cozum": "A sayısı 36, 24 ve 15 sayılarının her birinin tam katı olmalıdır.\nEn küçük A değeri EKOK(36, 24, 15) = EKOK($2^2 \\cdot 3^2$, $2^3 \\cdot$3, 3$\\cdot$5) = $2^3 \\cdot 3^2 \\cdot$ 5 = 360'tır.\n360 sayısının rakamları toplamı 3 + 6 + 0 = 9'dur.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S02": {
+      "dogruCevap": "C",
+      "cozum": "x uzunluğu hem 180'i hem de 216'yı tam bölmelidir.\nx'in en büyük değeri EBOB(180, 216) = EBOB($2^2 \\cdot 3^2 \\cdot$5, $2^3 \\cdot 3^3$) = $2^2 \\cdot 3^2$ = 36 birimdir.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S03": {
+      "dogruCevap": "C",
+      "cozum": "Parça sayısının en az olması için her parçanın uzunluğu en büyük seçilmelidir: EBOB(30, 45, 60) = 15 metre.\nElde edilen parça sayıları $\\frac{30}{15}$ + $\\frac{45}{15}$ + $\\frac{60}{15}$ = 2 + 3 + 4 = 9 parçadır.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S04": {
+      "dogruCevap": "C",
+      "cozum": "Üç saatin birlikte çalma periyodu EKOK(15, 20, 24) = 120 dakika = 2 saattir.\n1. kez ile 5. kez arasında 5 $-$ 1 = 4 aralık vardır; geçen süre 4 $\\cdot$ 2 = 8 saattir.\n08.15 + 8 saat = 16.15'te birlikte 5. kez çalarlar.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S05": {
+      "dogruCevap": "C",
+      "cozum": "Fayans sayısının en az olması için karenin bir kenarı en büyük seçilmelidir: EBOB(84, 60) = 12 birim.\nGereken karesel fayans sayısı $\\frac{84}{12} \\cdot \\frac{60}{12}$ = 7 $\\cdot$ 5 = 35 tanedir.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S06": {
+      "dogruCevap": "C",
+      "cozum": "EKOK(M, N) = $a^5 \\cdot b^4 \\cdot c^3$ ve EBOB(M, N) = $a^2 \\cdot b^2$'dir.\nOranları $\\frac{a^{5} \\cdot  b^{4} \\cdot  c^{3}}{a^{2} \\cdot  b^{2}}$ = $a^3 \\cdot b^2 \\cdot c^3$ bulunur.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S07": {
+      "dogruCevap": "B",
+      "cozum": "EBOB(A, C) = C olması, C'nin A'yı böldüğünü gösterir; sayılar farklı olduğundan C < A'dır.\nEKOK(A, B) = B olması, A'nın B'yi böldüğünü gösterir; sayılar farklı olduğundan A < B'dir.\nBirleştirildiğinde C < A < B sıralaması elde edilir.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S08": {
+      "dogruCevap": "C",
+      "cozum": "Şişe sayısının en az olması için her şişenin hacmi en büyük seçilmelidir: EBOB(48, 72, 96) = 24 litre.\nGereken şişe sayısı $\\frac{48}{24}$ + $\\frac{72}{24}$ + $\\frac{96}{24}$ = 2 + 3 + 4 = 9 şişedir.",
+      "cozumPdfSayfa": 15,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S09": {
+      "dogruCevap": "C",
+      "cozum": "4x = 7y ve 4 ile 7 aralarında asal olduğundan x = 7k ve y = 4k (k pozitif tam sayı) yazılabilir.\nEBOB(7k, 4k) = k $\\cdot$ EBOB(7, 4) = k = 8 bulunur.\nBuradan x = 56, y = 32 ve x + y = 56 + 32 = 88'dir.",
+      "cozumPdfSayfa": 16,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S10": {
+      "dogruCevap": "C",
+      "cozum": "EKOK(4n, 3n) = n $\\cdot$ EKOK(4, 3) = 12n ve EBOB(8n, 12n) = n $\\cdot$ EBOB(8, 12) = 4n'dir.\n12n + 4n = 112 $\\Rightarrow$ 16n = 112 $\\Rightarrow$ n = 7 bulunur.",
+      "cozumPdfSayfa": 16,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S11": {
+      "dogruCevap": "C",
+      "cozum": "En az parça için parça uzunluğu EBOB(54, 90, 126) = 18 metre seçilir.\nParça sayıları: 54/18 = 3 parça (2 kesim), 90/18 = 5 parça (4 kesim), 126/18 = 7 parça (6 kesim).\nToplam kesim sayısı 2 + 4 + 6 = 12 kesimdir. Toplam süre 12 $\\cdot$ 12 = 144 saniyedir.",
+      "cozumPdfSayfa": 16,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T02-S12": {
+      "dogruCevap": "C",
+      "cozum": "94 ve 148 sayıları A'ya bölündüğünde kalan 4 olduğundan A sayısı 94 $-$ 4 = 90 ve 148 $-$ 4 = 144 sayılarını tam böler (ve A > 4 olmalıdır).\nA'nın en büyük değeri EBOB(90, 144) = 18'dir (18 > 4 koşulu sağlanır).\n18 sayısının rakamları toplamı 1 + 8 = 9'dur.",
+      "cozumPdfSayfa": 16,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S01": {
+      "dogruCevap": "C",
+      "cozum": "Ardışık iki çift sayı m = 2k ve n = 2(k + 1) olsun. EBOB(m, n) = 2 ve EKOK(m, n) = 2k(k + 1)'dir.\n2k(k + 1) + 2 = 182 $\\Rightarrow$ 2k(k + 1) = 180 $\\Rightarrow$ k(k + 1) = 90 $\\Rightarrow$ k = 9 bulunur.\nSayılar m = 18 ve n = 20 olup m + n = 18 + 20 = 38'dir.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S02": {
+      "dogruCevap": "C",
+      "cozum": "Oluşturulacak karenin bir kenarı x = EKOK(12, 15) = 60 birim olmalıdır.\nGereken karton sayısı $\\frac{60}{12} \\cdot \\frac{60}{15}$ = 5 $\\cdot$ 4 = 20 tanedir.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S03": {
+      "dogruCevap": "C",
+      "cozum": "a sayısı hem 6'nın hem de 7'nin tam katı olmalıdır. a'nın en küçük değeri EKOK(6, 7) = 42'dir.\nb en az 6 (EBOB(42, 6) = 6) ve c en az 7 (EBOB(42, 7) = 7) seçilebilir.\na + b + c en az 42 + 6 + 7 = 55'tir.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S04": {
+      "dogruCevap": "C",
+      "cozum": "Sayılar 14'ün iki basamaklı en büyük iki farklı katı olarak seçilebilir: 14 $\\cdot$ 7 = 98 ve 14 $\\cdot$ 6 = 84.\nKontrol: EBOB(98, 84) = 14 $\\cdot$ EBOB(7, 6) = 14 (sağlanır).\nToplamları en çok 98 + 84 = 182'dir.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S05": {
+      "dogruCevap": "C",
+      "cozum": "Ağaç sayısının en az olması için ağaçlar arası mesafe en büyük seçilmelidir: EBOB(48, 108) = 12 metre.\nBahçenin çevresi 2 $\\cdot$ (48 + 108) = 312 metre olduğundan dikilen ağaç sayısı $\\frac{312}{12}$ = 26 tanedir.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S06": {
+      "dogruCevap": "C",
+      "cozum": "A, B ve C sayıları 240'ın pozitif bölenleri olmalıdır. Toplamın en büyük olması için 240'ın en büyük üç farklı böleni seçilir.\n240/1 = 240, 240/2 = 120 ve 240/3 = 80 (EKOK(240, 120, 80) = 240 sağlanır).\nA + B + C en fazla 240 + 120 + 80 = 440'tır.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S07": {
+      "dogruCevap": "C",
+      "cozum": "Oluşturulacak küpün bir ayrıtı EKOK(2, 3, 5) = 30 birim olmalıdır.\nGereken kutu sayısı $\\frac{30 \\cdot  30 \\cdot  30}{2 \\cdot  3 \\cdot  5}$ = 15 $\\cdot$ 10 $\\cdot$ 6 = 900 tanedir.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S08": {
+      "dogruCevap": "C",
+      "cozum": "Kutu sayısının en az olması için küpün bir ayrıtı en büyük seçilmelidir: EBOB(12, 18, 24) = 6 birim.\nGereken kutu sayısı $\\frac{12}{6} \\cdot \\frac{18}{6} \\cdot \\frac{24}{6}$ = 2 $\\cdot$ 3 $\\cdot$ 4 = 24 tanedir.",
+      "cozumPdfSayfa": 17,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S09": {
+      "dogruCevap": "C",
+      "cozum": "a ve b aralarında asal olduğundan a $\\cdot$ b = EKOK(a, b) = 90'dır.\nİkinci eşitliği a ile çarpalım: 45 + a $\\cdot$ b = 15a $\\Rightarrow$ 45 + 90 = 15a $\\Rightarrow$ 135 = 15a $\\Rightarrow$ a = 9 bulunur.\nBuradan b = $\\frac{90}{9}$ = 10 olur (EBOB(9, 10) = 1 sağlanır). a $-$ b = 9 $-$ 10 = $-$1'dir.",
+      "cozumPdfSayfa": 18,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S10": {
+      "dogruCevap": "B",
+      "cozum": "Ağaç sayısının en az olması için ağaçlar arası mesafe EBOB(72, 108) = 36 metre seçilir.\n72 metrelik kenar boyunca $\\frac{72}{36}$ + 1 = 3 sıra, 108 metrelik kenar boyunca $\\frac{108}{36}$ + 1 = 4 sütun ağaç dikilir.\nToplam ağaç sayısı 3 $\\cdot$ 4 = 12 tanedir.",
+      "cozumPdfSayfa": 18,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T03-S11": {
+      "dogruCevap": "C",
+      "cozum": "İlk kesimden sonra kalan uzunluk 870 $-$ 22 = 848 birimdir. İkinci kesimden sonra kalan 848 $-$ x uzunluğu 6, 8 ve 15'in ortak katı olmalıdır.\nEKOK(6, 8, 15) = 120 birimdir. 848'den küçük en büyük 120 katı 120 $\\cdot$ 7 = 840'tır.\nDolayısıyla x en az 848 $-$ 840 = 8 birimdir.",
+      "cozumPdfSayfa": 18,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S01": {
+      "dogruCevap": "C",
+      "cozum": "Klasör sayısının en az olması için her dosyanın boyutu en büyük seçilmelidir: EBOB(84, 140) = 28 GB.\nToplam dosya (klasör) sayısı $\\frac{84}{28}$ + $\\frac{140}{28}$ = 3 + 5 = 8 klasördür.",
+      "cozumPdfSayfa": 19,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S02": {
+      "dogruCevap": "E",
+      "cozum": "I. Ortak bölen küçük sayıdan büyük olamaz: EBOB(A, B) $\\le$ A (Doğru).\nII. Ortak kat büyük sayıdan küçük olamaz: EKOK(A, B) $\\ge$ B (Doğru).\nIII. İki pozitif doğal sayının EBOB ve EKOK çarpımı bu iki sayının çarpımına eşittir (Doğru).",
+      "cozumPdfSayfa": 19,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S03": {
+      "dogruCevap": "D",
+      "cozum": "Bilye sayısı B olsun. B + 1 sayısı 6, 8 ve 10'un ortak katıdır.\nEKOK(6, 8, 10) = 120 olduğundan B + 1 = 120k $\\Rightarrow$ B = 120k $-$ 1 olur.\nB > 400 koşulunu sağlayan en küçük k = 4 için B = 480 $-$ 1 = 479 bulunur. Rakamları toplamı 4 + 7 + 9 = 20'dir.",
+      "cozumPdfSayfa": 19,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S04": {
+      "dogruCevap": "D",
+      "cozum": "36 = 12 $\\cdot$ 3 ve A = 12 $\\cdot$ k (k pozitif tam sayı) yazalım. EBOB(36, A) = 12 olması için EBOB(3, k) = 1 olmalıdır.\nA iki basamaklı olduğundan 10 $\\le$ 12k $\\le$ 99 $\\Rightarrow$ k $\\in$ {1, 2, 3, 4, 5, 6, 7, 8} olabilir.\n3 ile aralarında asal olan k değerleri {1, 2, 4, 5, 7, 8} olmak üzere 6 tanedir (A $\\in$ {12, 24, 48, 60, 84, 96}).",
+      "cozumPdfSayfa": 19,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S05": {
+      "dogruCevap": "C",
+      "cozum": "Her iki gömlekten alınan adet n olmak üzere n sayısı hem 3684'ü hem de 3600'ü tam böler.\nBirim fiyat farkı $\\frac{3684 - 3600}{n}$ = $\\frac{84}{n}$ TL olup farkın en az olması için n en büyük seçilmelidir.\nEBOB(3684, 3600) = EBOB(84, 3600) = 12 olduğundan en fazla 12'şer gömlek alınmıştır (307 TL ve 300 TL). Fiyat farkı en az $\\frac{84}{12}$ = 7 TL'dir.",
+      "cozumPdfSayfa": 19,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S06": {
+      "dogruCevap": "D",
+      "cozum": "K $-$ 3 sayısı 4, 5 ve 6'nın ortak katıdır. EKOK(4, 5, 6) = 60 olduğundan K = 60t + 3 olur.\nÜç basamaklı en büyük K değeri için 60t + 3 $\\le$ 999 $\\Rightarrow$ t = 16 seçilir: K = 60 $\\cdot$ 16 + 3 = 963.\n963 sayısının rakamları toplamı 9 + 6 + 3 = 18'dir.",
+      "cozumPdfSayfa": 19,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S07": {
+      "dogruCevap": "C",
+      "cozum": "Dolmuş her gün aynı saatlerde geldiğinden periyodu 1 günün (1440 dk) ve gün içi saat farklarının böleni olmalıdır.\n10.55 $-$ 09.10 = 1 saat 45 dk = 105 dk ve 12.10 $-$ 10.55 = 1 saat 15 dk = 75 dk'dır.\nEBOB(105, 75, 1440) = 15 dakika olduğundan dolmuş en fazla 15 dakikada bir gelmektedir.",
+      "cozumPdfSayfa": 19,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S08": {
+      "dogruCevap": "A",
+      "cozum": "Her bölmede bölen ile kalan arasındaki fark 3 olduğundan x + 3 sayısı 8, 10 ve 12'nin ortak katıdır.\nEKOK(8, 10, 12) = 120 olduğundan x = 120k $-$ 3 olur.\nÜç basamaklı en küçük değer k = 1 için x = 120 $-$ 3 = 117'dir. Rakamları çarpımı 1 $\\cdot$ 1 $\\cdot$ 7 = 7'dir.",
+      "cozumPdfSayfa": 20,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S09": {
+      "dogruCevap": "C",
+      "cozum": "Üç dikdörtgenin ortak yüksekliği |AD| = h olsun. |AB| = $\\frac{240 + 180 + 150}{h}$ = $\\frac{570}{h}$ olur.\n|AB|'nin en az olması için ortak yükseklik h en büyük seçilmelidir: EBOB(240, 180, 150) = 30 birim.\nBuradan |AB| = $\\frac{570}{30}$ = 19 birimdir (8 + 6 + 5 = 19).",
+      "cozumPdfSayfa": 20,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S10": {
+      "dogruCevap": "C",
+      "cozum": "EBOB(12m, 18n) = 6 $\\cdot$ EBOB(2m, 3n) = 30 $\\Rightarrow$ EBOB(2m, 3n) = 5 bulunur.\n$4m^2$ = ($2m)^2$ ve $9n^2$ = ($3n)^2$ olduğundan EBOB(($2m)^2$, ($3n)^2$) = [EBOB(2m, 3n)]² = $5^2$ = 25'tir.",
+      "cozumPdfSayfa": 20,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T04-S11": {
+      "dogruCevap": "C",
+      "cozum": "İki sayının ortak pozitif bölenleri, bu iki sayının EBOB'unun pozitif bölenleridir.\nEBOB(144, 240) = 48 = $2^4 \\cdot 3^1$ olduğundan pozitif bölen sayısı (4 + 1) $\\cdot$ (1 + 1) = 5 $\\cdot$ 2 = 10'dur.",
+      "cozumPdfSayfa": 20,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S01": {
+      "dogruCevap": "C",
+      "cozum": "Her renkten alınacak bilye sayısı 4, 6 ve 5'in ortak katı olmalıdır. En küçük ortak kat EKOK(4, 6, 5) = 60 bilyedir.\nGereken poşet sayıları: kırmızı $\\frac{60}{4}$ = 15 poşet (15$\\cdot$16 = 240 TL), yeşil $\\frac{60}{6}$ = 10 poşet (10$\\cdot$21 = 210 TL), mavi $\\frac{60}{5}$ = 12 poşet (12$\\cdot$15 = 180 TL).\nToplam ödeme en az 240 + 210 + 180 = 630 TL'dir.",
+      "cozumPdfSayfa": 21,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S02": {
+      "dogruCevap": "C",
+      "cozum": "En az sayıda parça için parça uzunluğu EBOB(900, 880) = 20 cm seçilir.\nYeşil parça sayısı $\\frac{880}{20}$ = 44 adet $\\Rightarrow \\frac{44}{4}$ = 11 tane 4 ayaklı tabure.\nMor parça sayısı $\\frac{900}{20}$ = 45 adet $\\Rightarrow \\frac{45}{5}$ = 9 tane 5 ayaklı tabure. Toplam 11 + 9 = 20 tabure yapılır.",
+      "cozumPdfSayfa": 21,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S03": {
+      "dogruCevap": "C",
+      "cozum": "xyz = 5m + 3 = 6y + 4 olduğundan her iki ifadeye 2 eklersek xyz + 2 sayısı hem 5'in hem 6'nın tam katıdır.\nEKOK(5, 6) = 30 olduğundan xyz = 30k $-$ 2 olur. En küçük üç basamaklı değer k = 4 için xyz = 120 $-$ 2 = 118 kg'dır (m = 23 kg, y = 19 kg).\n118 sayısının rakamları toplamı 1 + 1 + 8 = 10'dur.",
+      "cozumPdfSayfa": 21,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S04": {
+      "dogruCevap": "B",
+      "cozum": "Eşit bilye sayısı EKOK(18, 12) = 36'nın katı olmalıdır. Her 36 bilyelik pakette 2 tane A torbası (2 $\\cdot$ 36 = 72 TL) ve 3 tane B torbası (3 $\\cdot$ 25 = 75 TL) alınır.\nBir paketin toplam tutarı 72 + 75 = 147 TL'dir. Toplam tutar 1500 TL'den fazla olacağından 147k > 1500 $\\Rightarrow$ en küçük k = 11 seçilir (147 $\\cdot$ 11 = 1617 TL < 2000 TL).\nB torbalarındaki toplam bilye sayısı en az 11 $\\cdot$ 36 = 396 tanedir.",
+      "cozumPdfSayfa": 21,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S05": {
+      "dogruCevap": "B",
+      "cozum": "Makinenin fiyatı F olsun. F = 1200a + 800 = 1800b + 2000 olduğundan F $-$ 2000 = 1200(a $-$ 1) = 1800b olur; yani F $-$ 2000 sayısı 1200 ve 1800'ün ortak katıdır.\nEKOK(1200, 1800) = 3600 olduğundan F = 3600k + 2000 biçimindedir.\n30 000 < 3600k + 2000 < 33 000 aralığında tek çözüm k = 8 için F = 30 800 TL'dir (25 taksit ve 16 taksit). Rakamları toplamı 3 + 0 + 8 + 0 + 0 = 11'dir.",
+      "cozumPdfSayfa": 21,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S06": {
+      "dogruCevap": "C",
+      "cozum": "Şekil 1'de 20 ve 24 birimlik kenarlar eşitlenmiştir: EKOK(20, 24) = 120 birim (her 120 birimde 6 yeşil ve 5 mor karton).\nYeşil karton sayısı 6'nın katı ve 30 ile 40 arasında olduğundan tek çözüm 36 yeşil kartondur (6 blok $\\Rightarrow$ 6 $\\cdot$ 5 = 30 mor karton).\nŞekil 2'de yeşil sıra 36 $\\cdot$ 28 = 1008 birim, mor sıra 30 $\\cdot$ 16 = 480 birim olur. Fark 1008 $-$ 480 = 528 birimdir.",
+      "cozumPdfSayfa": 21,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S07": {
+      "dogruCevap": "C",
+      "cozum": "a tane turuncu kovanın yüksekliği 32 + 14(a $-$ 1) = 18 + 14a, b tane mavi kovanın yüksekliği 28 + 12(b $-$ 1) = 16 + 12b'dir.\n18 + 14a = 16 + 12b $\\Rightarrow$ 12b $-$ 14a = 2 $\\Rightarrow$ 6b $-$ 7a = 1 elde edilir.\nEn küçük pozitif tam sayılar a = 5 ve b = 6'dır (yükseklikler 88 = 88 birim). Toplam kova sayısı en az 5 + 6 = 11'dir.",
+      "cozumPdfSayfa": 22,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T05-S08": {
+      "dogruCevap": "C",
+      "cozum": "7! = 7 $\\cdot$ 6! olduğundan EKOK(6!, 7!) = 7!'dir.\n8! = 8 $\\cdot$ 7 $\\cdot$ 6 $\\cdot$ 5! olduğundan EBOB(5!, 8!) = 5!'dir.\nİstenen oran $\\frac{7!}{5!}$ = 7 $\\cdot$ 6 = 42'dir.",
+      "cozumPdfSayfa": 22,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S01": {
+      "dogruCevap": "D",
+      "cozum": "Çubuk uzunluğu L olsun. Birinci çubukta k aralık (k + 1 ip), ikinci çubukta m aralık (m + 1 ip) varsa L = 2 + 14k + 3 = 14k + 5 ve L = 2 + 15m + 4 = 15m + 6'dır.\n14k + 5 = 15m + 6 $\\Rightarrow$ 14k $-$ 15m = 1. En küçük pozitif tam sayı çözümü k = 14 ve m = 13'tür (L = 201 birim).\nToplam ip sayısı (14 + 1) + (13 + 1) = 15 + 14 = 29 ip olup her ipte 2 sucuk olduğundan 29 $\\cdot$ 2 = 58 sucuk vardır.",
+      "cozumPdfSayfa": 23,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S02": {
+      "dogruCevap": "B",
+      "cozum": "Hem spor hem yüzme yapılan günler EKOK(6, 9) = 18 günün katlarıdır: 360 gün içinde $\\frac{360}{18}$ = 20 gün vardır.\nÜç etkinliğin de aynı gün yapıldığı günler EKOK(6, 9, 15) = 90 günün katlarıdır: 360 gün içinde $\\frac{360}{90}$ = 4 gün vardır.\nSpor ve yüzme yapıp doğa yürüyüşü yapmadığı gün sayısı 20 $-$ 4 = 16 gündür.",
+      "cozumPdfSayfa": 23,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S03": {
+      "dogruCevap": "C",
+      "cozum": "Merdiven yüksekliği H, 10 ve 12'nin ortak katıdır: EKOK(10, 12) = 60 birim. Üç basamaklı en küçük H = 120 birimdir.\nSolda $\\frac{120}{10}$ = 12 basamak (genişlik 12 $\\cdot$ 8 = 96 br), sağda $\\frac{120}{12}$ = 10 basamak (genişlik 10 $\\cdot$ 10 = 100 br) vardır.\nToplam taban genişliği x = 96 + 24 + 100 = 220 birimdir.",
+      "cozumPdfSayfa": 23,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S04": {
+      "dogruCevap": "C",
+      "cozum": "Yeşil taşlar 3k + 1, mavi taşlar 4m + 1 numaralı konumlardadır. Karşılıklı denk gelen taşlar 12t + 1 biçimindedir (EKOK(3, 4) = 12).\n1 $\\le$ 12t + 1 $\\le$ 360 $\\Rightarrow$ 0 $\\le$ 12t $\\le$ 359 $\\Rightarrow$ t $\\in$ {0, 1, 2, …, 29} bulunur (12$\\cdot$29 + 1 = 349 $\\le$ 360).\nToplam 29 $-$ 0 + 1 = 30 karşılıklı yeşil-mavi çift vardır.",
+      "cozumPdfSayfa": 23,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S05": {
+      "dogruCevap": "B",
+      "cozum": "Süpürgenin kalan borcu 6900 $-$ 900 = 6000 TL, ütünün kalan borcu 5500 $-$ 700 = 4800 TL'dir.\nÖdemenin en erken bitmesi için eşit aylık taksit tutarı en büyük seçilmelidir: EBOB(6000, 4800) = 1200 TL.\nSüpürgenin kalan borcu $\\frac{6000}{1200}$ = 5 ayda biter. 01.03.2025 tarihinden 5 ay sonra 01.08.2025 tarihinde ödeme tamamlanır.",
+      "cozumPdfSayfa": 23,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S06": {
+      "dogruCevap": "B",
+      "cozum": "Her iki türdeki eşit soru sayısı EKOK(12, 9) = 36'nın katıdır (36k klasik + 36k yeni nesil = 72k toplam soru).\n72k > 1200 $\\Rightarrow$ en küçük tam sayı k = 17 seçilir (72 $\\cdot$ 17 = 1224 soru; her türde 612 soru).\nKlasik test sayısı $\\frac{612}{12}$ = 51, yeni nesil test sayısı $\\frac{612}{9}$ = 68; toplam 51 + 68 = 119 test vardır. Her test 2 sayfa olduğundan 119 $\\cdot$ 2 = 238 sayfa vardır.",
+      "cozumPdfSayfa": 23,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S07": {
+      "dogruCevap": "C",
+      "cozum": "A sayısı her iki payı da tam böldüğünden A, bu iki sayının EBOB'unun pozitif bir böleni olmalıdır.\nEBOB($2^4 \\cdot 3^2 \\cdot 5^3$, $2^2 \\cdot 3^4 \\cdot 5^2$) = $2^2 \\cdot 3^2 \\cdot 5^2$'dir.\nPozitif bölen sayısı (2+1) $\\cdot$ (2+1) $\\cdot$ (2+1) = 3 $\\cdot$ 3 $\\cdot$ 3 = 27'dir.",
+      "cozumPdfSayfa": 24,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S08": {
+      "dogruCevap": "C",
+      "cozum": "Aslı'nın bakımları 30 000 + 15 000a (15 000'in katları $\\ge$ 30 000), Can'ın bakımları 24 000 + 12 000b (12 000'in katları $\\ge$ 24 000) kilometrelerindedir.\nOrtak bakım kilometreleri EKOK(15 000, 12 000) = 60 000 km'nin katlarıdır: 60 000, 120 000, 180 000, 240 000…\n150 000 sayısı 60 000'in (ve 12 000'in) katı olmadığından ortak bakım kilometresi olamaz.",
+      "cozumPdfSayfa": 24,
+      "surum": 1
+    },
+    "MAT-10-SAY-EBOB-T06-S09": {
+      "dogruCevap": "B",
+      "cozum": "Toplam adedin (x + y + z) en az olması için birim fiyat en büyük seçilmelidir.\nBirim fiyat EBOB(1680, 2100, 2520) = 420 TL'dir.\nAlınan adetler x = $\\frac{1680}{420}$ = 4, y = $\\frac{2100}{420}$ = 5 ve z = $\\frac{2520}{420}$ = 6 olup x + y + z = 4 + 5 + 6 = 15'tir.",
+      "cozumPdfSayfa": 24,
+      "surum": 1
+    }
+  }
+}

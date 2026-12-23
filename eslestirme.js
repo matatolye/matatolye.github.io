@@ -12,6 +12,7 @@ import {
 import { etiket } from "./konular.js";
 import { onDetach } from "./perf.js";
 import { printCardPairs } from "./sinif.js";
+import { soruReferansiOlustur, depoReferanslariniCoz, soruGorselGetir } from "./soru-kaynak.js";
 
 export const CIFT_MAX = 12;
 export const PUAN_SECENEK = [5, 10, 20];
@@ -184,6 +185,7 @@ export async function eslestirmeBuilder(ctx, id) {
   }
   if (C.combo === undefined) C.combo = true;
   if (C.sure === undefined) C.sure = 0;
+  if (!C.depoRefs || typeof C.depoRefs !== "object") C.depoRefs = {};
 
   let cid = id === "yeni" ? null : id;
   let detached = false;
@@ -310,7 +312,10 @@ export async function eslestirmeBuilder(ctx, id) {
           root: view,
           etiketFn: etiket,
           onPick: q => {
-            if (q.thumb) thumbMap.set(q.id, q.thumb);
+            const thumb = q.gorselUrl || q.thumb;
+            if (thumb) thumbMap.set(q.id, thumb);
+            const ref = soruReferansiOlustur(q);
+            if (ref) C.depoRefs[q.id] = ref;
             C.pairs[idx][`${side}Img`] = q.id;
             draw();
           }
@@ -346,13 +351,19 @@ export async function eslestirmeBuilder(ctx, id) {
         if ((p.not || "").trim()) obj.not = p.not.trim().slice(0, 140);
         return obj;
       });
+      const usedIds = new Set(cleanPairs.flatMap(p => [p.solImg, p.sagImg]).filter(Boolean));
+      const cleanDepoRefs = {};
+      for (const [k, v] of Object.entries(C.depoRefs || {})) {
+        if (usedIds.has(k) && v?.kaynak === "matatolye") cleanDepoRefs[k] = v;
+      }
       cid = await fb.saveComp(uid, cid, {
         tip: "eslestirme",
         title: C.title,
         pairs: cleanPairs,
         puan: C.puan,
         combo: C.combo !== false,
-        sure: +C.sure || 0
+        sure: +C.sure || 0,
+        depoRefs: cleanDepoRefs
       });
       if (location.hash !== "#/eslestirme/" + cid) history.replaceState(null, "", "#/eslestirme/" + cid);
       toast("Eşleştirme kaydedildi.");
@@ -362,16 +373,20 @@ export async function eslestirmeBuilder(ctx, id) {
 
   draw();
 
-  // Mevcut görsellerin küçük önizlemelerini arka planda yükle
+  // Mevcut görsellerin küçük önizlemelerini arka planda yükle (kişisel + merkezi)
   if (C.pairs.some(p => p.solImg || p.sagImg)) {
-    fb.listQuestions(uid).then(bank => {
+    Promise.all([
+      fb.listQuestions(uid).catch(() => []),
+      depoReferanslariniCoz(C.depoRefs).catch(() => ({}))
+    ]).then(([bank, depoMap]) => {
       if (detached) return;
       let changed = false;
       for (const q of bank) {
-        if (q.thumb && !thumbMap.has(q.id)) {
-          thumbMap.set(q.id, q.thumb);
-          changed = true;
-        }
+        if (q.thumb && !thumbMap.has(q.id)) { thumbMap.set(q.id, q.thumb); changed = true; }
+      }
+      for (const q of Object.values(depoMap)) {
+        const src = q.gorselUrl || q.thumb;
+        if (src && !thumbMap.has(q.id)) { thumbMap.set(q.id, src); changed = true; }
       }
       if (changed) { oku(); draw(); }
     }).catch(() => { });
@@ -756,7 +771,7 @@ export async function eslestirmeTahta(ctx, id) {
   if (imgIds.length) {
     Promise.all(imgIds.map(async qid => {
       try {
-        const src = await fb.getQuestionImg(uid, qid);
+        const src = await soruGorselGetir(fb, uid, qid, C.depoRefs);
         if (src) imgMap.set(qid, src);
       } catch { }
     })).then(() => {

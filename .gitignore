@@ -1,0 +1,5 @@
+node_modules/
+private-deposu/
+public/assets/aistudio/
+.aistudio/
+.DS_Store

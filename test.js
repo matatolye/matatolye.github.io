@@ -2,12 +2,23 @@
 import { pageSlice, pageControls, bindPages } from "./perf.js";
 import { makePdf } from "./pdfyaz.js";
 import { odevPublishModal, waitFor } from "./odev.js";
+import { seciliSorularAl, seciliSorulariTemizle, zorlukEtiketi } from "./soru-depo.js";
+import {
+  merkeziSoruyuUyarla,
+  depoRefsTopla,
+  depoReferanslariniCoz,
+  soruCozumleriHazirla,
+  soruGorselGetir,
+  kaynakSeciciHTML,
+  kaynakSeciciBagla,
+  mountMerkeziKademeli
+} from "./soru-kaynak.js";
 
 const PW = 210, PH = 297, M = 12, FOOT = 10, NUMW = 7, GAP = 8;   // milimetre
 const PX_PER_MM_SRC = 2000 / 210;                                  // kesme aracının sayfa çözünürlüğü
 const FONT = '-apple-system, "Segoe UI", Arial, sans-serif';
 const pt = v => v * 0.3528;                                        // punto → mm
-const DEF = { title: "", school: "", exam: "", lesson: "", student: true, timeScore: true, duration: "", cols: 2, space: 10, scale: 100, ab: false, seed: 1, qs: [] };
+const DEF = { title: "", school: "", exam: "", lesson: "", student: true, timeScore: true, duration: "", cols: 2, space: 10, scale: 100, ab: false, seed: 1, qs: [], depoRefs: {} };
 
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 function shuffled(arr, seed) {
@@ -183,26 +194,55 @@ export async function testsView(ctx) {
 }
 
 /* ====================== TEST OLUŞTURUCU ====================== */
-export async function builderView(ctx, id) {
+export async function builderView(ctx, rawId) {
   const { view, $, E, toast, run, fb, uid, msg, profile } = ctx;
+  const [idPart, queryPart = ""] = String(rawId || "").split("?");
+  const params = new URLSearchParams(queryPart);
+  const fromDepo = params.get("depo") === "1";
+  const openOdevHint = params.get("odev") === "1";
+  const id = idPart || "yeni";
+
   view.innerHTML = `<div class="card full"><p class=mu>Yükleniyor…</p></div>`;
-  let bank, T;
+  let bank, T, resolvedDepo = Object.create(null);
   try {
-    bank = (await fb.listQuestions(uid)).sort((a, b) => (a.createdAt?.seconds || 9e9) - (b.createdAt?.seconds || 9e9)); // kesilme sırası: PDF'teki sıra korunur
+    bank = (await fb.listQuestions(uid)).sort((a, b) => (a.createdAt?.seconds || 9e9) - (b.createdAt?.seconds || 9e9));
     const existing = id && id !== "yeni" ? await fb.getTest(uid, id) : null;
     T = id && id !== "yeni" ? (existing ? { ...DEF, ...existing } : null) : { ...DEF, school: profile?.school || "", seed: Math.floor(Math.random() * 1e9) };
+    if (T?.depoRefs) resolvedDepo = await depoReferanslariniCoz(T.depoRefs);
   } catch (e) { view.innerHTML = `<div class=card><p class=err>${E(msg(e))}</p></div>`; return; }
   if (!T) { view.innerHTML = `<div class=card><p class=err>Test bulunamadı.</p><a href="#/test">Testlerim</a></div>`; return; }
+
   let testId = id && id !== "yeni" ? id : null, dirty = false;
-  const byId = Object.fromEntries(bank.map(q => [q.id, q]));
+  const byId = Object.create(null);
+  bank.forEach(q => { byId[q.id] = q; });
+  Object.values(resolvedDepo).forEach(q => { byId[q.id] = q; });
+
+  // MatAtölye Soruları ekranından seçilerek gelindiyse soruları referans olarak ekle
+  if (fromDepo && id === "yeni") {
+    const secililer = seciliSorularAl();
+    for (const raw of secililer) {
+      const u = merkeziSoruyuUyarla(raw);
+      if (u) {
+        byId[u.id] = u;
+        if (!T.qs.includes(u.id)) T.qs.push(u.id);
+      }
+    }
+    if (secililer.length) {
+      dirty = true;
+      const ilk = secililer[0];
+      if (!T.lesson && ilk.sinif) T.lesson = `${ilk.sinif}. Sınıf Matematik · ${ilk.altBaslik || ilk.tema || ""}`.replace(/ · $/, "");
+    }
+  }
+
   T.qs = (T.qs || []).filter(x => byId[x]);
   const full = Object.create(null), thumbs = Object.create(null), loading = Object.create(null);
   const attempted = new Set(), thumbAttempted = new Set();
-  const F = { topic: "", level: "" };
+  const F = { topic: "", level: "", kaynak: bank.length ? "kisisel" : "matatolye" };
+  const merkeziFiltre = { sinif: "", temaKod: "", altKod: "", zorluklar: [], sorular: [] };
   let tab = T.qs.length ? "sira" : "sec", pv = "A";
 
   view.innerHTML = `<div class="card full tb">
-    <div class=row><h1>Test oluşturucu</h1><div class=row><a class=btn href="#/test">Testlerim</a><button class="btn primary commit" id=save>Kaydet</button></div></div>
+    <div class=row><h1>Test oluşturucu</h1><div class=row><a class=btn href="#/test">Testlerim</a><button class="btn" id=pubOdev>Ödev olarak yayınla</button><button class="btn primary commit" id=save>Kaydet</button></div></div>
     <div class=tbwrap>
       <section class=tbleft>
         <div class=tabs><button class=tab data-t=sec>1 · Soru seç</button><button class=tab data-t=sira>2 · Sırala <span id=cnt class=pill></span></button><button class=tab data-t=ayar>3 · Kâğıt</button></div>
@@ -229,6 +269,30 @@ export async function builderView(ctx, id) {
     for (let start = 0; start < unique.length; start += 6) {
       await Promise.all(unique.slice(start, start + 6).map(async id => {
         const q = byId[id]; if (!q) return;
+        if (q.kaynak === "matatolye") {
+          if (!full[id] && (!attempted.has(id) || retry)) {
+            if (!loading[id]) {
+              attempted.add(id);
+              loading[id] = Promise.resolve()
+                .then(() => soruGorselGetir(fb, uid, q, T.depoRefs))
+                .then(src => src ? imgOf(src) : null)
+                .then(im => {
+                  if (im) {
+                    full[id] = im;
+                    thumbs[id] = im;
+                    if (im.naturalWidth > 0 && im.naturalHeight > 0) {
+                      q.w = im.naturalWidth;
+                      q.h = im.naturalHeight;
+                    }
+                  }
+                })
+                .catch(e => console.warn(e))
+                .finally(() => { delete loading[id]; });
+            }
+            if (loading[id]) await loading[id];
+          }
+          return;
+        }
         if (q.thumb && !thumbs[id] && !thumbAttempted.has(id)) {
           thumbAttempted.add(id); thumbs[id] = await imgOf(q.thumb);
         }
@@ -245,34 +309,182 @@ export async function builderView(ctx, id) {
     }
   }
 
+  function buildTestPayload() {
+    const chosen = T.qs.map(id => byId[id]).filter(Boolean);
+    const depoRefs = depoRefsTopla(chosen);
+    T.depoRefs = depoRefs;
+    return {
+      title: (T.exam || T.lesson || "Adsız test").slice(0, 100),
+      school: T.school, exam: T.exam, lesson: T.lesson, student: T.student, timeScore: T.timeScore,
+      duration: String(T.duration || ""), cols: T.cols, space: T.space, scale: T.scale, ab: T.ab,
+      seed: T.seed, qs: T.qs, depoRefs
+    };
+  }
+
   /* ---------- sekmeler ---------- */
   function setTab(t) { tab = t; document.querySelectorAll(".tbleft .tab").forEach(b => { b.classList.toggle("on", b.dataset.t === t); b.setAttribute("aria-pressed", String(b.dataset.t === t)); }); ({ sec: paneSec, sira: paneSira, ayar: paneAyar })[t](); }
   document.querySelectorAll(".tbleft .tab").forEach(b => b.onclick = () => setTab(b.dataset.t));
   const changed = () => { dirty = true; $("#cnt").textContent = T.qs.length || ""; schedule(); };
 
   let questionPage = 0;
+  function cardHTML(q) {
+    const n = T.qs.indexOf(q.id) + 1;
+    const isCentral = q.kaynak === "matatolye";
+    const metaRight = isCentral ? (zorlukEtiketi(q.zorluk) || "MatAtölye") : (q.topic || "Konusuz");
+    const badge = isCentral
+      ? `<span class="mk-badge">MatAtölye</span>`
+      : `<b class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</b>`;
+    return `<button class="qc ${n ? "chosen" : ""}" data-id="${E(q.id)}">${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb || q.gorselUrl || "")}" alt="" loading=lazy><span class=qm>${badge}<span class=tp>${E(metaRight)}</span></span></button>`;
+  }
+
   function paneSec() {
-    if (!bank.length) { pane.innerHTML = `<div class="drop mu">Bankan boş. Önce <a href="#/kes">kesme aracıyla</a> soru kes.</div>`; return; }
+    const bekleyenSecim = seciliSorularAl().filter(s => !T.qs.includes(s.id));
+    pane.innerHTML = `
+      <div class="mk-panel-top">
+        ${kaynakSeciciHTML(F.kaynak, { ikisiDahil: true })}
+        ${bekleyenSecim.length ? `<div class="mk-import-bar"><span>MatAtölye Soruları'ndan ${bekleyenSecim.length} seçili soru hazır.</span><button type="button" class="btn sm primary" id="impDepo">Teste ekle</button></div>` : ""}
+      </div>
+      <div id="secFilters"></div>
+      <div id="secGridWrap"></div>`;
+
+    const impBtn = $("#impDepo");
+    if (impBtn) impBtn.onclick = () => {
+      bekleyenSecim.forEach(raw => {
+        const u = merkeziSoruyuUyarla(raw);
+        if (u) { byId[u.id] = u; if (!T.qs.includes(u.id)) T.qs.push(u.id); }
+      });
+      seciliSorulariTemizle();
+      changed();
+      paneSec();
+      toast(`${bekleyenSecim.length} soru teste eklendi.`);
+    };
+
+    kaynakSeciciBagla(pane, next => {
+      F.kaynak = next;
+      questionPage = 0;
+      paneSec();
+    });
+
+    const filtersEl = $("#secFilters");
+    const gridWrap = $("#secGridWrap");
+
+    const bindCards = (aktifListe) => {
+      const addAll = gridWrap.querySelector("#addall");
+      if (addAll) addAll.onclick = () => {
+        aktifListe.forEach(q => { byId[q.id] = q; if (!T.qs.includes(q.id)) T.qs.push(q.id); });
+        changed(); renderCurrentList(aktifListe);
+      };
+      const clr = gridWrap.querySelector("#clr");
+      if (clr) clr.onclick = () => {
+        if (T.qs.length && !confirm("Seçilen tüm sorular testten çıkarılsın mı?")) return;
+        T.qs = []; changed(); renderCurrentList(aktifListe);
+      };
+      gridWrap.querySelectorAll(".qc").forEach(b => b.onclick = () => {
+        const qid = b.dataset.id;
+        const found = aktifListe.find(x => x.id === qid);
+        if (found) byId[qid] = found;
+        const i = T.qs.indexOf(qid);
+        i >= 0 ? T.qs.splice(i, 1) : T.qs.push(qid);
+        changed();
+        renderCurrentList(aktifListe);
+      });
+    };
+
+    const renderCurrentList = (list, bosMetin = "Bu filtrede soru bulunamadı.") => {
+      if (!list.length) {
+        gridWrap.innerHTML = `<div class="drop mu">${E(bosMetin)}</div>`;
+        return;
+      }
+      const pg = pageSlice(list, questionPage); questionPage = pg.index;
+      gridWrap.innerHTML = `<div class="row sm"><span class=mu>${list.length} soru · dokunarak ekle / çıkar</span><span class=row><button class="btn sm" id=addall>Filtrelenenleri ekle</button><button class="btn sm ghost" id=clr>Seçimi temizle</button></span></div>
+        <div class="qgrid pick">${pg.items.map(cardHTML).join("")}</div>${pageControls(pg)}`;
+      bindPages(gridWrap, step => { questionPage += step; renderCurrentList(list, bosMetin); });
+      bindCards(list);
+    };
+
+    const kisiselSuz = () => bank.filter(q => (!F.topic || q.topic === F.topic) && (!F.level || q.level === F.level));
+
+    if (F.kaynak === "kisisel") {
+      if (!bank.length) {
+        filtersEl.innerHTML = "";
+        gridWrap.innerHTML = `<div class="drop mu">Kişisel soru bankanız boş. <a href="#/kes">Kesme aracıyla</a> soru ekleyebilir veya yukarıdan <b>MatAtölye Soruları</b> sekmesine geçebilirsiniz.</div>`;
+        return;
+      }
+      const topics = [...new Set(bank.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
+      filtersEl.innerHTML = `<div class="row filt"><label>Konu<select id=ft><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
+        <label>Zorluk<select id=fl><option value="">Tümü</option><option value=kolay>Kolay</option><option value=orta>Orta</option><option value=zor>Zor</option></select></label></div>`;
+      $("#fl").value = F.level;
+      $("#ft").onchange = e => { questionPage = 0; F.topic = e.target.value; renderCurrentList(kisiselSuz()); };
+      $("#fl").onchange = e => { questionPage = 0; F.level = e.target.value; renderCurrentList(kisiselSuz()); };
+      renderCurrentList(kisiselSuz());
+      return;
+    }
+
+    if (F.kaynak === "matatolye") {
+      mountMerkeziKademeli({
+        container: filtersEl,
+        initial: merkeziFiltre,
+        onChange: ({ sinif, temaKod, altKod, zorluklar, sorular, yukleniyor, hata, bosNeden }) => {
+          merkeziFiltre.sinif = sinif; merkeziFiltre.temaKod = temaKod; merkeziFiltre.altKod = altKod; merkeziFiltre.zorluklar = zorluklar; merkeziFiltre.sorular = sorular;
+          sorular.forEach(q => { byId[q.id] = q; });
+          if (yukleniyor) { gridWrap.innerHTML = `<p class="mu sm">Sorular yükleniyor…</p>`; return; }
+          if (hata) { gridWrap.innerHTML = `<p class="err">${E(hata)}</p>`; return; }
+          if (!altKod) { gridWrap.innerHTML = ""; return; }
+          questionPage = 0;
+          renderCurrentList(sorular, bosNeden || "Seçilen zorluk seviyelerinde soru bulunamadı.");
+        }
+      });
+      return;
+    }
+
+    // Her ikisi: kişisel banka filtresi + MatAtölye kademeli seçici birleşik liste
     const topics = [...new Set(bank.map(q => q.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-    const list = bank.filter(q => (!F.topic || q.topic === F.topic) && (!F.level || q.level === F.level));
-    const pg = pageSlice(list, questionPage); questionPage = pg.index;
-    pane.innerHTML = `<div class="row filt"><label>Konu<select id=ft><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
-      <label>Zorluk<select id=fl><option value="">Tümü</option><option value=kolay>Kolay</option><option value=orta>Orta</option><option value=zor>Zor</option></select></label></div>
-      <div class="row sm"><span class=mu>${list.length} soru · dokunarak ekle / çıkar</span><span class=row><button class="btn sm" id=addall>Filtrelenenleri ekle</button><button class="btn sm ghost" id=clr>Seçimi temizle</button></span></div>
-      <div class="qgrid pick">${pg.items.map(q => { const n = T.qs.indexOf(q.id) + 1; return `<button class="qc ${n ? "chosen" : ""}" data-id="${E(q.id)}">${n ? `<span class=ord>${n}</span>` : ""}<img src="${E(q.thumb)}" alt="" loading=lazy><span class=qm><b class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</b><span class=tp>${E(q.topic || "Konusuz")}</span></span></button>`; }).join("")}</div>${pageControls(pg)}`;
-    bindPages(pane, step => { questionPage += step; paneSec(); });
+    filtersEl.innerHTML = `<div class="mk-both-block">
+      <div class="mk-both-sec">
+        <div class="mk-both-title">Soru Bankam filtresi</div>
+        <div class="row filt"><label>Konu<select id=ft><option value="">Tümü</option>${topics.map(t => `<option ${t === F.topic ? "selected" : ""} value="${E(t)}">${E(t)}</option>`).join("")}</select></label>
+          <label>Zorluk<select id=fl><option value="">Tümü</option><option value=kolay>Kolay</option><option value=orta>Orta</option><option value=zor>Zor</option></select></label></div>
+      </div>
+      <div class="mk-both-sec">
+        <div class="mk-both-title">MatAtölye Soruları</div>
+        <div id="secMerkezi"></div>
+      </div>
+    </div>`;
     $("#fl").value = F.level;
-    $("#ft").onchange = e => { questionPage = 0; F.topic = e.target.value; paneSec(); };
-    $("#fl").onchange = e => { questionPage = 0; F.level = e.target.value; paneSec(); };
-    $("#addall").onclick = () => { list.forEach(q => { if (!T.qs.includes(q.id)) T.qs.push(q.id); }); changed(); paneSec(); };
-    $("#clr").onclick = () => { if (T.qs.length && !confirm("Seçilen tüm sorular testten çıkarılsın mı?")) return; T.qs = []; changed(); paneSec(); };
-    pane.querySelectorAll(".qc").forEach(b => b.onclick = () => { const id = b.dataset.id, i = T.qs.indexOf(id); i >= 0 ? T.qs.splice(i, 1) : T.qs.push(id); changed(); paneSec(); });
+    const birlestirVeCiz = () => {
+      const kList = kisiselSuz();
+      const mList = merkeziFiltre.sorular || [];
+      const seen = new Set();
+      const combined = [];
+      for (const q of [...kList, ...mList]) {
+        if (!seen.has(q.id)) { seen.add(q.id); byId[q.id] = q; combined.push(q); }
+      }
+      renderCurrentList(combined, "Seçili filtrelerde soru bulunamadı. MatAtölye Soruları için alt başlık seçebilir veya kişisel bankanızı filtreleyebilirsiniz.");
+    };
+    $("#ft").onchange = e => { questionPage = 0; F.topic = e.target.value; birlestirVeCiz(); };
+    $("#fl").onchange = e => { questionPage = 0; F.level = e.target.value; birlestirVeCiz(); };
+    mountMerkeziKademeli({
+      container: $("#secMerkezi"),
+      initial: merkeziFiltre,
+      onChange: ({ sinif, temaKod, altKod, zorluklar, sorular, yukleniyor }) => {
+        merkeziFiltre.sinif = sinif; merkeziFiltre.temaKod = temaKod; merkeziFiltre.altKod = altKod; merkeziFiltre.zorluklar = zorluklar; merkeziFiltre.sorular = sorular;
+        if (yukleniyor) { gridWrap.innerHTML = `<p class="mu sm">Merkezi sorular yükleniyor…</p>`; return; }
+        questionPage = 0;
+        birlestirVeCiz();
+      }
+    });
   }
 
   function paneSira() {
     if (!T.qs.length) { pane.innerHTML = `<p class=mu>Henüz soru seçmedin. <a href="#" id=go1>1 · Soru seç</a> sekmesinden ekle.</p>`; $("#go1").onclick = e => { e.preventDefault(); setTab("sec"); }; return; }
-    pane.innerHTML = `<p class="mu sm">☰ tutamağından sürükleyerek ya da oklarla sırayı değiştir.</p><ol class=sira id=sira>${T.qs.map((id, i) => { const q = byId[id]; return `<li data-id="${E(id)}"><span class=hd title="Sürükle">☰</span><b class=no>${i + 1}.</b><img src="${E(q.thumb)}" alt=""><span class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</span>
-      <span class=ar><button class="btn sm" data-up>▲</button><button class="btn sm" data-dn>▼</button><button class="btn sm danger" data-rm>✕</button></span></li>`; }).join("")}</ol>`;
+    pane.innerHTML = `<p class="mu sm">☰ tutamağından sürükleyerek ya da oklarla sırayı değiştir.</p><ol class=sira id=sira>${T.qs.map((id, i) => {
+      const q = byId[id];
+      const badge = q.kaynak === "matatolye"
+        ? `<span class="mk-badge">${E(q.answer || zorlukEtiketi(q.zorluk) || "MatAtölye")}</span>`
+        : `<span class="ansb ${q.answer ? "" : "none"}">${E(q.answer || "?")}</span>`;
+      return `<li data-id="${E(id)}"><span class=hd title="Sürükle">☰</span><b class=no>${i + 1}.</b><img src="${E(q.thumb || q.gorselUrl || "")}" alt="">${badge}
+      <span class=ar><button class="btn sm" data-up>▲</button><button class="btn sm" data-dn>▼</button><button class="btn sm danger" data-rm>✕</button></span></li>`;
+    }).join("")}</ol>`;
     const ol = $("#sira");
     const sync = () => { T.qs = [...ol.children].map(li => li.dataset.id); [...ol.children].forEach((li, i) => li.querySelector(".no").textContent = i + 1 + "."); changed(); };
     ol.onclick = e => {
@@ -287,7 +499,7 @@ export async function builderView(ctx, id) {
       if (!drag) return;
       for (const li of ol.children) { if (li === drag) continue; const r = li.getBoundingClientRect();
         if (e.clientY > r.top && e.clientY < r.bottom) { ol.insertBefore(drag, e.clientY < r.top + r.height / 2 ? li : li.nextElementSibling); break; } }
-      const r = ol.getBoundingClientRect(); if (e.clientY > innerHeight - 40) scrollBy(0, 12); else if (e.clientY < 40) scrollBy(0, -12);
+      if (e.clientY > innerHeight - 40) scrollBy(0, 12); else if (e.clientY < 40) scrollBy(0, -12);
     });
     const end = () => { if (!drag) return; drag.classList.remove("drag"); drag = null; sync(); };
     ol.addEventListener("pointerup", end); ol.addEventListener("pointercancel", end);
@@ -304,7 +516,7 @@ export async function builderView(ctx, id) {
       <div class=fl>Sorular arası cevap boşluğu: <b id=v_space></b></div><input type=range id=s_space min=0 max=120 step=2 value="${T.space}">
       <div class=fl>Soru boyutu: <b id=v_scale></b></div><input type=range id=s_scale min=60 max=140 step=5 value="${T.scale}">
       <label class=check><input type=checkbox id=s_ab ${T.ab ? "checked" : ""}> <span>A ve B kitapçığı (B'de soru sırası karışık)</span></label>
-      <button class="btn sm" id=s_shuf ${T.ab ? "" : "hidden"}>🔀 B kitapçığını yeniden karıştır</button>`;
+      <button class="btn sm" id=s_shuf ${T.ab ? "" : "hidden"}>B kitapçığını yeniden karıştır</button>`;
     const lab = () => { $("#v_space").textContent = T.space ? (T.space / 10).toLocaleString("tr-TR") + " cm" : "yok"; $("#v_scale").textContent = "%" + T.scale; $("#s_cols").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.v === T.cols)); };
     lab();
     const bind = (sel, key, f = v => v) => $(sel).oninput = e => { T[key] = f(e.target.type === "checkbox" ? e.target.checked : e.target.value); lab(); changed(); };
@@ -328,7 +540,8 @@ export async function builderView(ctx, id) {
     const box = $("#pv");
     if (!T.qs.length) { box.innerHTML = `<div class="drop mu">Önizleme burada görünecek. Soldan soru seç.</div>`; return; }
     const ids = [...T.qs];
-    if (pv !== "K") await ensure(ids, false);
+    if (pv === "K") await soruCozumleriHazirla(ids.map(id => byId[id]));
+    else await ensure(ids, false);
     if (my !== gen || !pane.isConnected) return;
     const k = Math.min(4, Math.max(2.4, (box.clientWidth || 600) * (devicePixelRatio || 1) / PW));
     const bk = books();
@@ -336,7 +549,6 @@ export async function builderView(ctx, id) {
     if (pv === "K") { try { pages = drawKey(T, bk.map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), k); } catch (e) { box.textContent = msg(e); return; } }
     else { const list = bk.find(b => b[0] === pv)[1]; try { const L = layout(T, list); L.count = list.length; pages = L.pages.map((_, i) => drawPage(T, L, i, pv, imgs, k)); } catch (e) { box.textContent = msg(e); return; } }
     box.innerHTML = ""; pages.forEach(cv => { cv.className = "a4"; box.append(cv); });
-    // tam çözünürlüklü görselleri arkadan yükle, gelince önizlemeyi tazele
     if (pv !== "K" && ids.some(id => !full[id] && (!attempted.has(id) || loading[id]))) {
       ensure(ids, true).then(() => { if (my === gen && pane.isConnected) schedule(); });
     }
@@ -365,23 +577,32 @@ export async function builderView(ctx, id) {
   });
   $("#dlkey").onclick = () => run($("#dlkey"), async () => {
     if (!T.qs.length) return toast("Önce teste soru ekle.", "warn");
+    await soruCozumleriHazirla(T.qs.map(id => byId[id]));
     const pages = [];
-    drawKey(T, books().map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), K, cv => { pages.push({w: cv.width, h: cv.height, jpeg: toJpeg(cv)}); });
+    drawKey(T, books().map(([n, l]) => [T.ab ? n + " kitapçığı" : "Cevaplar", l]), K, cv => { pages.push({ w: cv.width, h: cv.height, jpeg: toJpeg(cv) }); });
     download(makePdf(pages, PW, PH), fname(T.exam || T.lesson || "test") + " - cevap anahtarı.pdf");
   });
 
-  /* ---------- kaydet ---------- */
+  /* ---------- kaydet & ödev yayınla ---------- */
   $("#save").onclick = () => run($("#save"), async () => {
-    const data = { title: (T.exam || T.lesson || "Adsız test").slice(0, 100), school: T.school, exam: T.exam, lesson: T.lesson, student: T.student, timeScore: T.timeScore, duration: String(T.duration || ""),
-      cols: T.cols, space: T.space, scale: T.scale, ab: T.ab, seed: T.seed, qs: T.qs };
+    const data = buildTestPayload();
     testId = await fb.saveTest(uid, testId, data); dirty = false;
+    if (fromDepo) seciliSorulariTemizle();
     if (location.hash !== "#/test/" + testId) history.replaceState(null, "", "#/test/" + testId);
     toast("Test kaydedildi.");
+  });
+  $("#pubOdev").onclick = () => run($("#pubOdev"), async () => {
+    if (!T.qs.length) return toast("Önce teste soru ekle.", "warn");
+    const data = buildTestPayload();
+    await odevPublishModal(ctx, data);
   });
   const leave = e => { if (!document.body.contains(pane)) return removeEventListener("beforeunload", leave); if (dirty) { e.preventDefault(); e.returnValue = ""; } };
   addEventListener("beforeunload", leave);
 
   $("#cnt").textContent = T.qs.length || "";
   setTab(tab); preview();
+  if (openOdevHint && T.qs.length) {
+    setTimeout(() => { if (pane.isConnected) odevPublishModal(ctx, buildTestPayload()); }, 250);
+  }
   addEventListener("resize", function rs() { if (!document.body.contains(pane)) return removeEventListener("resize", rs); schedule(); });
 }

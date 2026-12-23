@@ -1,5 +1,6 @@
 // MatAtölye · Ortak oyun yardımcıları (yeni lacivert & pirinç tasarım sistemi)
 import { onDetach } from "./perf.js";
+import { soruSecModal } from "./soru-kaynak.js";
 
 export const fmtNum = n => Number(n || 0).toLocaleString("tr-TR");
 export const escHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -292,68 +293,17 @@ export async function toggleStageFullscreen(stage, toast) {
   }
 }
 
-/** Soru bankasından görsel seçme modalı (Eşleştirme ve Hafıza ortak) */
+/** Soru bankasından veya MatAtölye Soruları'ndan görsel seçme modalı (Eşleştirme, Hafıza, Kaydırma) */
 export async function pickQuestionImageModal({ fb, uid, E, root, etiketFn, onPick }) {
-  const modal = openGameModal({
-    root,
-    html: `<div class="jp-modal-head">
-        <div>
-          <p class="jp-modal-kicker">Soru bankası</p>
-          <h2 class="jp-modal-title">Kart görseli seç</h2>
-        </div>
-        <button type="button" class="jp-close" data-x aria-label="Kapat">×</button>
-      </div>
-      <input type="search" id="gmPickSearch" class="jp-modal-input" placeholder="Konu, kaynak veya cevap ara…">
-      <div id="gmPickGrid" class="gm-picker-grid"><p style="color:#a8bad6;margin:12px 0">Sorular yükleniyor…</p></div>`
+  return soruSecModal({
+    fb,
+    uid,
+    E,
+    root: document.body,
+    etiketFn,
+    title: "Kart görseli seç",
+    onPick
   });
-  modal.box.querySelector("[data-x]").onclick = modal.close;
-  let bank = [];
-  try {
-    bank = await fb.listQuestions(uid);
-  } catch {
-    const g = modal.box.querySelector("#gmPickGrid");
-    if (g) g.innerHTML = `<p style="color:#fca5a5">Soru bankası yüklenemedi.</p>`;
-    return;
-  }
-
-  const grid = modal.box.querySelector("#gmPickGrid");
-  const search = modal.box.querySelector("#gmPickSearch");
-
-  const labelOf = q => {
-    const t = q.kod && etiketFn ? etiketFn(q.kod, true) : q.topic || "Konusuz";
-    return [t, q.answer ? `Cevap: ${q.answer}` : "", q.source || ""].filter(Boolean).join(" · ");
-  };
-
-  function render() {
-    if (!grid) return;
-    const term = (search?.value || "").trim().toLocaleLowerCase("tr-TR");
-    const items = bank.filter(q => {
-      if (!q.thumb) return false;
-      if (!term) return true;
-      return labelOf(q).toLocaleLowerCase("tr-TR").includes(term);
-    }).slice(0, 60);
-
-    if (!items.length) {
-      grid.innerHTML = `<p style="color:#a8bad6;margin:12px 0">${bank.length ? "Aramaya uygun görselli soru bulunamadı." : "Bankanda henüz görselli soru yok."}</p>`;
-      return;
-    }
-
-    grid.innerHTML = items.map(q => `<button type="button" class="gm-picker-item" data-qid="${escHtml(q.id)}">
-      <div class="gm-picker-thumb"><img src="${escHtml(q.thumb)}" alt="Soru önizleme"></div>
-      <span>${escHtml(labelOf(q))}</span>
-    </button>`).join("");
-
-    grid.querySelectorAll("[data-qid]").forEach(btn => {
-      btn.onclick = () => {
-        const picked = bank.find(x => x.id === btn.dataset.qid);
-        modal.close();
-        if (picked && onPick) onPick(picked);
-      };
-    });
-  }
-
-  if (search) search.oninput = render;
-  render();
 }
 
 /** Metni panoya kopyalar (Clipboard API + güvenli yedek yöntem) */

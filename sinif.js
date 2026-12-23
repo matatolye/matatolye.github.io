@@ -1,6 +1,14 @@
 // MatAtölye · Kalıcı Sınıf/Grup Profilleri, Hata Defteri, Konu Özeti ve A4 Yazdırılabilir Kartlar
 import { KONU, SINIFLAR, etiket } from "./konular.js";
 import { confirmGameDialog, openGameModal } from "./game-common.js";
+import { soruGorselGetir } from "./soru-kaynak.js";
+import { soruCozumGetir } from "./soru-depo.js";
+
+function guvenliGorselUrl(u) {
+  const s = String(u || "").trim().slice(0, 320);
+  if (!s || /^(data:|javascript:|blob:)/i.test(s)) return "";
+  return s;
+}
 
 let CLASSES_KEY, MISTAKES_KEY;
 let activeUid = null;
@@ -115,7 +123,25 @@ export function loadMistakes() {
 }
 
 export function saveMistakes(list) {
-  const clean = (Array.isArray(list) ? list : []).slice(0, 200);
+  const clean = (Array.isArray(list) ? list : []).slice(0, 200).map(m => {
+    const out = {
+      qid: String(m?.qid || "").slice(0, 80),
+      kod: String(m?.kod || "").slice(0, 40),
+      answer: String(m?.answer || "").slice(0, 80),
+      game: String(m?.game || "").slice(0, 40),
+      note: String(m?.note || "").slice(0, 200),
+      count: Math.max(1, Math.min(999, Number(m?.count) || 1)),
+      at: Number(m?.at) || Date.now()
+    };
+    if (m?.kaynak === "matatolye") {
+      out.kaynak = "matatolye";
+      const alt = String(m?.altBaslikKod || "").slice(0, 40);
+      if (alt) out.altBaslikKod = alt;
+      const url = guvenliGorselUrl(m?.gorselUrl);
+      if (url) out.gorselUrl = url;
+    }
+    return out;
+  }).filter(m => m.qid);
   writeLocal(MISTAKES_KEY, clean);
   if (activeUid && activeFb?.saveMistakes) {
     return activeFb.saveMistakes(activeUid, clean).catch(() => null);
@@ -124,17 +150,32 @@ export function saveMistakes(list) {
 }
 
 /** Oyun sırasında yanlış/pas yapılan soruyu Hata Defterine ekler (aynı qid varsa sayacı artırır). */
-export function addMistake({ qid, kod = "", answer = "", game = "", note = "" }) {
+export function addMistake({ qid, kod = "", answer = "", game = "", note = "", kaynak = "", altBaslikKod = "", gorselUrl = "" }) {
   if (!qid) return false;
   const list = loadMistakes();
+  const isCentral = kaynak === "matatolye";
+  const safeUrl = isCentral ? guvenliGorselUrl(gorselUrl) : "";
+  const safeAlt = isCentral ? String(altBaslikKod || kod || "").slice(0, 40) : "";
   const existing = list.find(x => x.qid === qid);
   if (existing) {
     existing.count = (existing.count || 1) + 1;
     existing.at = Date.now();
     if (game) existing.game = game;
     if (note) existing.note = note;
+    if (answer && !existing.answer) existing.answer = answer;
+    if (isCentral) {
+      existing.kaynak = "matatolye";
+      if (safeAlt) existing.altBaslikKod = safeAlt;
+      if (safeUrl) existing.gorselUrl = safeUrl;
+    }
   } else {
-    list.unshift({ qid, kod, answer, game, note, count: 1, at: Date.now() });
+    const entry = { qid, kod, answer, game, note, count: 1, at: Date.now() };
+    if (isCentral) {
+      entry.kaynak = "matatolye";
+      if (safeAlt) entry.altBaslikKod = safeAlt;
+      if (safeUrl) entry.gorselUrl = safeUrl;
+    }
+    list.unshift(entry);
   }
   saveMistakes(list);
   return true;
@@ -475,14 +516,15 @@ export async function hataDefteriView(ctx) {
           <h2>Tekrar edilecek sorular (${shown.length})</h2>
           <div class="da-file-list" style="margin-top:12px">
             ${shown.map(m => {
-              const q = bankMap.get(m.qid);
+              const isCentral = m.kaynak === "matatolye";
+              const q = isCentral ? null : bankMap.get(m.qid);
               const ans = m.answer || q?.answer || "";
               const tName = m.kod ? (etiket(m.kod, true) || m.kod) : (q?.topic || "Konusuz");
               return `<article class="da-file-item">
                 <div class="da-file-thumb"><span>${m.count || 1}×</span></div>
                 <div class="da-file-info">
-                  <div class="da-file-name">${E(tName)}</div>
-                  <div class="da-file-meta">${m.game ? E(m.game) + " · " : ""}${ans ? `Cevap: ${E(ans)}` : "Soru bankasından"}</div>
+                  <div class="da-file-name">${E(tName)} ${isCentral ? `<span class="mk-src-tag">MatAtölye Soruları</span>` : ""}</div>
+                  <div class="da-file-meta">${m.game ? E(m.game) + " · " : ""}${ans ? `Cevap: ${E(ans)}` : (isCentral ? "MatAtölye Soruları" : "Soru Bankam")}</div>
                 </div>
                 <div class="da-file-btns">
                   <button type="button" class="btn sm primary" data-view="${E(m.qid)}">Göster</button>
@@ -522,19 +564,20 @@ export async function hataDefteriView(ctx) {
     view.querySelectorAll("[data-view]").forEach(b => b.onclick = async () => {
       const qid = b.dataset.view;
       const m = list.find(x => x.qid === qid);
-      const q = bankMap.get(qid);
+      const isCentral = m?.kaynak === "matatolye";
+      const q = isCentral ? null : bankMap.get(qid);
       const ans = m?.answer || q?.answer || "";
       const modal = openGameModal({
         root: view,
         html: `<div class="jp-modal-head">
           <div>
-            <p class="jp-modal-kicker">Hata defteri tekrarı</p>
+            <p class="jp-modal-kicker">Hata defteri tekrarı${isCentral ? " · MatAtölye Soruları" : ""}</p>
             <h2 class="jp-modal-title">${E(m?.kod ? etiket(m.kod, true) : "Soru")}</h2>
           </div>
           <button type="button" class="jp-close" data-x aria-label="Kapat">×</button>
         </div>
         <div class="jp-question-frame" id="hdFrame"><span style="color:#49566c">Görsel yükleniyor…</span></div>
-        ${ans ? `<p style="margin:10px 0 0;color:#ffe69c;font-weight:700">Cevap: ${E(ans)}</p>` : ""}
+        <div id="hdAnsBox">${ans ? `<p style="margin:10px 0 0;color:#ffe69c;font-weight:700">Cevap: ${E(ans)}</p>` : ""}</div>
         <div class="jp-modal-footer">
           <button type="button" class="jp-btn ok" id="hdMarkOk">Öğrenildi (kaldır)</button>
           <button type="button" class="jp-btn subtle" data-x2>Kapat</button>
@@ -549,9 +592,19 @@ export async function hataDefteriView(ctx) {
         toast("Soru öğrenildi olarak işaretlendi.");
         if (!current || current()) render();
       };
-      const src = await fb.getQuestionImg(uid, qid).catch(() => null);
+      const target = isCentral
+        ? { id: qid, kaynak: "matatolye", gorselUrl: m.gorselUrl || "", altBaslikKod: m.altBaslikKod || m.kod || "" }
+        : qid;
+      const src = await soruGorselGetir(fb, uid, target).catch(() => null);
       const frame = modal.box.querySelector("#hdFrame");
       if (frame) frame.innerHTML = src ? `<img src="${E(src)}" alt="Soru görseli">` : `<span style="color:#7f1d1d">Soru görseli bulunamadı.</span>`;
+      if (isCentral && !ans) {
+        const coz = await soruCozumGetir(m.altBaslikKod || m.kod, qid).catch(() => null);
+        const ansBox = modal.box.querySelector("#hdAnsBox");
+        if (coz?.dogruCevap && ansBox) {
+          ansBox.innerHTML = `<p style="margin:10px 0 0;color:#ffe69c;font-weight:700">Cevap: ${E(coz.dogruCevap)}</p>`;
+        }
+      }
     });
   }
 

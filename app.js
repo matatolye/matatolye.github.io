@@ -258,7 +258,7 @@ function homeView() {
   const initials = initialsFor(name);
   const tools = [
     ["kes", "Kesme aracı", "PDF’ten soru kes ve kaydet."],
-    ["banka", "Soru bankam", "Sorularını konuya göre düzenle."],
+    ["banka", "Soru Bankası", "Sorularını yönet ve hazır soruları keşfet."],
     ["test", "Test oluşturucu", "A4 test ve cevap anahtarı hazırla."],
     ["oyunlar", "Oyunlar", "Sınıf içi etkinlikleri başlat."]
   ];
@@ -424,7 +424,7 @@ function nav() {
       link("", "Ana sayfa", "home"),
       groupLabel("Hazırlık"),
       link("kes", "Kesme aracı", "scissors"),
-      link("banka", "Soru bankam", "bank"),
+      link("banka", "Soru Bankası", "bank"),
       link("konular", "Konu dizini", "book"),
       link("test", "Testlerim", "test"),
       link("odevler", "Ödevler", "calendar"),
@@ -568,7 +568,12 @@ async function route() {
   if (h.startsWith("/cikis/") && h.endsWith("/tahta")) return openTool(() => import("./cikis.js"), "cikisTahta", ctx, decodeURIComponent(h.slice(7, -6)));
   if (h.startsWith("/cikis/")) return openTool(() => import("./cikis.js"), "cikisBuilder", ctx, decodeURIComponent(h.slice(7)));
   if (h === "/kes") return openTool(() => import("./soru.js"), "kesView", ctx);
-  if (h === "/banka") return openTool(() => import("./soru.js"), "bankaView", ctx);
+  if (h === "/banka") return openTool(() => import("./matatolye-sorular.js"), "bankaHubView", ctx);
+  if (h === "/banka/benim") return openTool(() => import("./soru.js"), "bankaView", ctx);
+  if (h === "/banka/matatolye" || h.startsWith("/banka/matatolye/")) {
+    const parts = h.slice("/banka/matatolye".length).split("/").filter(Boolean).map(decodeURIComponent);
+    return openTool(() => import("./matatolye-sorular.js"), "matatolyeSorularView", ctx, parts[0] || "", parts[1] || "", parts[2] || "");
+  }
   if (h === "/konular") return openTool(() => import("./soru.js"), "dizinView", ctx);
   if (h === "/test") return openTool(() => import("./test.js"), "testsView", ctx);
   if (h.startsWith("/test/")) return openTool(() => import("./test.js"), "builderView", ctx, decodeURIComponent(h.slice(6)));

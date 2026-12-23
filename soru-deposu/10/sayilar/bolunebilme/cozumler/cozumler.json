@@ -1,0 +1,361 @@
+{
+  "semaSurum": 1,
+  "surum": 1,
+  "altBaslikKod": "10.3.3",
+  "cozumler": {
+    "MAT-10-SAY-BOLME-T01-S01": {
+      "dogruCevap": "D",
+      "cozum": "54 547 = 54 $\\cdot$ 1010 + 7 olduğundan bölüm 1010, kalan ise 7'dir.\nKalan ile bölümün toplamı 1010 + 7 = 1017 olur.",
+      "cozumPdfSayfa": 25,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S02": {
+      "dogruCevap": "D",
+      "cozum": "Bölme algoritmasına göre xyz = 28a + $a^2$ ve kalan bölenden küçük olduğundan $a^2$ < 28, yani a $\\le$ 5 olmalıdır.\nxyz üç basamaklı olduğundan 28a + $a^2 \\ge$ 100 şartını sağlayan en küçük doğal sayı a = 4'tür (a = 3 için 84 + 9 = 93 < 100).\na = 4 için xyz = 28 $\\cdot$ 4 + $4^2$ = 112 + 16 = 128 olur. Rakamları toplamı 1 + 2 + 8 = 11'dir.",
+      "cozumPdfSayfa": 25,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S03": {
+      "dogruCevap": "C",
+      "cozum": "72x sayısı 4 ile tam bölünmelidir; bu nedenle son iki basamağı olan 2x sayısı 4'ün katı olmalıdır.\n20, 24 ve 28 sayıları 4 ile tam bölündüğünden x $\\in$ {0, 4, 8} olur.\nx'in alabileceği değerler toplamı 0 + 4 + 8 = 12'dir.",
+      "cozumPdfSayfa": 25,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S04": {
+      "dogruCevap": "D",
+      "cozum": "Her kasada 3 $\\times$ 4 = 12 maden suyu bulunduğundan 1a5a sayısı 12 ile, yani hem 4 hem de 3 ile tam bölünmelidir.\n4 ile bölünebilme kuralından 5a sayısı 4'ün katı olmalıdır; buradan a = 2 veya a = 6 elde edilir.\n3 ile bölünebilme kuralından rakamları toplamı 1 + a + 5 + a = 6 + 2a sayısı 3'ün katı olmalıdır. a = 2 için 10 (olmaz), a = 6 için 18 (3'ün katı) olduğundan a = 6'dır (1656 / 12 = 138 kasa).",
+      "cozumPdfSayfa": 25,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S05": {
+      "dogruCevap": "D",
+      "cozum": "a4a7 sayısı 3 ile tam bölündüğünden rakamları toplamı a + 4 + a + 7 = 2a + 11 sayısı 3'ün katı olmalıdır (a $\\neq$ 0).\na = 2 için 15, a = 5 için 21, a = 8 için 27 elde edilir; diğer rakamlar 3'ün katı vermez.\na'nın alabileceği değerler toplamı 2 + 5 + 8 = 15'tir.",
+      "cozumPdfSayfa": 25,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S06": {
+      "dogruCevap": "C",
+      "cozum": "Her masada 6 sandalye bulunduğundan 4a2 sayısı 6 ile, yani hem 2 hem de 3 ile tam bölünmelidir.\nBirler basamağı 2 (çift) olduğundan 2 ile bölünme sağlanır. 3 ile bölünme için 4 + a + 2 = 6 + a toplamı 3'ün katı olmalıdır.\nBuradan a $\\in$ {0, 3, 6, 9} olur. En fazla masa sayısı a = 9 için 492 / 6 = 82 masadır.",
+      "cozumPdfSayfa": 25,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S07": {
+      "dogruCevap": "C",
+      "cozum": "2a75b sayısı 9 ile tam bölündüğünden rakamları toplamı 2 + a + 7 + 5 + b = 14 + a + b sayısı 9'un katı olmalıdır.\na ve b birer rakam olduğundan 0 $\\le$ a + b $\\le$ 18 aralığındadır.\n14 + a + b toplamı 18 veya 27 olabilir; buradan a + b = 4 veya a + b = 13 bulunur. Toplamları 4 + 13 = 17'dir.",
+      "cozumPdfSayfa": 25,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S08": {
+      "dogruCevap": "C",
+      "cozum": "134a sayısı 8 ile tam bölünmelidir; bu nedenle son üç basamağı olan 34a sayısı 8'in katı olmalıdır.\n340 ÷ 8 = 42 kalan 4 olduğundan 344 = 8 $\\cdot$ 43 sayısı 8 ile tam bölünür. Dolayısıyla a = 4'tür (1344 / 8 = 168 soru/gün).",
+      "cozumPdfSayfa": 26,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S09": {
+      "dogruCevap": "C",
+      "cozum": "Son gömleğin tamamlanması için 2 düğme daha gerektiğinden 2m4n + 2 sayısı 5 ile tam bölünür.\nBuna göre 2m4n sayısının 5 ile bölümünden kalan 3 olmalıdır; yani birler basamağı n = 3 veya n = 8 olabilir.\nn'nin alabileceği değerler toplamı 3 + 8 = 11'dir.",
+      "cozumPdfSayfa": 26,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T01-S10": {
+      "dogruCevap": "D",
+      "cozum": "84x sayısının 5 ile bölümünden kalan 3 olduğundan x = 3 veya x = 8'dir.\n8xy sayısı rakamları farklı olduğundan x $\\neq$ 8 olur; dolayısıyla x = 3'tür.\n83y sayısının 4 ile bölümünden kalan 1 olduğundan 3y $-$ 1 sayısı 4'ün katıdır; y = 3 veya y = 7 bulunur. Rakamları farklı olduğundan y = 7'dir.\n37z sayısının 9 ile bölümünden kalan 5 olduğundan 3 + 7 + z = 10 + z sayısı 9'un katından 5 fazla olmalıdır (14); buradan z = 4 bulunur.\nx $\\cdot$ y $\\cdot$ z = 3 $\\cdot$ 7 $\\cdot$ 4 = 84'tür.",
+      "cozumPdfSayfa": 26,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S01": {
+      "dogruCevap": "C",
+      "cozum": "Verilen sayıları 8 ile bölünebilme yönünden inceleyelim: 156 = 8$\\cdot$19 + 4, 214 = 8$\\cdot$26 + 6, 341 = 8$\\cdot$42 + 5, 248 = 8$\\cdot$31 (tam bölünür).\n3 ile bölünebilme için rakam toplamları: 156 $\\to$ 12 (tam bölünür), 214 $\\to$ 7, 341 $\\to$ 8, 248 $\\to$ 14.\nİstenen toplam 248 + 156 = 404'tür.",
+      "cozumPdfSayfa": 27,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S02": {
+      "dogruCevap": "C",
+      "cozum": "Parsellenmemiş kalan alan, dikdörtgenin toplam alanının (54 236 $\\cdot$ 4124) 9 ile bölümünden kalandır.\n54 236 sayısının rakamları toplamı 5 + 4 + 2 + 3 + 6 = 20 olduğundan 9 ile bölümünden kalan 2'dir.\n4124 sayısının rakamları toplamı 4 + 1 + 2 + 4 = 11 olduğundan 9 ile bölümünden kalan 2'dir.\nÇarpımın 9 ile bölümünden kalan 2 $\\cdot$ 2 = 4 birimkaredir.",
+      "cozumPdfSayfa": 27,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S03": {
+      "dogruCevap": "C",
+      "cozum": "A4B sayısı hem 4 hem de 9 ile tam bölünmelidir.\n4 ile bölünebilme kuralından 4B sayısı 4'ün katı olmalıdır; buradan B $\\in$ {0, 4, 8} bulunur.\n9 ile bölünebilme için A + 4 + B toplamı 9'un katı olmalıdır: B = 0 için A = 5; B = 4 için A = 1; B = 8 için A = 6 elde edilir.\nA'nın alabileceği değerler toplamı 5 + 1 + 6 = 12'dir.",
+      "cozumPdfSayfa": 27,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S04": {
+      "dogruCevap": "D",
+      "cozum": "Tahta kalemi sayısı 3'ün, kurşun kalem sayısı 9'un, uçlu kalem sayısı 4'ün tam katı olmalıdır.\nA) 345 rakam toplamı 12 (9'un katı değil). B) 318 son iki basamak 18 (4'ün katı değil). C) 416 rakam toplamı 11 (3'ün katı değil). E) 325 rakam toplamı 10 (3'ün katı değil).\nD seçeneğinde 264 / 3 = 88, 522 / 9 = 58 ve 348 / 4 = 87 olduğundan üç koşul da sağlanır.",
+      "cozumPdfSayfa": 27,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S05": {
+      "dogruCevap": "B",
+      "cozum": "A47B sayısı 45 ile, yani aralarında asal 5 ve 9 ile tam bölünmelidir.\n5 ile bölünebilmeden B = 0 veya B = 5 olur.\nB = 0 için A + 4 + 7 + 0 = A + 11 toplamı 9'un katı olacağından A = 7 bulunur; ancak rakamları farklı koşulu bozulur.\nB = 5 için A + 4 + 7 + 5 = A + 16 toplamı 9'un katı olacağından A = 2 olur (2475 / 45 = 55 amfi).",
+      "cozumPdfSayfa": 27,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S06": {
+      "dogruCevap": "C",
+      "cozum": "AA5B sayısı 12 ile, yani hem 4 hem de 3 ile tam bölünmelidir.\n4 ile bölünebilme kuralından 5B sayısı 4'ün katı olacağından B = 2 veya B = 6 olur.\nB = 2 için 2A + 7 toplamı 3'ün katı olmalıdır $\\to$ A $\\in$ {1, 4, 7}.\nB = 6 için 2A + 11 toplamı 3'ün katı olmalıdır $\\to$ A $\\in$ {2, 5, 8}.\nA'nın alabileceği değerler toplamı 1 + 4 + 7 + 2 + 5 + 8 = 27'dir.",
+      "cozumPdfSayfa": 27,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S07": {
+      "dogruCevap": "D",
+      "cozum": "I. 36 = 4 $\\cdot$ 9 olduğundan 36'nın her katı hem 4 hem de 9 ile tam bölünür (kesinlikle doğru).\nII. EKOK(4, 6) = 12 olduğundan hem 4 hem 6 ile bölünen her sayı 12 ile de tam bölünür (kesinlikle doğru).\nIII. 102 sayısı 6 ile tam bölünür fakat 12 ile tam bölünmez (kesinlikle doğru değildir). Cevap I ve II'dir.",
+      "cozumPdfSayfa": 28,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S08": {
+      "dogruCevap": "C",
+      "cozum": "z | y ve y | x koşulunu sağlayan birbirinden farklı 1 $\\le$ z < y < x $\\le$ 9 üçlüleri: (1, 2, 4), (1, 2, 6), (1, 2, 8), (1, 3, 6), (1, 3, 9), (1, 4, 8) ve (2, 4, 8)'dir.\nRakamları toplamının 9 ile bölümünden kalanın 1 olması için x + y + z = 10 olmalıdır.\nBu koşulu yalnızca (z, y, x) = (1, 3, 6) üçlüsü (631 sayısı) sağlar. Dolayısıyla x $\\cdot$ y $\\cdot$ z = 6 $\\cdot$ 3 $\\cdot$ 1 = 18'dir.",
+      "cozumPdfSayfa": 28,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S09": {
+      "dogruCevap": "B",
+      "cozum": "18 ile bölümünden kalan 1 olduğundan sayı tektir (y $\\in$ {1, 3, 5, 7, 9}) ve 9 ile bölümünden kalan da 1'dir.\nRakamları toplamı 4 + 2x + 2 + y = 2x + y + 6 sayısının 9 ile bölümünden kalan 1, yani 2x + y + 5 toplamı 9'un katı olmalıdır.\ny = 1 $\\to$ x = 6; y = 3 $\\to$ x = 5; y = 5 $\\to$ x = 4; y = 7 $\\to$ x = 3; y = 9 $\\to$ x = 2 elde edilir.\nx'in alabileceği değerler toplamı 2 + 3 + 4 + 5 + 6 = 20'dir.",
+      "cozumPdfSayfa": 28,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S10": {
+      "dogruCevap": "D",
+      "cozum": "I. 4 ile bölünebilme yalnızca son iki basamağa (cd) bağlıdır; a rakamı artırıldığında 1000'in katı eklendiğinden kalan değişmez (kesinlikle yanlış).\nII. 5 ile bölünebilme yalnızca birler basamağına (d) bağlıdır; b rakamı artırıldığında 100'ün katı eklendiğinden kalan değişmez (kesinlikle yanlış).\nIII. Örneğin 1121 sayısının 3 ile bölümünden kalan 2'dir; c azaltılıp 1111 yapıldığında kalan 1'e düşer (doğru olabilir). Cevap I ve II'dir.",
+      "cozumPdfSayfa": 28,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S11": {
+      "dogruCevap": "C",
+      "cozum": "A ile C yer değiştirdiğinde oluşan CBA sayısı 5 ile tam bölündüğünden A = 0 veya A = 5'tir. ABC üç basamaklı olduğundan A = 5 olur.\nA ile B yer değiştirdiğinde oluşan B5C sayısının 4 ile bölümünden kalan 1 olduğundan 5C $-$ 1 sayısı 4'ün katıdır; buradan C = 3 veya C = 7 bulunur.\nABC = 5BC sayısı 9 ile tam bölündüğünden: C = 3 için 5 + B + 3 = 8 + B $\\to$ B = 1; C = 7 için 5 + B + 7 = 12 + B $\\to$ B = 6 olur.\nB'nin alabileceği değerler toplamı 1 + 6 = 7'dir.",
+      "cozumPdfSayfa": 28,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T02-S12": {
+      "dogruCevap": "C",
+      "cozum": "Son gün 38 = 36 + 2 soru çözüldüğünden x24y sayısının 36 ile bölümünden kalan 2'dir.\nDolayısıyla x24y sayısının hem 4 hem de 9 ile bölümünden kalan 2 olmalıdır.\n4 ile bölümünden kalan 2 olduğundan 4y sayısı 4'ün katından 2 fazladır $\\to$ y = 2 veya y = 6.\n9 ile bölümünden kalan 2 olduğundan x + 2 + 4 + y = x + y + 6 toplamının 9 ile bölümünden kalan 2'dir: y = 2 için x = 3; y = 6 için x = 8 bulunur.\nx'in alabileceği değerler toplamı 3 + 8 = 11'dir (3242 ve 8246 geçerlidir).",
+      "cozumPdfSayfa": 29,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S01": {
+      "dogruCevap": "D",
+      "cozum": "n gün sonra kalan soru sayısı 1954 $-$ 4n olacağından, kalan soru sayısının 4 ile bölümünden kalan 1954'ün 4 ile bölümünden kalana eşit olmalıdır.\n1954 sayısının son iki basamağı 54'ün 4 ile bölümünden kalan 2'dir.\nSeçeneklerin 4 ile bölümünden kalanları: 1821 $\\to$ 1, 1640 $\\to$ 0, 1515 $\\to$ 3, 1378 $\\to$ 2, 1203 $\\to$ 3. Yalnızca 1378 olabilir.",
+      "cozumPdfSayfa": 30,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S02": {
+      "dogruCevap": "D",
+      "cozum": "B2AB sayısı dört basamaklı olduğundan B $\\neq$ 0'dır; dolayısıyla 10 ile tam bölünen sayı B2AB olamaz, BBA sayısı 10 ile tam bölünür. Buradan A = 0 bulunur.\nBu durumda B20B sayısı 12 ile, yani hem 4 hem de 3 ile tam bölünmelidir.\n0B sayısı 4'ün katı olacağından B = 4 veya B = 8'dir. Rakam toplamı 2B + 2 = 3'ün katı olmalıdır: B = 4 için 10 (olmaz), B = 8 için 18 (sağlar).\nDolayısıyla B = 8'dir (8208 / 12 = 684 ve 880 / 10 = 88).",
+      "cozumPdfSayfa": 30,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S03": {
+      "dogruCevap": "C",
+      "cozum": "Yüzler basamağındaki rakam a $\\ge$ 2 olup hem b hem de c rakamlarını tam bölmeli ve a, b, c birbirinden farklı (ve 1'den farklı) olmalıdır.\na $\\ge$ 5 için 0'dan başka tek rakam katı kendisidir; rakamları farklı iki basamak oluşturulamaz. En büyük a = 4 seçildiğinde katlar 0 ve 8 olup en büyük Öncü sayı 480'dir.\nEn küçük Öncü sayı için a = 2 seçilir; 2'nin en küçük farklı katları 0 ve 4 olduğundan en küçük Öncü sayı 204'tür.\nToplamları 480 + 204 = 684'tür.",
+      "cozumPdfSayfa": 30,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S04": {
+      "dogruCevap": "D",
+      "cozum": "$10^{15}$ sayısının rakamları toplamı 1 olduğundan 9 ile bölümünden kalan 1'dir. $10^{15} -$ ab sayısı 9'a tam bölündüğüne göre ab sayısının 9 ile bölümünden kalan 1 olmalıdır.\nab sayısının 5 ile bölümünden kalan 2 olduğundan b = 2 veya b = 7'dir.\nb = 2 için a + 2 toplamının 9 ile bölümünden kalan 1 $\\to$ a = 8 (ab = 82).\nb = 7 için a + 7 toplamının 9 ile bölümünden kalan 1 $\\to$ a = 3 (ab = 37).\na'nın alabileceği değerler toplamı 8 + 3 = 11'dir.",
+      "cozumPdfSayfa": 30,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S05": {
+      "dogruCevap": "B",
+      "cozum": "AB sayısı 5 ile tam bölündüğünden B = 0 veya B = 5'tir. BAC üç basamaklı olduğundan B = 5 olur.\nABC sayısı 3 ile tam bölündüğünden aynı rakamlardan oluşan BAC ve CBA sayıları da 3 ile tam bölünür (A ve D elenir).\nABC sayısı 4 ile tam bölündüğünden 5C sayısı 4'ün katıdır; buradan C = 2 veya C = 6 bulunur. Dolayısıyla BAC sayısı 5 ile tam bölünemez (E elenir).\nCBA = C5A sayısının 4 ile bölünmesi için A $\\in$ {2, 6} olmalıdır. A, C $\\in$ {2, 6} iken AC $\\in$ {22, 26, 62, 66} hiçbir zaman 4'ün katı olmadığından BAC ve CBA aynı anda 4 ile bölünemez (C elenir).\nÖrneğin ABC = 252 (AB = 25) için BAC = 522 (3✓, 4✗, 5✗) ve CBA = 252 (3✓, 4✓, 5✗) olduğundan doğru görünüm B seçeneğidir.",
+      "cozumPdfSayfa": 30,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S06": {
+      "dogruCevap": "D",
+      "cozum": "ABC sayısının 3 ile bölümünden kalan A olduğundan 1 $\\le$ A < 3, yani A = 1 veya A = 2 olabilir.\nABC sayısı 5 ile tam bölündüğünden C = 0 veya C = 5'tir. BCA sayısı 4 ile tam bölündüğünden CA sayısı 4'ün katı, dolayısıyla A çift olmalıdır; buradan A = 2 bulunur.\nC = 0 için CA = 02 (4'ün katı değil), C = 5 için CA = 52 (4'ün katı) olduğundan C = 5'tir.\nA + B + C = 2 + B + 5 = B + 7 toplamının 3 ile bölümünden kalan A = 2 olduğundan B + 5 toplamı 3'ün katı olmalıdır $\\to$ B $\\in$ {1, 4, 7}.\nB'nin alabileceği değerler toplamı 1 + 4 + 7 = 12'dir.",
+      "cozumPdfSayfa": 31,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S07": {
+      "dogruCevap": "B",
+      "cozum": "Her kolide 12 yumurta bulunduğundan 1x5y sayısı 12 ile, yani hem 4 hem de 3 ile tam bölünmelidir.\n5y sayısı 4'ün katı olduğundan y = 2 veya y = 6 olur.\ny = 6 için 1 + x + 5 + 6 = 12 + x toplamı 3'ün katı olacak şekilde en küçük x = 0 bulunur (1056 yumurta).\ny = 2 için 1 + x + 5 + 2 = 8 + x toplamı 3'ün katı olacak şekilde en küçük x = 1 bulunur (1152 yumurta).\nEn az yumurta 1056 olduğundan koli sayısı 1056 / 12 = 88 ve en az gelir 88 $\\cdot$ 75 = 6600 TL'dir.",
+      "cozumPdfSayfa": 31,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S08": {
+      "dogruCevap": "C",
+      "cozum": "3 kesim 4 eşit parça, 8 kesim 9 eşit parça oluşturur; dolayısıyla a5b sayısı hem 4 hem de 9 ile tam bölünmelidir.\n5b sayısı 4'ün katı olduğundan b = 2 veya b = 6'dır.\nb = 2 için a + 5 + 2 = a + 7 toplamı 9'un katı $\\to$ a = 2 (a + b = 4).\nb = 6 için a + 5 + 6 = a + 11 toplamı 9'un katı $\\to$ a = 7 (a + b = 13).\na + b'nin alabileceği değerler toplamı 4 + 13 = 17'dir.",
+      "cozumPdfSayfa": 31,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S09": {
+      "dogruCevap": "C",
+      "cozum": "Turnuva 1930'dan başlayarak 4 yılda bir düzenlendiğinden 2a0b $-$ 1930 farkı 4'ün katı, yani 2a0b sayısının 4 ile bölümünden kalan 2 olmalıdır.\n0b sayısının 4 ile bölümünden kalan 2 olduğundan b = 2 veya b = 6'dır. Rakamları farklı olduğundan b = 6 olur.\n2a06 sayısının 9 ile bölümünden kalan 3 olduğundan 2 + a + 0 + 6 = a + 8 toplamı 9'un katından 3 fazla (12) olmalıdır $\\to$ a = 4 (yıl 2406).\nTurnuva sırası x = (2406 $-$ 1930) / 4 + 1 = 476 / 4 + 1 = 119 + 1 = 120'dir.",
+      "cozumPdfSayfa": 31,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T03-S10": {
+      "dogruCevap": "D",
+      "cozum": "52 848 sayısının rakamları toplamı 27 (3 ve 9'un katı), son iki basamağı 48 (4'ün katı), son üç basamağı 848 (8'in katı) ve çift olduğundan 2, 3, 4, 6, 8, 9 ile tam bölünür.\n18 639 sayısının rakamları toplamı 27 (3 ve 9'un katı) ancak tek olduğundan 2, 4, 6, 8 ile bölünemez.\nI (9 $\\times$ 4): 9 | 18 639 ve 4 | 52 848 olduğundan olabilir. II (6 $\\times$ 3): 6 | 52 848 ve 3 | 18 639 olduğundan olabilir.\nIII (8 $\\times$ 6): Her iki kenar da çift olduğundan tek olan 18 639 kenarını bölemez; olamaz. Cevap I ve II'dir.",
+      "cozumPdfSayfa": 31,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S01": {
+      "dogruCevap": "C",
+      "cozum": "Toplam tutar olan 3a5b sayısı, birim fiyat olan 45 TL'nin tam katıdır. Bir sayının 45 ile tam bölünebilmesi için hem 5 hem de 9 ile tam bölünmesi gerekir.\n5 ile bölünebilme kuralına göre birler basamağındaki b rakamı 0 veya 5 olabilir. Sayı rakamları farklı olduğundan ve onlar basamağında 5 bulunduğu için b = 0 olur.\nSayı 3a50 hâline gelir. 9 ile bölünebilmeden rakamları toplamı 3 + a + 5 + 0 = 8 + a ifadesi 9'un katı olmalı; buradan a = 1 bulunur (rakamlar 3, 1, 5, 0 birbirinden farklıdır).\nToplam tutar 3150 TL olduğundan alınan gömlek sayısı x = $\\frac{3150}{45}$ = 70'tir.",
+      "cozumPdfSayfa": 32,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S02": {
+      "dogruCevap": "B",
+      "cozum": "Koli her birinde 9 kapsül bulunan tam paketlerden oluştuğu için toplam kapsül sayısı olan a4b, 9 ile tam bölünür.\nBir günde tüketilen kapsül sayısı 2 + 2 + 1 = 5 adettir. Koli tam günlerde bittiği için a4b sayısı 5 ile de tam bölünür.\n5 ile bölünebilmeden b = 0 veya b = 5 olabilir: b = 0 için a + 4 + 0 = a + 4 dokuzun katı olmalı $\\Rightarrow$ a = 5 (540 kapsül = 60 paket, 108 gün). b = 5 için a + 4 + 5 = a + 9 dokuzun katı olmalı $\\Rightarrow$ a = 9 (945 kapsül = 105 paket, 189 gün; a = 0 olamaz).\na'nın alabileceği değerler toplamı 5 + 9 = 14'tür.",
+      "cozumPdfSayfa": 32,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S03": {
+      "dogruCevap": "D",
+      "cozum": "2a9b sayısı 36 ile bölündüğünde kalan 27'dir. 36 = 4 $\\cdot$ 9 olduğundan kalanları 4 ve 9 için ayrı ayrı inceleyelim.\n27'nin 4 ile bölümünden kalan 3'tür. Son iki basamak olan 9b sayısının 4 ile bölümünden kalan 3 olmalı: 91, 95 veya 99. Rakamlar farklı olduğundan b = 9 olamaz; b = 1 veya b = 5'tir.\n27'nin 9 ile bölümünden kalan 0 olduğundan 2 + a + 9 + b = 11 + a + b toplamı 9'un katı olmalıdır. b = 5 için 16 + a dokuzun katı $\\Rightarrow$ a = 2 (binler basamağında 2 olduğundan elenir). b = 1 için 12 + a dokuzun katı $\\Rightarrow$ a = 6 (2691, rakamlar farklı).\n2691 = 36 $\\cdot$ 74 + 27 olduğundan 74 tam dolu ve 1 son otobüs ile toplam 74 + 1 = 75 otobüs kiralanmıştır.",
+      "cozumPdfSayfa": 32,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S04": {
+      "dogruCevap": "E",
+      "cozum": "Karenin kenarı tam sayı olduğundan b6a sayısı 4 ile tam bölünür. Son iki basamak 6a dördün katı olmalı $\\Rightarrow$ a $\\in$ {0, 4, 8}. aba üç basamaklı olduğundan a = 0 olamaz; a = 4 veya a = 8'dir.\nToplamın en küçük olması için a = 4 seçilir. Eşkenar üçgenin çevresi 4b4 sayısı 3 ile tam bölünmelidir: 4 + b + 4 = 8 + b 3'ün katı ve b $\\ge$ 1 olduğundan en küçük b = 1 bulunur.\nÜçgen kenarı $\\frac{414}{3}$ = 138 birim, kare kenarı $\\frac{164}{4}$ = 41 birimdir. Kırmızı doğru parçasının uzunluğu en az 138 + 41 = 179 birimdir.",
+      "cozumPdfSayfa": 32,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S05": {
+      "dogruCevap": "B",
+      "cozum": "İlk ve son sorudan toplam 3 + 3 = 6 puan alınmıştır. Diğer soru sayısı k olmak üzere a6b = 18 $\\cdot$ k + 6 olur.\n18 $\\cdot$ k + 6 çift olduğundan b $\\in$ {0, 2, 4, 6, 8} olmalıdır. Ayrıca a6b - 6 = 18 $\\cdot$ k olduğundan a6b sayısının 9 ile bölümünden kalan 6'dır; yani a + 6 + b toplamından 6 çıkarıldığında kalan a + b toplamı 9'un katı olmalıdır.\nb = 0 $\\Rightarrow$ a = 9 (960); b = 2 $\\Rightarrow$ a = 7 (762); b = 4 $\\Rightarrow$ a = 5 (564); b = 6 $\\Rightarrow$ a = 3 (366); b = 8 $\\Rightarrow$ a = 1 (168). Her beş durumda k $\\ge$ 9 pozitif tam sayıdır.\na rakamı {1, 3, 5, 7, 9} olmak üzere 5 farklı değer alabilir.",
+      "cozumPdfSayfa": 32,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S06": {
+      "dogruCevap": "A",
+      "cozum": "Kerem 2 litre ayırdıktan sonra kalanı 5 litrelik kaplara tam doldurduğu için a3b sayısının 5 ile bölümünden kalan 2'dir. Buradan b = 2 veya b = 7 olur.\nHakan 4 litre ayırdıktan sonra kalanı 9 litrelik kaplara tam doldurduğu için a3b sayısının 9 ile bölümünden kalan 4'tür. Yani a + 3 + b toplamı 9'un bir katından 4 fazla olmalıdır.\nb = 2 için a + 5 = 13 $\\Rightarrow$ a = 8 (832 L); b = 7 için a + 10 = 13 $\\Rightarrow$ a = 3 (337 L).\na'nın alabileceği değerler toplamı 3 + 8 = 11'dir.",
+      "cozumPdfSayfa": 33,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S07": {
+      "dogruCevap": "D",
+      "cozum": "Kutuda 9 bölme ve her bölmede 4 çikolata olduğundan toplam 9 $\\times$ 4 = 36 çikolata vardır. Bütün çikolatalar eşit ve tam sayı ağırlıkta olduğu için net ağırlık olan a6b sayısı 36 ile (yani hem 4 hem de 9 ile) tam bölünür.\n4 ile bölünebilmeden son iki basamak 6b dördün katı olmalı $\\Rightarrow$ b $\\in$ {0, 4, 8}.\nb = 0 için a + 6 dokuzun katı $\\Rightarrow$ a = 3 (360 g, bir çikolata $\\frac{360}{36}$ = 10 g). b = 4 için a + 10 dokuzun katı $\\Rightarrow$ a = 8 (864 g, bir çikolata $\\frac{864}{36}$ = 24 g). b = 8 için a + 14 dokuzun katı $\\Rightarrow$ a = 4 (468 g, bir çikolata $\\frac{468}{36}$ = 13 g).\nBir çikolatanın ağırlığı en küçük 10 g, en büyük 24 g olabilir. Toplamları 10 + 24 = 34'tür.",
+      "cozumPdfSayfa": 33,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S08": {
+      "dogruCevap": "C",
+      "cozum": "54 litrelik bidon sayısı k olmak üzere toplam zeytinyağı miktarı 54 $\\cdot$ k + 31 litredir.\n54 = 9 $\\cdot$ 6 olduğundan her 54 litrelik bidon, 9 litrelik 6 kaba hiç artmadan paylaştırılabilir. Yani 54 $\\cdot$ k kısmı 9 ile tam bölünür.\nArtan 31 litre 9 litrelik kaplara doldurulduğunda 31 = 9 $\\cdot$ 3 + 4 olduğundan 4 litre zeytinyağı artar.",
+      "cozumPdfSayfa": 33,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S09": {
+      "dogruCevap": "A",
+      "cozum": "Plandaki uzaklık x = $\\frac{a4ba}{72}$ tam sayı olduğundan a4ba sayısı 72 ile (hem 8 hem 9 ile) tam bölünür.\n8 ile tam bölünen bir sayı çift olacağından a rakamı tek olamaz; a $\\in$ {1, 3, 5, 7, 9} değerlerinin tamamı elenir. Kalan çift rakamlar (2, 4, 6, 8) için 9 ile bölünebilmeden (2a + b + 4 dokuzun katı) b'yi bulup son üç basamağın (4ba) 8'e bölünmesini deneyelim:\na = 2 $\\Rightarrow$ b = 1, 412 = 8$\\cdot$51 + 4 (elenir). a = 4 $\\Rightarrow$ b = 6, 464 = 8$\\cdot$58 (uygun: 4464). a = 6 $\\Rightarrow$ b = 2, 426 = 8$\\cdot$53 + 2 (elenir). a = 8 $\\Rightarrow$ b = 7, 478 = 8$\\cdot$59 + 6 (elenir).\nTüm 9 rakam tarandığında tek geçerli uzaklık 4464 cm olup plandaki uzaklık x = $\\frac{4464}{72}$ = 62 cm'dir.",
+      "cozumPdfSayfa": 33,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S10": {
+      "dogruCevap": "E",
+      "cozum": "İki sayı arasındaki farkı basamak değerleriyle hesaplayalım: A7B1 - A5B3 = (700 - 500) + (1 - 3) = 200 - 2 = 198.\nYani A7B1 = A5B3 + 198'dir. A5B3 sayısı 19 ile bölündüğünde kalan 8 olduğundan A5B3 = 19 $\\cdot$ k + 8 yazılabilir.\nBuna 198 eklediğimizde A7B1 = 19 $\\cdot$ k + 206 elde edilir. 206 = 19 $\\cdot$ 10 + 16 olduğundan A7B1 sayısının 19 ile bölümünden kalan 16'dır.",
+      "cozumPdfSayfa": 33,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T04-S11": {
+      "dogruCevap": "C",
+      "cozum": "15 poşet eşit ve tam sayı ağırlıkta olduğundan toplam ağırlık olan aab sayısı 15 ile tam bölünür. Ayrıca 15 poşet her öğünde $\\frac{3}{5}$ poşet kullanılarak 15 ÷ $\\frac{3}{5}$ = 25 tam öğünde hiç artmadan bitirilebilir.\nBir öğünde kullanılan $\\frac{3}{5}$ poşet tam sayı gram olduğundan bir poşetin ağırlığı 5'in katı olmalıdır. Dolayısıyla 15 poşetin toplam ağırlığı olan aab sayısı 15 $\\times$ 5 = 75 ile (hem 25 hem 3 ile) tam bölünür.\n25 ile bölünebilmeden ve b $\\neq$ 0 koşulundan son iki basamak ab = 25 veya ab = 75 olabilir. ab = 25 için 225 sayısının rakamları toplamı 2 + 2 + 5 = 9 (3'ün katı, uygun). ab = 75 için 775 sayısının rakamları toplamı 7 + 7 + 5 = 19 (3'ün katı değil, elenir).\nTek çözüm 225 g'dır (a = 2, b = 5; 1 poşet = 15 g, 1 öğün = 9 g). İstenen oran $\\frac{b}{a}$ = $\\frac{5}{2}$'dir.",
+      "cozumPdfSayfa": 34,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S01": {
+      "dogruCevap": "C",
+      "cozum": "Müşterinin ödediği net tutar a6b $-$ 10 TL olup 45 TL'nin tam katıdır; yani hem 5 hem de 9 ile tam bölünmelidir.\na6b $-$ 10 sayısı 5 ile tam bölündüğünden b = 0 veya b = 5 olur.\nb = 0 için a60 $-$ 10 = a50 sayısı 9'un katı olacağından a + 5 = 9 $\\to$ a = 4 (450 / 45 = 10 kg).\nb = 5 için a65 $-$ 10 = a55 sayısı 9'un katı olacağından a + 10 = 18 $\\to$ a = 8 (855 / 45 = 19 kg).\na'nın alabileceği değerler toplamı 4 + 8 = 12'dir.",
+      "cozumPdfSayfa": 35,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S02": {
+      "dogruCevap": "B",
+      "cozum": "Başlangıç ve bitiş noktaları dâhil 16 direk arasında 16 $-$ 1 = 15 eşit aralık vardır; dolayısıyla 1a4b sayısı 15 ile (hem 3 hem 5) tam bölünmelidir.\n5 ile bölünebilmeden b = 0 veya b = 5 olur.\nb = 0 için 1 + a + 4 + 0 = 5 + a toplamı 3'ün katı $\\to$ a $\\in$ {1, 4, 7}; rakamları farklı olduğundan yalnız a = 7 (1740 / 15 = 116 birim).\nb = 5 için 1 + a + 4 + 5 = 10 + a toplamı 3'ün katı $\\to$ a $\\in$ {2, 5, 8}; rakamları farklı olduğundan en küçük a = 2 (1245 / 15 = 83 birim).\nİki direk arası en az 83 birimdir.",
+      "cozumPdfSayfa": 35,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S03": {
+      "dogruCevap": "B",
+      "cozum": "10 ile 60 arasındaki 9'un katları 18, 27, 36, 45, 54'tür. 5 ile bölümünden kalanı 2 olan tek sayı 27 olduğundan Ali = 27 saniyedir.\n10 ile 60 arasında 10 ile bölümünden kalanı 4 olup 4 ile tam bölünen sayılar 24 ve 44'tür; rakamları farklı olduğundan Berk = 24 saniyedir.\n10 ile 60 arasında 9 ile bölümünden kalanı 2 olan sayılar 11, 20, 29, 38, 47, 56'dır. 5 ile bölümünden kalanı 4 olan tek sayı 29 olduğundan Can = 29 saniyedir.\nSıralama 24 < 27 < 29, yani Berk < Ali < Can olur.",
+      "cozumPdfSayfa": 35,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S04": {
+      "dogruCevap": "C",
+      "cozum": "Yarışmacı x isabetli ve 3 isabetsiz atış yapmışsa puanı 15x $-$ 3 $\\cdot$ 4 = 15x $-$ 12 = a8b olur; buradan a8b + 12 sayısı 15 ile (3 ve 5) tam bölünmelidir.\nToplam atış sayısının en az olması için a8b en küçük seçilmelidir (a = 1 denenir).\na8b + 12 sayısı 5'in katı olduğundan b = 3 veya b = 8 olur.\na = 1, b = 3 için 183 + 12 = 195 sayısı 3 ile de tam bölünür ve x = 195 / 15 = 13 isabetli atış elde edilir.\nToplam atış sayısı en az 13 + 3 = 16'dır.",
+      "cozumPdfSayfa": 35,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S05": {
+      "dogruCevap": "C",
+      "cozum": "Şekil 1'den Şekil 2'ye turnike saat yönünde 180° (2 çeyrek tur) dönmüştür; dolayısıyla a4b sayısının 4 ile bölümünden kalan 2 olmalıdır.\n4b sayısının 4 ile bölümünden kalan 2 olduğundan b = 2 veya b = 6'dır.\nŞekil 3'ten Şekil 4'e çıkış turnikesi saat yönünün tersine 120° (1 adım) dönmüştür; dolayısıyla a4b sayısının 3 ile bölümünden kalan 1 olmalıdır.\na + 4 + b toplamının 3 ile bölümünden kalan 1 olacağından a + b toplamı 3'ün katı olmalıdır (a $\\neq$ 0).\nb $\\in$ {2, 6} için en küçük değer a = 1, b = 2 $\\to$ a + b = 3 (142); en büyük değer a = 9, b = 6 $\\to$ a + b = 15 (946). Toplamları 3 + 15 = 18'dir.",
+      "cozumPdfSayfa": 36,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S06": {
+      "dogruCevap": "C",
+      "cozum": "3a5b $-$ 24 sayısı 12 ile tam bölündüğüne ve 24 zaten 12'nin katı olduğuna göre 3a5b sayısı 12 ile (hem 4 hem 3) tam bölünmelidir.\n4 ile bölünebilmeden 5b sayısı 4'ün katı olacağından b = 2 veya b = 6'dır.\nb = 2 için 3 + a + 5 + 2 = 10 + a toplamı 3'ün katı $\\to$ a $\\in$ {2, 5, 8} (toplam 15).\nb = 6 için 3 + a + 5 + 6 = 14 + a toplamı 3'ün katı $\\to$ a $\\in$ {1, 4, 7} (toplam 12).\na'nın alabileceği değerler toplamı 15 + 12 = 27'dir.",
+      "cozumPdfSayfa": 36,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S07": {
+      "dogruCevap": "E",
+      "cozum": "Boş soru olmadığından abc + x2x = 400 ve abc $\\ge$ 100 olduğundan x2x $\\le$ 300, yani x = 1 veya x = 2 olmalıdır.\nToplam net abc $- \\frac{x2x}{4}$ ifadesinin ondalık kısmı ,75 olduğundan x2x sayısının 4 ile bölümünden kalan 1 olmalıdır (çünkü $\\frac{1}{4}$ = 0,25 çıkarılınca ,75 kalır).\nx = 1 için 121 = 4 $\\cdot$ 30 + 1 (sağlar); x = 2 için 222 = 4 $\\cdot$ 55 + 2 (sağlamaz).\nDolayısıyla x2x = 121 ve abc = 400 $-$ 121 = 279 bulunur (Net = 279 $-$ 30,25 = 248,75).\na + b + c = 2 + 7 + 9 = 18'dir.",
+      "cozumPdfSayfa": 36,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T05-S08": {
+      "dogruCevap": "A",
+      "cozum": "AB5 + 1C toplamı 9 ile tam bölündüğünden rakamları toplamı A + B + 5 + 1 + C = A + B + C + 6 sayısı 9'un katıdır; yani A + B + C sayısının 9 ile bölümünden kalan 3'tür.\nI. A1 + B2 + C3 = 10(A + B + C) + 6. Bu sayı daima çifttir (2'nin katı) ve 9 ile bölümünden kalan 10 $\\cdot$ 3 + 6 = 36 (9'un katı) olduğundan her zaman 18 ile tam bölünür (doğru).\nII. A1 + B3 + C6 = 10(A + B + C) + 10. 3 ile bölümünden kalan 10 $\\cdot$ 3 + 10 = 40 $\\to$ 1 olduğundan 15 ile bölünmez (yanlış).\nIII. A3 + B4 + C5 = 10(A + B + C) + 12. Örneğin A = 1, B = 1, C = 1 için 13 + 14 + 15 = 42 olup 12 ile bölünmez (her zaman doğru değil). Cevap Yalnız I'dir.",
+      "cozumPdfSayfa": 36,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S01": {
+      "dogruCevap": "C",
+      "cozum": "$\\frac{a}{b}$ = 0,8 = $\\frac{4}{5}$ olduğundan a = 4k, b = 5k ve tahta uzunluğu 6X3Y = 9k (9'un katı) olur.\n$\\frac{c}{d}$ = $\\frac{1}{3}$ olduğundan c = m, d = 3m ve tahta uzunluğu 6X3Y = 4m (4'ün katı) olur.\n3Y sayısı 4'ün katı olduğundan Y = 2 veya Y = 6'dır. Rakamları farklı olduğundan Y $\\neq$ 6 $\\to$ Y = 2 olur.\n6X32 sayısı 9'un katı olduğundan 6 + X + 3 + 2 = 11 + X toplamı 9'un katı $\\to$ X = 7 (tahta uzunluğu 6732 birim).\nSarı boyalı kısım a = $\\frac{4}{9} \\cdot$ 6732 = 4 $\\cdot$ 748 = 2992 birimdir.",
+      "cozumPdfSayfa": 37,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S02": {
+      "dogruCevap": "C",
+      "cozum": "Hız = $\\frac{a5b}{36}$ tam sayı olduğundan a5b sayısı 36 ile, yani hem 4 hem de 9 ile tam bölünmelidir.\n5b sayısı 4'ün katı olduğundan b = 2 veya b = 6 olur.\nb = 2 için a + 5 + 2 = a + 7 toplamı 9'un katı $\\to$ a = 2 (252 / 36 = 7 m/dk).\nb = 6 için a + 5 + 6 = a + 11 toplamı 9'un katı $\\to$ a = 7 (756 / 36 = 21 m/dk).\nHızın alabileceği değerler toplamı 7 + 21 = 28 m/dk'dır.",
+      "cozumPdfSayfa": 37,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S03": {
+      "dogruCevap": "C",
+      "cozum": "Doğru işlem ABC $-$ DEF iken, DEF bir basamak sağa kaydırıldığında 10 $\\cdot$ ABC $-$ DEF hesaplanmış olur.\nBulunan fazlalık (10 $\\cdot$ ABC $-$ DEF) $-$ (ABC $-$ DEF) = 9 $\\cdot$ ABC olduğundan daima 9 ile tam bölünmelidir.\nRakam toplamları: 1827 $\\to$ 18 (9'un katı), 3456 $\\to$ 18 (9'un katı), 5142 $\\to$ 12 (9'un katı değil!), 6237 $\\to$ 18 (9'un katı), 7911 $\\to$ 18 (9'un katı).\nDolayısıyla ekstra işlem hatası yapan öğrencinin bulduğu fazlalık 5142'dir.",
+      "cozumPdfSayfa": 37,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S04": {
+      "dogruCevap": "C",
+      "cozum": "Kumaşın toplam alanı 3 $\\cdot$ (2a7b) = 15 + 135k + 12 = 135k + 27 olur. Her iki taraf 3'e bölünürse 2a7b = 45k + 9 elde edilir.\nBuna göre 2a7b $-$ 9 sayısı 45 ile (hem 5 hem 9) tam bölünmelidir; yani 2a7b sayısı 9'un katı olup b = 4 veya b = 9 olmalıdır.\nb = 4 için 2 + a + 7 + 4 = 13 + a toplamı 9'un katı $\\to$ a = 5 (2574, rakamları farklı; a + b = 9).\nb = 9 için 2 + a + 7 + 9 = 18 + a toplamı 9'un katı $\\to$ a = 0 (2079, rakamları farklı; a + b = 9). Her iki durumda da a + b = 9'dur.",
+      "cozumPdfSayfa": 37,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S05": {
+      "dogruCevap": "B",
+      "cozum": "3 kişi 4 gece toplam 3 $\\cdot$ 4 = 12 kişi-gece konaklama olduğundan 42a3b sayısı 12 ile (hem 4 hem 3) tam bölünmelidir.\n3b sayısı 4'ün katı olacağından b = 2 veya b = 6 olur.\nb = 6 için 4 + 2 + a + 3 + 6 = 15 + a toplamı 3'ün katı olacak şekilde en küçük a = 0 bulunur $\\to$ 42 036 TL.\nb = 2 için 4 + 2 + a + 3 + 2 = 11 + a toplamı 3'ün katı olacak şekilde en küçük a = 1 bulunur $\\to$ 42 132 TL.\nEn küçük toplam tutar 42 036 TL olduğundan kişi başı 1 günlük ücret en az 42 036 / 12 = 3503 TL'dir.",
+      "cozumPdfSayfa": 37,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S06": {
+      "dogruCevap": "C",
+      "cozum": "2a74b = 45 $\\cdot$ (mnp,4) = 45 $\\cdot$ mnp + 45 $\\cdot$ 0,4 = 45 $\\cdot$ mnp + 18 olur.\nDolayısıyla 2a74b $-$ 18 sayısı 45 ile (hem 5 hem 9) tam bölünmelidir; yani 2a74b sayısı 9'un katı olmalı ve birler basamağı b = 3 veya b = 8 olmalıdır.\nb = 3 için 2 + a + 7 + 4 + 3 = 16 + a toplamı 9'un katı $\\to$ a = 2 (22 743 / 45 = 505,4 \\$).\nb = 8 için 2 + a + 7 + 4 + 8 = 21 + a toplamı 9'un katı $\\to$ a = 6 (26 748 / 45 = 594,4 \\$).\na'nın alabileceği değerler toplamı 2 + 6 = 8'dir.",
+      "cozumPdfSayfa": 38,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S07": {
+      "dogruCevap": "D",
+      "cozum": "Paketteki yulaf ezmesi miktarı ab00 $\\cdot \\frac{35}{100}$ = 35 $\\cdot$ ab = m6n olur.\nm6n üç basamaklı tek tam sayı olduğundan ab iki basamaklı tek tam sayı ve 35 $\\cdot$ ab < 1000 $\\Rightarrow$ ab $\\le$ 27 olmalıdır.\nİki basamaklı tek ab değerleri için 35 $\\cdot$ ab çarpımları: 11 $\\to$ 385, 13 $\\to$ 455, 15 $\\to$ 525, 17 $\\to$ 595, 19 $\\to$ 665, 21 $\\to$ 735, 23 $\\to$ 805, 25 $\\to$ 875, 27 $\\to$ 945.\nOnlar basamağı 6 olan tek sonuç ab = 19 için 665'tir. Dolayısıyla a + b = 1 + 9 = 10'dur.",
+      "cozumPdfSayfa": 38,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLME-T06-S08": {
+      "dogruCevap": "D",
+      "cozum": "Videonun toplam süresi 60a + 10b + a = 61a + 10b dakikadır. 9 eşit parçaya ayrıldığından 61a + 10b sayısı 9 ile tam bölünmelidir.\n61 = 9 $\\cdot$ 6 + 7 ve 10 = 9 + 1 olduğundan 7a + b toplamı 9'un katı olmalıdır.\nba iki basamaklı ve ba < 40 olduğundan b $\\in$ {1, 2, 3} ve a $\\in$ {1, 2, …, 9} olur.\nb = 1 için 7a + 1 = 36 $\\to$ a = 5 (süre 315 dk, parça = 35 dk); b = 2 için 7a + 2 = 9 $\\to$ a = 1 (süre 81 dk, parça = 9 dk); b = 3 için 7a + 3 = 45 $\\to$ a = 6 (süre 396 dk, parça = 44 dk).\nHer bir parçanın alabileceği değerler toplamı 9 + 35 + 44 = 88 dakikadır.",
+      "cozumPdfSayfa": 38,
+      "surum": 1
+    }
+  }
+}

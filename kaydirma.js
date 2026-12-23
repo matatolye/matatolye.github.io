@@ -11,6 +11,7 @@ import {
 } from "./game-common.js";
 import { etiket } from "./konular.js";
 import { onDetach } from "./perf.js";
+import { soruReferansiOlustur, depoReferanslariniCoz, soruGorselGetir } from "./soru-kaynak.js";
 
 export const KART_MAX = 20;
 export const SURE_SECENEK = [10, 15, 20, 30, 45, 60];
@@ -151,6 +152,7 @@ export async function kaydirmaBuilder(ctx, id) {
   }
   if (C.combo === undefined) C.combo = true;
   if (C.hizBonus === undefined) C.hizBonus = false;
+  if (!C.depoRefs || typeof C.depoRefs !== "object") C.depoRefs = {};
 
   let cid = id === "yeni" ? null : id;
   let detached = false;
@@ -265,7 +267,10 @@ export async function kaydirmaBuilder(ctx, id) {
           root: view,
           etiketFn: etiket,
           onPick: q => {
-            if (q.thumb) thumbMap.set(q.id, q.thumb);
+            const thumb = q.gorselUrl || q.thumb;
+            if (thumb) thumbMap.set(q.id, thumb);
+            const ref = soruReferansiOlustur(q);
+            if (ref) C.depoRefs[q.id] = ref;
             C.kartlar[idx].img = q.id;
             draw();
           }
@@ -298,13 +303,19 @@ export async function kaydirmaBuilder(ctx, id) {
         if (k.img) obj.img = k.img;
         return obj;
       });
+      const usedIds = new Set(cleanCards.map(k => k.img).filter(Boolean));
+      const cleanDepoRefs = {};
+      for (const [k, v] of Object.entries(C.depoRefs || {})) {
+        if (usedIds.has(k) && v?.kaynak === "matatolye") cleanDepoRefs[k] = v;
+      }
       cid = await fb.saveComp(uid, cid, {
         tip: "kaydirma",
         title: C.title,
         kartlar: cleanCards,
         puan: C.puan,
         combo: C.combo !== false,
-        hizBonus: !!C.hizBonus
+        hizBonus: !!C.hizBonus,
+        depoRefs: cleanDepoRefs
       });
       if (location.hash !== "#/kaydirma/" + cid) history.replaceState(null, "", "#/kaydirma/" + cid);
       toast("Kart oyunu kaydedildi.");
@@ -315,14 +326,18 @@ export async function kaydirmaBuilder(ctx, id) {
   draw();
 
   if (C.kartlar.some(k => k.img)) {
-    fb.listQuestions(uid).then(bank => {
+    Promise.all([
+      fb.listQuestions(uid).catch(() => []),
+      depoReferanslariniCoz(C.depoRefs).catch(() => ({}))
+    ]).then(([bank, depoMap]) => {
       if (detached) return;
       let changed = false;
       for (const q of bank) {
-        if (q.thumb && !thumbMap.has(q.id)) {
-          thumbMap.set(q.id, q.thumb);
-          changed = true;
-        }
+        if (q.thumb && !thumbMap.has(q.id)) { thumbMap.set(q.id, q.thumb); changed = true; }
+      }
+      for (const q of Object.values(depoMap)) {
+        const src = q.gorselUrl || q.thumb;
+        if (src && !thumbMap.has(q.id)) { thumbMap.set(q.id, src); changed = true; }
       }
       if (changed) { oku(); draw(); }
     }).catch(() => { });
@@ -751,7 +766,7 @@ export async function kaydirmaTahta(ctx, id) {
   if (imgIds.length) {
     Promise.all(imgIds.map(async qid => {
       try {
-        const src = await fb.getQuestionImg(uid, qid);
+        const src = await soruGorselGetir(fb, uid, qid, C.depoRefs);
         if (src) imgMap.set(qid, src);
       } catch { }
     })).then(() => {

@@ -1,0 +1,397 @@
+{
+  "semaSurum": 1,
+  "surum": 1,
+  "altBaslikKod": "10.3.1",
+  "cozumler": {
+    "MAT-10-SAY-ASAL-T01-S01": {
+      "dogruCevap": "C",
+      "cozum": "Her bir sayının 1 ve kendisi dışında pozitif böleni olup olmadığını inceleyelim.\n53, 89 ve 107 sayılarının 1 ve kendisi dışında böleni olmadığından asal sayılardır.\n87 = 3 $\\cdot$ 29 ve 119 = 7 $\\cdot$ 17 olduğundan bu iki sayı asal değildir. Toplam 3 asal sayı vardır.",
+      "cozumPdfSayfa": 1,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S02": {
+      "dogruCevap": "C",
+      "cozum": "5400 sayısını asal çarpanlarına ayıralım: 5400 = 54 $\\cdot$ 100 = (2 $\\cdot 3^3$) $\\cdot$ ($2^2 \\cdot 5^2$) = $2^3 \\cdot 3^3 \\cdot 5^2$.\nBuradan a = 3, b = 3 ve c = 2 bulunur.\na + b + c = 3 + 3 + 2 = 8'dir.",
+      "cozumPdfSayfa": 1,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S03": {
+      "dogruCevap": "B",
+      "cozum": "39 = 3 $\\cdot$ 13 ve 65 = 5 $\\cdot$ 13 şeklinde asal çarpanlarına ayrılır.\nHer iki çarpımda ortak olan b asal sayısı b = 13 olur. Buradan a = 3 ve c = 5 bulunur.\na + b + c = 3 + 13 + 5 = 21'dir.",
+      "cozumPdfSayfa": 1,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S04": {
+      "dogruCevap": "C",
+      "cozum": "x = 2 olsaydı y $\\cdot$ z = 26 = 2 $\\cdot$ 13 olurdu; ancak x, y, z birbirinden farklı olduğundan 2 tekrar kullanılamaz.\nDolayısıyla x tek asal sayıdır. Toplam (28) çift olduğundan y $\\cdot$ z çarpımı tek, yani y ve z'nin her ikisi de tek asal olmalıdır.\nEn küçük tek asallar olan 3 ve 5 için y $\\cdot$ z = 15 ve x = 28 - 15 = 13 (asal ve farklı) bulunur. (3 $\\cdot$ 7 = 21 $\\Rightarrow$ x = 7 farklı değil; 5 $\\cdot$ 7 = 35 > 28.)\nTek çözüm {3, 5, 13} olup x + y + z = 3 + 5 + 13 = 21'dir.",
+      "cozumPdfSayfa": 1,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S05": {
+      "dogruCevap": "C",
+      "cozum": "Kenar uzunlukları a ve b pozitif tam sayıları için a $\\cdot$ b = 63 olmalıdır.\n63 sayısının pozitif çarpan çiftleri (1, 63), (3, 21) ve (7, 9)'dur.\nKarşılık gelen çevre uzunlukları 2$\\cdot$(1+63) = 128 br, 2$\\cdot$(3+21) = 48 br ve 2$\\cdot$(7+9) = 32 br olur.\nFarklı çevre değerlerinin toplamı 128 + 48 + 32 = 208'dir.",
+      "cozumPdfSayfa": 1,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S06": {
+      "dogruCevap": "C",
+      "cozum": "$\\frac{24}{56}$ kesrini pay ve paydanın en büyük ortak böleni olan 8 ile sadeleştirirsek $\\frac{24}{56}$ = $\\frac{3}{7}$ elde edilir.\nx ve y aralarında asal doğal sayılar olduğundan x = 3 ve y = 7 olur.\n3x + 2y = 3 $\\cdot$ 3 + 2 $\\cdot$ 7 = 9 + 14 = 23'tür.",
+      "cozumPdfSayfa": 1,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S07": {
+      "dogruCevap": "C",
+      "cozum": "96 sayısını asal çarpanlarına ayıralım: 96 = $2^5 \\cdot 3^1$.\nÇarpımın tam kare ($b^2$) olabilmesi için her asal çarpanın üssü çift olmalıdır. $2^5$ ve $3^1$ ifadelerinin üslerini çift yapmak için en az a = $2^1 \\cdot 3^1$ = 6 seçilmelidir.\nBu durumda $b^2$ = $2^6 \\cdot 3^2 \\Rightarrow$ b = $2^3 \\cdot$ 3 = 24 olur. a + b en az 6 + 24 = 30'dur.",
+      "cozumPdfSayfa": 1,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S08": {
+      "dogruCevap": "C",
+      "cozum": "Çarpan ağacını yukarıdan aşağıya dolduralım: 72 = 2 $\\cdot$ A $\\Rightarrow$ A = 36.\n36 = 2 $\\cdot$ B $\\Rightarrow$ B = 18; 18 = 2 $\\cdot$ C $\\Rightarrow$ C = 9; 9 = D $\\cdot$ E (asal çarpanlar) $\\Rightarrow$ D = 3 ve E = 3.\nA + B + C $-$ D $-$ E = 36 + 18 + 9 $-$ 3 $-$ 3 = 57 bulunur.",
+      "cozumPdfSayfa": 2,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S09": {
+      "dogruCevap": "D",
+      "cozum": "I. 40 = $2^3 \\cdot$ 5 olduğundan asal bölenleri 2 ve 5'tir; toplamları 2 + 5 = 7'dir. 40 sayısı 7'ye tam bölünmediği için özel sayı değildir.\nII. 70 = 2 $\\cdot$ 5 $\\cdot$ 7 olduğundan asal bölenleri toplamı 2 + 5 + 7 = 14'tür. 70 ÷ 14 = 5 tam bölündüğünden özel sayıdır.\nIII. 90 = 2 $\\cdot 3^2 \\cdot$ 5 olduğundan asal bölenleri toplamı 2 + 3 + 5 = 10'dur. 90 ÷ 10 = 9 tam bölündüğünden özel sayıdır.",
+      "cozumPdfSayfa": 2,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S10": {
+      "dogruCevap": "C",
+      "cozum": "Algoritmayı aşağıdan yukarıya doğru çarpma yaparak çözelim: F = 1 $\\cdot$ 7 = 7, E = 7 $\\cdot$ 5 = 35, D = 35 $\\cdot$ 3 = 105.\nDevam edersek C = 105 $\\cdot$ 3 = 315, B = 315 $\\cdot$ 2 = 630 ve A = 630 $\\cdot$ 2 = 1260 bulunur.\nA $-$ C + E = 1260 $-$ 315 + 35 = 980'dir.",
+      "cozumPdfSayfa": 2,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S11": {
+      "dogruCevap": "D",
+      "cozum": "I. 12'nin kendisi hariç pozitif bölenleri 1, 2, 3, 4, 6 olup toplamları 16 $\\neq$ 12'dir (mükemmel değil).\nII. 28'in kendisi hariç pozitif bölenleri 1, 2, 4, 7, 14 olup toplamları 1 + 2 + 4 + 7 + 14 = 28'dir (mükemmel sayı).\nIII. 496 = $2^4 \\cdot$ 31'in kendisi hariç pozitif bölenleri 1, 2, 4, 8, 16, 31, 62, 124, 248 olup toplamları 31 + 465 = 496'dır (mükemmel sayı).",
+      "cozumPdfSayfa": 2,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S12": {
+      "dogruCevap": "B",
+      "cozum": "12 = $2^2 \\cdot 3^1$ sayısının pozitif bölenleri 1, 2, 3, 4, 6, 12'dir. Buradan □(12) = 6 ve △(12) = 1 + 2 + 3 + 4 + 6 + 12 = 28 bulunur.\nPay: △(□(12)) = △(6) = 1 + 2 + 3 + 6 = 12'dir.\nPayda: □(△(12)) = □(28). 28 = $2^2 \\cdot 7^1$ olduğundan □(28) = (2+1)$\\cdot$(1+1) = 6'dır.\nİstenen oran $\\frac{12}{6}$ = 2'dir.",
+      "cozumPdfSayfa": 2,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T01-S13": {
+      "dogruCevap": "C",
+      "cozum": "Bir sayının küçükten büyüğe sıralanmış pozitif bölenlerinde baştan ve sondan eşit uzaklıktaki sayıların çarpımı x sayısını verir.\nBaştan ikinci bölen 2, sondan ikinci bölen 2a + 7 olduğundan x = 2 $\\cdot$ (2a + 7) = 4a + 14 olur. En büyük bölen x = 5a + 7 olduğundan 4a + 14 = 5a + 7 $\\Rightarrow$ a = 7 bulunur.\nBuradan x = 5 $\\cdot$ 7 + 7 = 42 olur. 42 sayısının tüm pozitif bölenleri 1, 2, 3, 6, 7, 14, 21, 42'dir.\nm = 1, n = 3, p = 6, k = 7, t = 14 ve a = 7 olduğundan toplam 1 + 3 + 6 + 7 + 14 + 7 = 38'dir.",
+      "cozumPdfSayfa": 2,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S01": {
+      "dogruCevap": "C",
+      "cozum": "Seçeneklerin her biri $2^n -$ 1 biçimindedir; ancak Mersenne asalı olması için hem n asal hem de $2^n -$ 1 asal olmalıdır.\n15 = 3 $\\cdot$ 5, 63 = 7 $\\cdot$ 9, 255 = 15 $\\cdot$ 17 ve 511 = 7 $\\cdot$ 73 sayıları asal değildir.\n127 = $2^7 -$ 1 olup hem 7 hem de 127 asal sayıdır.",
+      "cozumPdfSayfa": 3,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S02": {
+      "dogruCevap": "B",
+      "cozum": "Fasiküllerin ikili oranlarına bakalım: $\\frac{Türev}{Limit}$ = a $\\cdot$ b, $\\frac{Limit}{İntegral}$ = a ve $\\frac{Türev}{İntegral}$ = $a^2 \\cdot$ b'dir.\n18 = $3^2 \\cdot$ 2 olduğundan iki asalın çarpımı (a $\\cdot$ b) veya tek bir asal (a) 18 olamaz. Dolayısıyla $a^2 \\cdot$ b = 18 olmak zorundadır.\na ve b farklı asal sayılar olduğundan a = 3 ve b = 2 tekil olarak bulunur.\nLimit = $3^2 \\cdot 2^3$ = 72 sayfa, İntegral = 3 $\\cdot 2^3$ = 24 sayfa (Türev = 432 sayfa). Limit + İntegral = 72 + 24 = 96 sayfadır.",
+      "cozumPdfSayfa": 3,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S03": {
+      "dogruCevap": "C",
+      "cozum": "İkiz asal sayılar p ve p + 2 olmak üzere p + (p + 2) = 120 $\\Rightarrow$ 2p = 118 $\\Rightarrow$ p = 59 bulunur.\n59 ve 61 sayılarının her ikisi de asal olduğundan ikiz asal çiftidir.\nBu iki sayının tüm rakamları toplamı 5 + 9 + 6 + 1 = 21'dir.",
+      "cozumPdfSayfa": 3,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S04": {
+      "dogruCevap": "C",
+      "cozum": "Bugünkü şifre 101, kuvvetlerin sırasıyla a = 1, b = 0, c = 1 olduğunu gösterir: $2^1 \\cdot 3^0 \\cdot 5^1$ = 10 yaş.\nHedef şifre 2001, kuvvetlerin a = 2, b = 0, c = 0, d = 1 olduğunu gösterir: $2^2 \\cdot 3^0 \\cdot 5^0 \\cdot 7^1$ = 28 yaş.\nAradan geçmesi gereken süre 28 $-$ 10 = 18 yıldır.",
+      "cozumPdfSayfa": 3,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S05": {
+      "dogruCevap": "D",
+      "cozum": "n = 0 için $2^1$ + 1 = 3, n = 1 için $2^2$ + 1 = 5, n = 2 için $2^4$ + 1 = 17 ve n = 3 için $2^8$ + 1 = 257 sayılarının tamamı Fermat asalıdır.\n65 sayısı 65 = 5 $\\cdot$ 13 olduğundan asal değildir (ayrıca $2^6$ + 1 biçiminde olup 6 ikinin doğal sayı kuvveti değildir).",
+      "cozumPdfSayfa": 3,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S06": {
+      "dogruCevap": "A",
+      "cozum": "İçler dışlar çarpımı yapıldığında (a + 4) $\\cdot$ (b + 1) = $c^2$ elde edilir.\na ve b pozitif tam sayılar olduğundan a + 4 $\\ge$ 5 > 1 ve b + 1 $\\ge$ 2 > 1'dir.\nc asal sayı olduğundan $c^2$ sayısının 1'den büyük iki pozitif çarpanı yalnızca c ve c olabilir: a + 4 = c ve b + 1 = c.\nBuradan a = c $-$ 4 ve b = c $-$ 1 olur; dolayısıyla a < b < c sıralaması elde edilir (örneğin c = 5 için a = 1, b = 4).",
+      "cozumPdfSayfa": 3,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S07": {
+      "dogruCevap": "C",
+      "cozum": "55 = 5 $\\cdot$ 11 olduğundan △(55) = 5 + 11 = 16'dır.\n16 $\\cdot$ A = $2^4 \\cdot$ A ifadesinde 2 asal çarpanı zaten mevcuttur. Farklı asal çarpanlar toplamının 16 olması için A sayısının 2 dışındaki asal çarpanlarının toplamı 16 $-$ 2 = 14 olmalıdır.\nToplamı 14 olan farklı tek asal çarpan kombinasyonu yalnızca {3, 11}'dir (çünkü 14 asal değildir, 7+7 tekrarlıdır, 5+9'da 9 asal değildir).\nDolayısıyla A en küçük 3 $\\cdot$ 11 = 33 olur (16 $\\cdot$ 33 = $2^4 \\cdot$ 3 $\\cdot$ 11 $\\Rightarrow$ 2 + 3 + 11 = 16). Rakamları toplamı 3 + 3 = 6'dır.",
+      "cozumPdfSayfa": 4,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S08": {
+      "dogruCevap": "B",
+      "cozum": "İki basamaklı 45 şifresi 2 ve 3 asallarına karşılık gelir: 2 + a = 4 $\\Rightarrow$ a = 2 ve 3 + b = 5 $\\Rightarrow$ b = 2. İlk sayı $2^2 \\cdot 3^2$ = 36'dır.\nÜç basamaklı 356 şifresi 2, 3 ve 5 asallarına karşılık gelir: 2 + a = 3 $\\Rightarrow$ a = 1, 3 + b = 5 $\\Rightarrow$ b = 2, 5 + c = 6 $\\Rightarrow$ c = 1. İkinci sayı $2^1 \\cdot 3^2 \\cdot 5^1$ = 90'dır.\nToplamları 36 + 90 = 126 = $2^1 \\cdot 3^2 \\cdot 5^0 \\cdot 7^1$ olur (5 asalı atlanmadan $5^0$ yazılır).\nBasamak değerleri soldan sağa (2+1), (3+2), (5+0), (7+1) = 3, 5, 5, 8 olup şifre 3558'dir.",
+      "cozumPdfSayfa": 4,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S09": {
+      "dogruCevap": "A",
+      "cozum": "Tablodan harflerin sayısal karşılıkları: V = 28, A = 2, T = 25, A = 2, N = 18'dir.\nV = 28 = $2^2 \\cdot 7^1 \\to$ (2 ve 2+2=4), (7 ve 7+1=8) $\\Rightarrow$ 2478. A = 2 = $2^1 \\to$ 23.\nT = 25 = $5^2 \\to$ (5 ve 5+2=7) $\\Rightarrow$ 57. N = 18 = $2^1 \\cdot 3^2 \\to$ (2 ve 3), (3 ve 5) $\\Rightarrow$ 2335.\nBirleştirildiğinde VATAN kelimesinin şifresi 2478  23  57  23  2335 olur.",
+      "cozumPdfSayfa": 4,
+      "surum": 1
+    },
+    "MAT-10-SAY-ASAL-T02-S10": {
+      "dogruCevap": "B",
+      "cozum": "Her bloğu (asal taban, taban+kuvvet) çiftlerine ayıralım:\n3456 $\\to$ (3, 3+1=4) ve (5, 5+1=6) $\\Rightarrow 3^1 \\cdot 5^1$ = 15 (K harfi).\n23 $\\to 2^1$ = 2 (A harfi). 26 $\\to$ (2, 2+4=6) $\\Rightarrow 2^4$ = 16 (L harfi). 78 $\\to 7^1$ = 7 (E harfi).\nElde edilen kelime KALE'dir.",
+      "cozumPdfSayfa": 4,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S01": {
+      "dogruCevap": "C",
+      "cozum": "360 sayısını asal çarpanlarına ayıralım: 360 = $2^3 \\cdot 3^2 \\cdot 5^1$.\nPozitif tam sayı bölen sayısı (3 + 1) $\\cdot$ (2 + 1) $\\cdot$ (1 + 1) = 4 $\\cdot$ 3 $\\cdot$ 2 = 24'tür.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S02": {
+      "dogruCevap": "C",
+      "cozum": "a $\\cdot$ b = 420 eşitliğinde a sayısı 420'nin herhangi bir pozitif tam sayı böleni olabilir (b = 420/a otomatik olarak doğal sayı olur).\n420 = $2^2 \\cdot 3^1 \\cdot 5^1 \\cdot 7^1$ olduğundan pozitif bölen sayısı (2+1)$\\cdot$(1+1)$\\cdot$(1+1)$\\cdot$(1+1) = 3 $\\cdot$ 2 $\\cdot$ 2 $\\cdot$ 2 = 24'tür.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S03": {
+      "dogruCevap": "C",
+      "cozum": "9! = 1$\\cdot$2$\\cdot$3$\\cdot$4$\\cdot$5$\\cdot$6$\\cdot$7$\\cdot$8$\\cdot$9 çarpımındaki her asal çarpanın kuvvetini bulalım:\n2'nin kuvveti: ⌊9/2⌋ + ⌊9/4⌋ + ⌊9/8⌋ = 4 + 2 + 1 = 7. 3'ün kuvveti: ⌊9/3⌋ + ⌊9/9⌋ = 3 + 1 = 4. 5'in kuvveti: 1. 7'nin kuvveti: 1.\n9! = $2^7 \\cdot 3^4 \\cdot 5^1 \\cdot 7^1$ olduğundan pozitif bölen sayısı (7+1)$\\cdot$(4+1)$\\cdot$(1+1)$\\cdot$(1+1) = 8 $\\cdot$ 5 $\\cdot$ 2 $\\cdot$ 2 = 160'tır.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S04": {
+      "dogruCevap": "C",
+      "cozum": "Sayıyı asal çarpanlarına ayıralım: $5^x \\cdot 15^3$ = $5^x \\cdot$ (3 $\\cdot 5)^3$ = $3^3 \\cdot 5^{x+3}$.\nPozitif bölen sayısı (3 + 1) $\\cdot$ (x + 3 + 1) = 4 $\\cdot$ (x + 4) = 36 olur.\nBuradan x + 4 = 9 $\\Rightarrow$ x = 5 bulunur.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S05": {
+      "dogruCevap": "C",
+      "cozum": "Sayıyı asal çarpanlarına ayıralım: $4^n \\cdot 10^3$ = $2^{2n} \\cdot$ (2 $\\cdot 5)^3$ = $2^{2n+3} \\cdot 5^3$.\nSayının 2 ve 5 olmak üzere 2 tane asal böleni vardır. O hâlde toplam pozitif bölen sayısı 54 + 2 = 56'dır.\n(2n + 3 + 1) $\\cdot$ (3 + 1) = 56 $\\Rightarrow$ (2n + 4) $\\cdot$ 4 = 56 $\\Rightarrow$ 2n + 4 = 14 $\\Rightarrow$ n = 5 bulunur.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S06": {
+      "dogruCevap": "D",
+      "cozum": "$6^4 \\cdot 10^3$ = (2 $\\cdot 3)^4 \\cdot$ (2 $\\cdot 5)^3$ = $2^7 \\cdot 3^4 \\cdot 5^3$ şeklinde asal çarpanlarına ayrılır.\nPozitif tam sayı bölen sayısı (7+1) $\\cdot$ (4+1) $\\cdot$ (3+1) = 8 $\\cdot$ 5 $\\cdot$ 4 = 160'tır.\nNegatif bölenler de dâhil edildiğinde toplam tam sayı bölen sayısı 2 $\\cdot$ 160 = 320'dir.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S07": {
+      "dogruCevap": "C",
+      "cozum": "$21^x$ = $3^x \\cdot 7^x$ sayısının 3 ve 7 olmak üzere 2 tane asal böleni vardır.\nToplam pozitif bölen sayısı 47 + 2 = 49'dur. Dolayısıyla (x + 1) $\\cdot$ (x + 1) = 49 $\\Rightarrow$ (x + $1)^2$ = 49 bulunur.\nx pozitif tam sayı olduğundan x + 1 = 7 $\\Rightarrow$ x = 6'dır.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S08": {
+      "dogruCevap": "C",
+      "cozum": "Öğrenci sayısı ile kişi başı bağış tutarının çarpımı 120 TL olmalıdır.\nÖğrenci sayısı 120'nin pozitif tam sayı bölenlerinden herhangi biri olabilir.\n120 = $2^3 \\cdot 3^1 \\cdot 5^1$ olduğundan pozitif bölen sayısı (3+1)$\\cdot$(1+1)$\\cdot$(1+1) = 4 $\\cdot$ 2 $\\cdot$ 2 = 16'dır.",
+      "cozumPdfSayfa": 5,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S09": {
+      "dogruCevap": "C",
+      "cozum": "Üçgenin alanı $\\frac{a \\cdot  h}{2}$ = 60 $\\Rightarrow$ a $\\cdot$ h = 120 olur.\na ve h pozitif tam sayılar olduğundan h yüksekliği 120'nin herhangi bir pozitif böleni olabilir.\n120 = $2^3 \\cdot 3^1 \\cdot 5^1$ olduğundan h yüksekliği (3+1)$\\cdot$(1+1)$\\cdot$(1+1) = 16 farklı değer alabilir.",
+      "cozumPdfSayfa": 6,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T03-S10": {
+      "dogruCevap": "C",
+      "cozum": "240 = $2^4 \\cdot 3^1 \\cdot 5^1$ olduğundan ○(240) = (4+1)$\\cdot$(1+1)$\\cdot$(1+1) = 5 $\\cdot$ 2 $\\cdot$ 2 = 20'dir.\n125 = $5^3$ olduğundan ○(125) = 3 + 1 = 4'tür.\nİstenen oran $\\frac{20}{4}$ = 5'tir.",
+      "cozumPdfSayfa": 6,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S01": {
+      "dogruCevap": "E",
+      "cozum": "330 = $2^1 \\cdot 3^1 \\cdot 5^1 \\cdot 11^1$ olarak asal çarpanlarına ayrılır.\nI. Pozitif bölen sayısı 2 $\\cdot$ 2 $\\cdot$ 2 $\\cdot$ 2 = 16, tam sayı bölen sayısı 2 $\\cdot$ 16 = 32'dir (Doğru).\nII. Asal bölenleri 2, 3, 5 ve 11 olup toplamları 2 + 3 + 5 + 11 = 21'dir (Doğru).\nIII. Asal olmayan pozitif çarpan sayısı 16 $-$ 4 = 12'dir (Doğru).",
+      "cozumPdfSayfa": 7,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S02": {
+      "dogruCevap": "C",
+      "cozum": "90 öğrenci eşit sayıda paylaştırılacağından ülke sayısı 90'ın pozitif tam sayı bölenlerinden biri olmalıdır.\n90 = $2^1 \\cdot 3^2 \\cdot 5^1$ olduğundan pozitif bölen sayısı (1+1)$\\cdot$(2+1)$\\cdot$(1+1) = 2 $\\cdot$ 3 $\\cdot$ 2 = 12'dir.",
+      "cozumPdfSayfa": 7,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S03": {
+      "dogruCevap": "C",
+      "cozum": "$4^5 \\cdot 18^2$ = ($2^2 )^5 \\cdot$ (2 $\\cdot 3^2 )^2$ = $2^{10} \\cdot 2^2 \\cdot 3^4$ = $2^{12} \\cdot 3^4$.\nPozitif bölen sayısı (12 + 1) $\\cdot$ (4 + 1) = 13 $\\cdot$ 5 = 65'tir.",
+      "cozumPdfSayfa": 7,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S04": {
+      "dogruCevap": "B",
+      "cozum": "Kutulara dağıtılan toplam bilye sayısı 148 $-$ 4 = 144'tür. Kutu sayısı k ve her kutudaki bilye sayısı b $\\ge$ 5 olmak üzere k $\\cdot$ b = 144 olur.\n144 = $2^4 \\cdot 3^2$ sayısının toplam pozitif bölen sayısı (4+1)$\\cdot$(2+1) = 15'tir.\nb < 5 olan durumlar b $\\in$ {1, 2, 3, 4} (4 durum: k = 144, 72, 48, 36) elenir. Kalan 15 $-$ 4 = 11 farklı kutu sayısı vardır.",
+      "cozumPdfSayfa": 7,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S05": {
+      "dogruCevap": "C",
+      "cozum": "K sayısının k farklı asal çarpanı ve her birinin kuvveti 1 ise pozitif bölen sayısı $2^k$ olur.\n$2^k$ = $8^5$ = ($2^3 )^5$ = $2^{15}$ olduğundan k = 15 bulunur.",
+      "cozumPdfSayfa": 7,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S06": {
+      "dogruCevap": "C",
+      "cozum": "Her terimde $7^2$ ortak çarpanı vardır: A = $7^2 \\cdot$ ($2^2$ + $3^2$ + $4^2$ + $5^2$) = $7^2 \\cdot$ (4 + 9 + 16 + 25) = $7^2 \\cdot$ 54.\n54 = $2^1 \\cdot 3^3$ olduğundan A = $2^1 \\cdot 3^3 \\cdot 7^2$ şeklinde asal çarpanlarına ayrılır.\nPozitif bölen sayısı (1+1)$\\cdot$(3+1)$\\cdot$(2+1) = 2 $\\cdot$ 4 $\\cdot$ 3 = 24'tür.",
+      "cozumPdfSayfa": 7,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S07": {
+      "dogruCevap": "B",
+      "cozum": "Tam sayı bölen sayısı 140 ise pozitif bölen sayısı $\\frac{140}{2}$ = 70'tir.\n$9^x \\cdot 12^3$ = $3^{2x} \\cdot$ ($2^2 \\cdot 3)^3$ = $2^6 \\cdot 3^{2x+3}$ olur.\nPozitif bölen sayısı (6 + 1) $\\cdot$ (2x + 3 + 1) = 7 $\\cdot$ (2x + 4) = 70 $\\Rightarrow$ 2x + 4 = 10 $\\Rightarrow$ x = 3 bulunur.",
+      "cozumPdfSayfa": 7,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S08": {
+      "dogruCevap": "C",
+      "cozum": "I. 24'ün kendisi hariç bölenleri toplamı 1+2+3+4+6+8+12 = 36 > 24 (Zengin sayı).\nII. 36'nın kendisi hariç bölenleri toplamı 1+2+3+4+6+9+12+18 = 55 > 36 (Zengin sayı).\nIII. 50'nin kendisi hariç bölenleri toplamı 1+2+5+10+25 = 43 < 50 (Zengin sayı değil).",
+      "cozumPdfSayfa": 8,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S09": {
+      "dogruCevap": "C",
+      "cozum": "Sondaki sıfır sayısı n olmak üzere sayı 45 $\\cdot 10^n$ = ($3^2 \\cdot 5^1$) $\\cdot$ ($2^n \\cdot 5^n$) = $2^n \\cdot 3^2 \\cdot 5^{n+1}$ olur.\nPozitif bölen sayısı (n + 1) $\\cdot$ (2 + 1) $\\cdot$ (n + 2) = 3 $\\cdot$ (n + 1) $\\cdot$ (n + 2) = 216 $\\Rightarrow$ (n + 1)(n + 2) = 72.\nArdışık iki pozitif tam sayının çarpımı 72 = 8 $\\cdot$ 9 olduğundan n + 1 = 8 $\\Rightarrow$ n = 7 sıfır vardır. Baştaki 45 ile birlikte sayı 7 + 2 = 9 basamaklıdır.",
+      "cozumPdfSayfa": 8,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S10": {
+      "dogruCevap": "C",
+      "cozum": "Pozitif bölen sayısı 3 olan sayılar, p bir asal sayı olmak üzere $p^2$ biçimindedir (çünkü 2 + 1 = 3).\nİki basamaklı asal kareleri: $5^2$ = 25 ve $7^2$ = 49'dur ($3^2$ = 9 tek basamaklı, $11^2$ = 121 üç basamaklıdır).\nToplamları 25 + 49 = 74'tür.",
+      "cozumPdfSayfa": 8,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S11": {
+      "dogruCevap": "C",
+      "cozum": "Her tahtanın uzunluğu tam sayı olduğundan tahta sayısı x, 240'ın pozitif tam sayı bölenlerinden biri olmalıdır.\n240 = $2^4 \\cdot 3^1 \\cdot 5^1$ sayısının toplam pozitif bölen sayısı (4+1)$\\cdot$(1+1)$\\cdot$(1+1) = 20'dir.\nx $\\le$ 6 olan 240 bölenleri {1, 2, 3, 4, 5, 6} olmak üzere 6 tanedir. Dolayısıyla x > 6 koşulunu sağlayan 20 $-$ 6 = 14 farklı değer vardır.",
+      "cozumPdfSayfa": 8,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S12": {
+      "dogruCevap": "E",
+      "cozum": "Bir tam sayının bütün (pozitif ve negatif) tam sayı çarpanlarının toplamı her zaman 0'dır.\nAsal çarpanlar pozitif olduğundan, asal olmayan tam sayı çarpanlarının toplamı 0 $-$ (asal çarpanlar toplamı) olur.\n330 = 2 $\\cdot$ 3 $\\cdot$ 5 $\\cdot$ 11 olduğundan asal çarpanlar toplamı 2 + 3 + 5 + 11 = 21'dir. İstenen toplam $-$21'dir.",
+      "cozumPdfSayfa": 8,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S13": {
+      "dogruCevap": "D",
+      "cozum": "$\\frac{180}{m}$ ifadesinin doğal sayı olması için m, 180'in pozitif tam sayı bölenlerinden biri olmalıdır.\n180 = $2^2 \\cdot 3^2 \\cdot 5^1$ olduğundan pozitif bölen sayısı (2+1)$\\cdot$(2+1)$\\cdot$(1+1) = 3 $\\cdot$ 3 $\\cdot$ 2 = 18'dir.",
+      "cozumPdfSayfa": 8,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T04-S14": {
+      "dogruCevap": "C",
+      "cozum": "İfadeyi ayıralım: $\\frac{4x + 360}{x}$ = 4 + $\\frac{360}{x}$.\nx doğal sayı (ve x $\\neq$ 0) olduğundan 360/x'in doğal sayı olması için x, 360'ın pozitif böleni olmalıdır; her farklı x değeri farklı bir sonuç üretir.\n360 = $2^3 \\cdot 3^2 \\cdot 5^1$ olduğundan 4 $\\cdot$ 3 $\\cdot$ 2 = 24 farklı doğal sayı değeri vardır.",
+      "cozumPdfSayfa": 8,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S01": {
+      "dogruCevap": "C",
+      "cozum": "Adet $\\cdot$ Birim Fiyat = 480 TL olduğundan birim fiyat 480'in pozitif bölenlerinden biri olmalıdır.\n480 = $2^5 \\cdot 3^1 \\cdot 5^1$ sayısının pozitif bölen sayısı (5+1)$\\cdot$(1+1)$\\cdot$(1+1) = 6 $\\cdot$ 2 $\\cdot$ 2 = 24'tür.\nAlınan kalem sayısı 1'den fazla olduğundan birim fiyat 480 TL olamaz (1 adet durumu elenir). Kalan 24 $-$ 1 = 23 farklı değer vardır.",
+      "cozumPdfSayfa": 9,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S02": {
+      "dogruCevap": "A",
+      "cozum": "Pozitif bölen sayısı 12 olan en küçük iki basamaklı ab sayısını bulalım.\n12 = 3 $\\cdot$ 2 $\\cdot$ 2 = (2+1)(1+1)(1+1) için en küçük sayı $2^2 \\cdot 3^1 \\cdot 5^1$ = 60'tır. 12 = 4 $\\cdot$ 3 = (3+1)(2+1) için $2^3 \\cdot 3^2$ = 72'dir. 12 = 6 $\\cdot$ 2 = (5+1)(1+1) için $2^5 \\cdot 3^1$ = 96'dır.\nEn küçük ab sayısı 60 olup a + b = 6 + 0 = 6'dır.",
+      "cozumPdfSayfa": 9,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S03": {
+      "dogruCevap": "C",
+      "cozum": "Dikdörtgenin kenarları a ve b (a $\\le$ b) tam sayıları için a $\\cdot$ b = 480 ve a > 3 olmalıdır.\n480 = $2^5 \\cdot 3^1 \\cdot 5^1$ sayısının 24 pozitif böleni, dolayısıyla 12 farklı (a, b) çarpan çifti vardır.\na $\\le$ 3 olan çiftler (1, 480), (2, 240) ve (3, 160) olmak üzere 3 tanedir. Kalan 12 $-$ 3 = 9 çiftin her biri farklı bir çevre (x = 2(a + b)) değeri verir.",
+      "cozumPdfSayfa": 9,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S04": {
+      "dogruCevap": "C",
+      "cozum": "Pozitif bölen sayısı 2 olan sayılar asal sayılardır. Beş kutuya pul konulmadığına göre kutular arasında tam 5 asal sayı (2, 3, 5, 7, 11) bulunmalıdır.\n6. asal sayı 13 olduğundan toplam pul sayısının en fazla olması için en çok 12 kutu (1'den 12'ye kadar) kullanılabilir.\nPul konulan kutular ve pul sayıları: 1$\\to$1, 4$\\to$3, 6$\\to$4, 8$\\to$4, 9$\\to$3, 10$\\to$4, 12$\\to$6. Toplam 1 + 3 + 4 + 4 + 3 + 4 + 6 = 25 pul olur.",
+      "cozumPdfSayfa": 9,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S05": {
+      "dogruCevap": "B",
+      "cozum": "Müşterinin alabileceği farklı tam sayı ürün fiyatı sayısı, hediye çeki tutarının pozitif tam sayı bölen sayısına eşittir.\nTutar 6 $\\cdot 10^n$ = $2^{n+1} \\cdot 3^1 \\cdot 5^n$ biçimindedir. Pozitif bölen sayısı (n + 2) $\\cdot$ (1 + 1) $\\cdot$ (n + 1) = 2(n + 1)(n + 2) = 40 $\\Rightarrow$ (n + 1)(n + 2) = 20 olur.\n4 $\\cdot$ 5 = 20 olduğundan n + 1 = 4 $\\Rightarrow$ n = 3 bulunur. Hediye çeki tutarı 6 $\\cdot 10^3$ = 6 000 TL'dir.",
+      "cozumPdfSayfa": 9,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S06": {
+      "dogruCevap": "D",
+      "cozum": "Kesilecek parçaların 12 birimlik kenar boyunca ölçüsü 12'nin pozitif böleni, 18 birimlik kenar boyunca ölçüsü 18'in pozitif böleni olmalıdır.\n12 = $2^2 \\cdot 3^1$ sayısının (2+1)(1+1) = 6 pozitif böleni; 18 = $2^1 \\cdot 3^2$ sayısının (1+1)(2+1) = 6 pozitif böleni vardır.\nToplam 6 $\\cdot$ 6 = 36 farklı kesim boyutu elde edilir.",
+      "cozumPdfSayfa": 9,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S07": {
+      "dogruCevap": "D",
+      "cozum": "Kasa 1: 180 = $2^2 \\cdot 3^2 \\cdot 5^1 \\Rightarrow$ şifresi 3 $\\cdot$ 3 $\\cdot$ 2 = 18'dir.\nKasa 2: 124 = $2^2 \\cdot 31^1 \\Rightarrow$ şifresi 3 $\\cdot$ 2 = 6'dır.\nKasa 3'ün şifresi 18 $-$ 6 = 12 olmalıdır. Pozitif bölen sayısı 12 olan en büyük iki basamaklı sayı 96 = $2^5 \\cdot 3^1$ (6 $\\cdot$ 2 = 12) olup rakamları toplamı 9 + 6 = 15'tir.",
+      "cozumPdfSayfa": 10,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S08": {
+      "dogruCevap": "D",
+      "cozum": "Oluşturulan sayı p₁ᵃ $\\cdot$ p₂ᵇ biçiminde olup pozitif bölen sayısı (a + 1)(b + 1), 8'in katı olmalıdır.\nKartlardan seçilen üsler için (a + 1)(b + 1) çarpımının 8'e bölünmesi gerekir. En küçük sayıyı elde etmek için taban ve üsleri olabildiğince küçük seçmeliyiz.\nÜsler {3, 5} seçildiğinde (3+1)(5+1) = 24, 8'in katıdır. Kalan en küçük tabanlar 2 ve 7 olur: $2^5 \\cdot 7^3$ = 32 $\\cdot$ 343 = 10 976 (diğer geçerli seçimler olan $2^7 \\cdot 5^3$ = 16 000 ve $2^5 \\cdot 3^7$ = 69 984 daha büyüktür).\nSeçilmeyen kartlar 11 ve 13 olup toplamları 11 + 13 = 24'tür.",
+      "cozumPdfSayfa": 10,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T05-S09": {
+      "dogruCevap": "B",
+      "cozum": "Her seçeneğin pozitif bölen sayısını (PBS) bulup kendisine bölünüp bölünmediğine bakalım:\n28 (PBS=6, bölünmez), 42 (PBS=8, bölünmez), 50 (PBS=6, bölünmez), 75 (PBS=6, bölünmez).\n36 = $2^2 \\cdot 3^2$ sayısının PBS = 3 $\\cdot$ 3 = 9'dur ve 36 ÷ 9 = 4 tam bölündüğünden 36 bir Tau sayısıdır.",
+      "cozumPdfSayfa": 10,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S01": {
+      "dogruCevap": "D",
+      "cozum": "α iç açısının tam sayı olması için dış açı $\\frac{360}{n}$ de tam sayı olmalıdır; yani n sayısı 360'ın pozitif bir bölenidir.\n360 = $2^3 \\cdot 3^2 \\cdot 5^1$ sayısının toplam 4 $\\cdot$ 3 $\\cdot$ 2 = 24 pozitif böleni vardır.\nÇokgen olması için n $\\ge$ 3 ve ayrıca α = 180° $- \\frac{360°}{n} \\ge$ 90° $\\Rightarrow$ n $\\ge$ 4 olmalıdır. n $\\in$ {1, 2, 3} elendiğinde 24 $-$ 3 = 21 farklı tam sayı α değeri bulunur.",
+      "cozumPdfSayfa": 11,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S02": {
+      "dogruCevap": "C",
+      "cozum": "Fayansın $2^3 \\cdot 5^4$ kenarı, zeminin $2^5 \\cdot 5^2$ kenarını bölemez (çünkü $5^4$ > $5^2$). Dolayısıyla fayansın $2^3 \\cdot 5^4$ kenarı zeminin $2^4 \\cdot 5^5$ kenarı boyunca yerleştirilmelidir.\nBu durumda fayansın diğer kenarı olan x, zeminin $2^5 \\cdot 5^2$ kenarını tam bölmelidir.\n$2^5 \\cdot 5^2$ sayısının pozitif bölen sayısı (5 + 1) $\\cdot$ (2 + 1) = 6 $\\cdot$ 3 = 18 farklı tam sayı değeridir.",
+      "cozumPdfSayfa": 11,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S03": {
+      "dogruCevap": "C",
+      "cozum": "m tek ve iki farklı asal çarpanlı olduğundan m = $x^a \\cdot y^b$ şeklinde en küçük tek asallar x = 3, y = 5 seçilir.\nYanlış formülün doğru sonucu vermesi için (a + 1)(b + 1) = (3 + 1)(5 + 1) = 4 $\\cdot$ 6 = 24 olmalıdır.\nm = $3^a \\cdot 5^b$ sayısını en küçük yapmak için büyük üs küçük tabana (3'e), küçük üs büyük tabana (5'e) verilmelidir: a + 1 = 6 $\\Rightarrow$ a = 5 ve b + 1 = 4 $\\Rightarrow$ b = 3.\nBuradan m = $3^5 \\cdot 5^3$ = 243 $\\cdot$ 125 = 30 375 bulunur. Rakamları toplamı 3 + 0 + 3 + 7 + 5 = 18'dir.",
+      "cozumPdfSayfa": 11,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S04": {
+      "dogruCevap": "C",
+      "cozum": "Her üç basamaklı AAA sayısı AAA = A $\\cdot$ 111 = A $\\cdot$ 3 $\\cdot$ 37 biçiminde yazılır.\n1. paylaşımda pozitif bölen sayısı 6 olduğundan A = 3 olmalıdır (333 = $3^2 \\cdot 37^1 \\Rightarrow$ 3 $\\cdot$ 2 = 6; başka hiçbir rakam 6 vermez).\n2. paylaşımda pozitif bölen sayısı 16 olduğundan B = 8 olmalıdır (888 = $2^3 \\cdot 3^1 \\cdot 37^1 \\Rightarrow$ 4 $\\cdot$ 2 $\\cdot$ 2 = 16; tekil).\n3. paylaşıma gelen beğeni sayısı $A^2 \\cdot$ B = $3^2 \\cdot$ 8 = 72 = $2^3 \\cdot 3^2$ olduğundan yorum sayısı x = 4 $\\cdot$ 3 = 12'dir.",
+      "cozumPdfSayfa": 11,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S05": {
+      "dogruCevap": "C",
+      "cozum": "84 = $2^2 \\cdot 3^1 \\cdot 7^1 \\Rightarrow$ □(84) = 3 $\\cdot$ 2 $\\cdot$ 2 = 12 ve 120 = $2^3 \\cdot 3^1 \\cdot 5^1 \\Rightarrow$ □(120) = 4 $\\cdot$ 2 $\\cdot$ 2 = 16'dır.\nDolayısıyla 12 < □(a) < 16, yani □(a) $\\in$ {13, 14, 15} olmalıdır.\n130 ile 165 arasındaki sayılardan pozitif bölen sayısı 15 olan tek sayı 144 = $2^4 \\cdot 3^2$ (5 $\\cdot$ 3 = 15)'tir (13 veya 14 bölenli sayı yoktur).\na = 144 olup rakamları toplamı 1 + 4 + 4 = 9'dur.",
+      "cozumPdfSayfa": 11,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S06": {
+      "dogruCevap": "C",
+      "cozum": "Bir çarpanın tam kare olması için 2 ve 3 asal çarpanlarının her ikisinin de kuvveti çift olmalıdır.\n1. gruptaki çift kuvvetler: $2^0$, $2^2$, $2^4$, $2^6$ (4 adet). 2. gruptaki çift kuvvetler: $3^0$, $3^2$, $3^4$, $3^6$, $3^8$ (5 adet).\nHer iki gruptan birer çift kuvvet seçilerek 4 $\\cdot$ 5 = 20 tane tam kare pozitif çarpan oluşturulur.",
+      "cozumPdfSayfa": 11,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S07": {
+      "dogruCevap": "C",
+      "cozum": "a = $p^m$ ve b = $q^n$ (p $\\neq$ q asal, m, n $\\ge$ 1) olsun. x = $p^{2m} \\cdot q^{3n}$ sayısının pozitif bölen sayısı (2m + 1)(3n + 1) = 77'dir.\n77 = 7 $\\cdot$ 11 olduğundan ve 2m + 1 $\\ge$ 3, 3n + 1 $\\ge$ 4 olduğundan iki durum incelenir: (i) 2m + 1 = 7, 3n + 1 = 11 $\\Rightarrow$ 3n = 10 (tam sayı değil). (ii) 2m + 1 = 11 $\\Rightarrow$ m = 5 ve 3n + 1 = 7 $\\Rightarrow$ n = 2 (uygun).\nBuradan $a^3 \\cdot b^2$ = $p^{15} \\cdot q^4$ olur ve pozitif bölen sayısı (15 + 1)(4 + 1) = 16 $\\cdot$ 5 = 80'dir.",
+      "cozumPdfSayfa": 12,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S08": {
+      "dogruCevap": "C",
+      "cozum": "k eş daire dilimi oluşturulduğunda her bir merkez açı $\\frac{360°}{k}$ olur. Merkez açının tam sayı olması için k sayısı 360'ın pozitif böleni olmalıdır.\n360 = $2^3 \\cdot 3^2 \\cdot 5^1$ sayısının 4 $\\cdot$ 3 $\\cdot$ 2 = 24 pozitif böleni vardır.\nk $\\ge$ 4 koşulundan k $\\in$ {1, 2, 3} elenir; kalan 24 $-$ 3 = 21 farklı jant görseli tasarlanabilir.",
+      "cozumPdfSayfa": 12,
+      "surum": 1
+    },
+    "MAT-10-SAY-BOLEN-T06-S09": {
+      "dogruCevap": "C",
+      "cozum": "Polinom bölmesiyle ifadeyi ayıralım: $\\frac{3a + 117}{a - 1}$ = $\\frac{3(a - 1) + 120}{a - 1}$ = 3 + $\\frac{120}{a - 1}$.\na doğal sayı olduğundan a $-$ 1 $\\ge -$1'dir. a $-$ 1 = $-$1 (a = 0) için ifade 3 $-$ 120 = $-$117 (doğal sayı değil). Dolayısıyla a $-$ 1 pozitif olmalı ve 120'yi tam bölmelidir.\n120 = $2^3 \\cdot 3^1 \\cdot 5^1$ sayısının 4 $\\cdot$ 2 $\\cdot$ 2 = 16 pozitif böleni olduğundan ifade 16 farklı doğal sayı değeri alır.",
+      "cozumPdfSayfa": 12,
+      "surum": 1
+    }
+  }
+}

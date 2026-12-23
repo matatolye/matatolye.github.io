@@ -1,0 +1,54 @@
+{
+  "semaSurum": 1,
+  "surum": 2,
+  "guncelleme": "2026-12-23",
+  "siniflar": [
+    9,
+    10,
+    11,
+    12
+  ],
+  "paketler": [
+    {
+      "paketAdi": "MatAtolye_10_Sayilar_185Soru_v1",
+      "sinif": 10,
+      "tema": "Sayılar",
+      "statu": "published",
+      "yayimlanabilir": true,
+      "surum": 1,
+      "guncelleme": "2026-12-23"
+    }
+  ],
+  "altBasliklar": {
+    "10.3.1": {
+      "sinif": 10,
+      "temaKod": "10.3",
+      "tema": "Sayılar",
+      "altBaslik": "Asal Çarpanlar ve Bölenler",
+      "yol": "10/sayilar/asal-carpanlar-ve-bolenler",
+      "index": "10/sayilar/asal-carpanlar-ve-bolenler/index.json",
+      "cozumler": "10/sayilar/asal-carpanlar-ve-bolenler/cozumler/cozumler.json",
+      "surum": 1
+    },
+    "10.3.2": {
+      "sinif": 10,
+      "temaKod": "10.3",
+      "tema": "Sayılar",
+      "altBaslik": "EBOB ve EKOK",
+      "yol": "10/sayilar/ebob-ekok",
+      "index": "10/sayilar/ebob-ekok/index.json",
+      "cozumler": "10/sayilar/ebob-ekok/cozumler/cozumler.json",
+      "surum": 1
+    },
+    "10.3.3": {
+      "sinif": 10,
+      "temaKod": "10.3",
+      "tema": "Sayılar",
+      "altBaslik": "Bölünebilme",
+      "yol": "10/sayilar/bolunebilme",
+      "index": "10/sayilar/bolunebilme/index.json",
+      "cozumler": "10/sayilar/bolunebilme/cozumler/cozumler.json",
+      "surum": 1
+    }
+  }
+}

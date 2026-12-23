@@ -17,12 +17,81 @@ const auth = initializeAuth(app, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence]
 });
 auth.languageCode = "tr";
-// MEB/FATİH gibi katı okul ağları ve vekil sunucularda WebChannel takılmasını önlemek için long polling otomatik algılansın.
+// MEB/FATİH, vekil sunucu ve önizleme iframe'lerinde WebChannel/FetchStream takılmasını önlemek için XHR long-polling kullan.
 let db;
 try {
-  db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  db = initializeFirestore(app, {
+    experimentalForceLongPolling: true,
+    useFetchStreams: false
+  });
 } catch {
   db = getFirestore(app);
+}
+
+const isOfflineErr = e =>
+  e?.code === "unavailable" || /client is offline|could not reach cloud firestore/i.test(String(e?.message || ""));
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function readDocFromServer(ref, retries = 2) {
+  let lastErr;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await getDocFromServer(ref);
+    } catch (e) {
+      lastErr = e;
+      if (!isOfflineErr(e) || i === retries) throw e;
+      await sleep(500 * (i + 1));
+    }
+  }
+  throw lastErr;
+}
+
+function fromRestVal(v) {
+  if (!v || typeof v !== "object") return null;
+  if ("nullValue" in v) return null;
+  if ("stringValue" in v) return v.stringValue;
+  if ("booleanValue" in v) return !!v.booleanValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return Number(v.doubleValue);
+  if ("timestampValue" in v) {
+    const ms = Date.parse(v.timestampValue);
+    return Number.isFinite(ms) ? { seconds: Math.floor(ms / 1000), toMillis: () => ms, toDate: () => new Date(ms) } : v.timestampValue;
+  }
+  if ("arrayValue" in v) return (v.arrayValue?.values || []).map(fromRestVal);
+  if ("mapValue" in v) {
+    const out = {};
+    for (const [k, fv] of Object.entries(v.mapValue?.fields || {})) out[k] = fromRestVal(fv);
+    return out;
+  }
+  return null;
+}
+
+async function restGetDoc(segments) {
+  const tok = await auth.currentUser?.getIdToken().catch(() => null);
+  const pathStr = segments.map(encodeURIComponent).join("/");
+  const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${pathStr}`;
+  const res = await fetch(url, {
+    method: "GET",
+    headers: tok ? { Authorization: "Bearer " + tok } : {}
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Firestore REST hatası (${res.status})`);
+  const json = await res.json();
+  const out = {};
+  for (const [k, fv] of Object.entries(json?.fields || {})) out[k] = fromRestVal(fv);
+  return out;
+}
+
+async function readDocData(segments) {
+  try {
+    const s = await readDocFromServer(doc(db, ...segments));
+    return s.exists() ? s.data() : null;
+  } catch (e) {
+    if (!isOfflineErr(e)) throw e;
+    // WebChannel/long-polling vekil sunucuda takılırsa canlı REST isteğiyle doğrudan doğrula.
+    return await restGetDoc(segments);
+  }
 }
 
 const cache = uid => ({ uid, qs: null, tests: null, comps: null, classes: null, mistakes: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), feedback: shortCache(), users: shortCache(), tok: null });
@@ -44,8 +113,8 @@ export const fb = {
   getProfile: async uid => {
     const session = C;
     const load = async () => {
-      const s = await getDocFromServer(doc(db, "users", uid));
-      return s.exists() ? { id: s.id, ...s.data() } : null;
+      const data = await readDocData(["users", uid]);
+      return data ? { id: uid, ...data } : null;
     };
     // Aynı oturumdaki eşzamanlı profil kontrolleri birleşir; onay durumu kalıcı önbellekten okunmaz.
     return session.uid === uid ? session.fetching.read("profile",load) : load();
@@ -122,8 +191,8 @@ export const fb = {
     const session = C;
     if (!force && session.classes !== null) return structuredClone(session.classes);
     const load = async () => {
-      const s = await getDocFromServer(doc(db, "users", uid, "folders", "siniflar"));
-      const items = s.exists() && Array.isArray(s.data()?.items) ? s.data().items : null;
+      const data = await readDocData(["users", uid, "folders", "siniflar"]);
+      const items = Array.isArray(data?.items) ? data.items : null;
       if (C === session && C.uid === uid) session.classes = items;
       return items ? structuredClone(items) : null;
     };
@@ -144,23 +213,33 @@ export const fb = {
     const session = C;
     if (!force && session.mistakes !== null) return structuredClone(session.mistakes);
     const load = async () => {
-      const s = await getDocFromServer(doc(db, "users", uid, "folders", "hata_defteri"));
-      const items = s.exists() && Array.isArray(s.data()?.items) ? s.data().items : null;
+      const data = await readDocData(["users", uid, "folders", "hata_defteri"]);
+      const items = Array.isArray(data?.items) ? data.items : null;
       if (C === session && C.uid === uid) session.mistakes = items;
       return items ? structuredClone(items) : null;
     };
     return force ? load() : session.fetching.read("mistakes", load);
   },
   saveMistakes: async (uid, items) => {
-    const clean = (Array.isArray(items) ? items : []).slice(0, 200).map(m => ({
-      qid: String(m?.qid || "").slice(0, 80),
-      kod: String(m?.kod || "").slice(0, 40),
-      answer: String(m?.answer || "").slice(0, 80),
-      game: String(m?.game || "").slice(0, 40),
-      note: String(m?.note || "").slice(0, 200),
-      count: Math.max(1, Math.min(999, Number(m?.count) || 1)),
-      at: Number(m?.at) || Date.now()
-    })).filter(m => m.qid);
+    const clean = (Array.isArray(items) ? items : []).slice(0, 200).map(m => {
+      const out = {
+        qid: String(m?.qid || "").slice(0, 80),
+        kod: String(m?.kod || "").slice(0, 40),
+        answer: String(m?.answer || "").slice(0, 80),
+        game: String(m?.game || "").slice(0, 40),
+        note: String(m?.note || "").slice(0, 200),
+        count: Math.max(1, Math.min(999, Number(m?.count) || 1)),
+        at: Number(m?.at) || Date.now()
+      };
+      if (m?.kaynak === "matatolye") {
+        out.kaynak = "matatolye";
+        const alt = String(m?.altBaslikKod || "").slice(0, 40);
+        if (alt) out.altBaslikKod = alt;
+        const url = String(m?.gorselUrl || "").trim().slice(0, 320);
+        if (url && !/^(data:|javascript:|blob:)/i.test(url)) out.gorselUrl = url;
+      }
+      return out;
+    }).filter(m => m.qid);
     await setDoc(doc(db, "users", uid, "folders", "hata_defteri"), { items: clean, updatedAt: serverTimestamp() });
     if (C.uid === uid) C.mistakes = structuredClone(clean);
     return clean;
@@ -311,8 +390,8 @@ export const fb = {
     expiresAt: new Date(Date.now() + ttlMs)
   }),
   getDosyaSession: async code => {
-    const s = await getDocFromServer(doc(db, "dosya", code));
-    return s.exists() ? { id: s.id, ...s.data() } : null;
+    const data = await readDocData(["dosya", code]);
+    return data ? { id: code, ...data } : null;
   },
   watchDosyaSession: (code, cb, err) => onSnapshot(doc(db, "dosya", code), s => cb(s.exists() ? { id: s.id, ...s.data() } : null), err),
   watchDosyaFiles: (code, cb, err) => onSnapshot(query(collection(db, "dosya", code, "files"), orderBy("createdAt", "desc")), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err),
@@ -392,8 +471,8 @@ export const fb = {
     expiresAt: new Date(Date.now() + ttlMs)
   }),
   roomGet: async code => {
-    const s = await getDocFromServer(doc(db, "rooms", code));
-    return s.exists() ? { id: s.id, ...s.data() } : null;
+    const data = await readDocData(["rooms", code]);
+    return data ? { id: code, ...data } : null;
   },
   roomWatch: (code, cb, err) => onSnapshot(doc(db, "rooms", code), s => {
     if (!s.exists()) return cb(null);

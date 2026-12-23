@@ -13,6 +13,28 @@ import {
   createMathBoard,
   encodeCanvasForFirestore,
 } from "./rt-client.js";
+import { etiket } from "./konular.js";
+import { soruSecModal, soruGorselGetir, gorselBoyutuOlc } from "./soru-kaynak.js";
+
+function openBoardQuestionPicker({ fb, uid, E, root, toast, boardApi }) {
+  soruSecModal({
+    fb,
+    uid,
+    E,
+    root,
+    etiketFn: (k) => etiket(k, true),
+    title: "Tahtaya soru ekle",
+    onPick: async (q) => {
+      const src = await soruGorselGetir(fb, uid, q).catch(() => null);
+      if (!src) return toast("Soru görseli yüklenemedi.", "err");
+      const size = await gorselBoyutuOlc(src).catch(() => null);
+      const aspect = size && size.h ? Math.max(0.45, Math.min(2.6, size.w / size.h)) : (16 / 10);
+      const lbl = q.altBaslik || (q.kod ? etiket(q.kod, true) : "") || q.topic || "Soru";
+      boardApi.pushFrozenImage(src, aspect, String(lbl).slice(0, 80));
+      toast("Soru tahtaya eklendi.");
+    },
+  });
+}
 
 const CAST_CODE_KEY = (uid) => `mt_cast_code_${uid}`;
 
@@ -278,6 +300,7 @@ export async function yansitAlView(ctx) {
       onLaserMove: (l) => fb.roomUpdate(roomCode, {
         laser: { peerId: uid, name: hostName, x: l.x, y: l.y, active: l.active, at: Date.now() },
       }).catch(() => { }),
+      onPickBankQuestion: (boardApi) => openBoardQuestionPicker({ fb, uid, E, root: view, toast, boardApi }),
       toast,
     });
     if (roomDoc) {
@@ -672,6 +695,9 @@ export async function yansitBaglanView(ctx, rawCode = "") {
       onLaserMove: (l) => fb.roomUpdate(code, {
         laser: { peerId: myUid, name: senderName, x: l.x, y: l.y, active: l.active, at: Date.now() },
       }).catch(() => { }),
+      onPickBankQuestion: (fb.user() && !fb.user().isAnonymous)
+        ? (boardApi) => openBoardQuestionPicker({ fb, uid: fb.user().uid, E, root: view, toast, boardApi })
+        : null,
       toast,
       compact: device !== "desktop",
     });

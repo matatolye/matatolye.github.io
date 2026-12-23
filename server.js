@@ -11,6 +11,9 @@ const BLOCKED_PREFIXES = [
   "/node_modules",
   "/tests",
   "/.git",
+  "/public/assets/aistudio",
+  "/private-deposu",
+  "/scripts",
 ];
 
 const BLOCKED_FILES = new Set([
