@@ -364,6 +364,7 @@ document.addEventListener("keydown", e => {
 });
 
 function nav() {
+  document.body.classList.remove("starting");
   const n = $("#nav");
   const h = location.hash || "#/";
   const approved = user?.emailVerified && profile?.status === "approved";
@@ -376,7 +377,7 @@ function nav() {
     brand.onclick = () => { if (mobile.matches) syncMenu(); };
     brand.innerHTML = desk
       ? '<img class="full-logo" src="assets/logo.svg" alt="MatAtölye"><img class="mark" src="assets/mark.svg" alt="MatAtölye">'
-      : document.body.classList.contains("game-screen") ? '<img class="full-logo" src="assets/logo.svg" alt="MatAtölye">' : '📐 MatAtölye';
+      : '<img class="full-logo" src="assets/logo.svg" alt="MatAtölye">';
     $("#menuToggle")?.remove();
     if (desk) {
       brand.insertAdjacentHTML("afterend", `<button type="button" id="menuToggle" aria-controls="nav">${icon("toggle")}</button>`);
@@ -420,6 +421,13 @@ async function route() {
   compact = !!location.hash && location.hash !== "#/";
   const generation = ++routeGeneration;
   const target = view.cloneNode(false);
+  // İlk oturum kontrolünde logo, durum ve yeniden deneme düğmesi yerinde kalsın.
+  const startup = view.querySelector(".startup");
+  if (startup) target.append(startup);
+  function progress(text) {
+    if (startup) startup.querySelector("#bootStatus").textContent = text;
+    else target.innerHTML = shell('<p class=mu>' + E(text) + '</p>');
+  }
   view.replaceWith(target); view = target;
   const current = () => generation === routeGeneration && target.isConnected;
   const scope = {view:target, $:s => current() ? $(s) : target.querySelector(s), E, toast, run, msg, fb, current};
@@ -458,7 +466,7 @@ async function route() {
   const knownAdminRoute = isAdmin() && profUid === user.uid && (h === "/yonetici" || h === "/yonetici/oneri");
   if (!knownAdminRoute && !(profile && profUid === user.uid && profile.status === "approved")) {
     const who = user.uid, adminRoute = isAdmin() && (h === "/yonetici" || h === "/yonetici/oneri");
-    target.innerHTML = shell('<p class=mu>Oturum doğrulanıyor…</p>');
+    progress('Oturum doğrulanıyor…');
     try { await fb.syncToken() } catch (e) { console.error(e) }
     if (!current()) return;
     // Yöneticiye Firestore kuralları doğrulanmış yönetici e-postasıyla izin verir.
@@ -471,7 +479,7 @@ async function route() {
       return h === "/yonetici" ? adminView({...scope,uid:who})
         : openTool(() => import("./feedback.js"), "feedbackView", {...scope,uid:who}, true);
     }
-    target.innerHTML = shell('<p class=mu>Profil bilgileri kontrol ediliyor…</p>');
+    progress('Profil bilgileri kontrol ediliyor…');
     let nextProfile, profileError = null;
     try { nextProfile = await fb.getProfile(who); } catch (e) { profileError = e; console.error(e) }
     if (!current() || fb.user()?.uid !== who) return;
