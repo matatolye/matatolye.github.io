@@ -199,8 +199,13 @@ export async function canliDersOdaView(ctx, rawCode = "") {
 
   let peers = new Map(); // uid -> peerObj
   const remoteStreams = new Map(); // uid -> MediaStream[]
+  const videoStreamCache = new Map(); // key -> { sig, stream }
+  const audioStreamCache = new Map(); // peerId -> { sig, stream }
   const speakingPeers = new Set();
   const speakMonitors = new Map(); // streamId -> cleanup
+  const isAppleTouch = /iPad|iPhone|iPod/i.test(navigator.userAgent || "")
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let audioBlocked = false;
   let chatList = [];
 
   let unsubRoom = null;
@@ -218,14 +223,39 @@ export async function canliDersOdaView(ctx, rawCode = "") {
     stream.getTracks().forEach((t) => { try { t.stop(); } catch { } });
   }
 
+  function unlockRoomMedia() {
+    if (detached) return;
+    let stillBlocked = false;
+    const jobs = [];
+    view.querySelectorAll("video, audio").forEach((el) => {
+      if (!el.srcObject) return;
+      const p = el.play();
+      if (p && typeof p.catch === "function") {
+        jobs.push(p.catch(() => { if (el.tagName === "AUDIO" && !el.muted) stillBlocked = true; }));
+      }
+    });
+    Promise.all(jobs).then(() => {
+      audioBlocked = stillBlocked;
+      const btn = $("#cdAudioUnlockBtn");
+      if (btn) btn.hidden = !audioBlocked;
+    });
+  }
+
+  function onRoomGesture() {
+    if (audioBlocked) unlockRoomMedia();
+  }
+
   function cleanupAll(leavePeer = true) {
     detached = true;
     document.body.classList.remove("cd-live");
+    window.removeEventListener("pointerdown", onRoomGesture);
     if (clockTimer) clearInterval(clockTimer);
     if (pruneTimer) clearInterval(pruneTimer);
     if (stopSpeakMonitor) stopSpeakMonitor();
     speakMonitors.forEach((fn) => { try { fn(); } catch { } });
     speakMonitors.clear();
+    videoStreamCache.clear();
+    audioStreamCache.clear();
     if (unsubRoom) unsubRoom();
     if (unsubPeers) unsubPeers();
     if (unsubSignals) unsubSignals();
@@ -381,16 +411,28 @@ export async function canliDersOdaView(ctx, rawCode = "") {
     const preAv = $("#cdPreAv");
     const preMic = $("#cdPreMic");
     const preCam = $("#cdPreCam");
+    preVid.playsInline = true;
+    preVid.muted = true;
+    preVid.setAttribute("webkit-playsinline", "");
+
+    let preJoinDone = false;
+    let previewReq = 0;
 
     const refreshPreview = async () => {
+      const seq = ++previewReq;
       stopTracks(previewStream);
       previewStream = null;
-      if (wantCam || wantMic) previewStream = await acquireLocalMedia(wantMic, wantCam);
-      if (detached) { stopTracks(previewStream); return; }
+      const fresh = (wantCam || wantMic) ? await acquireLocalMedia(wantMic, wantCam) : null;
+      if (detached || preJoinDone || seq !== previewReq) {
+        stopTracks(fresh);
+        return;
+      }
+      previewStream = fresh;
       const hasVid = !!previewStream?.getVideoTracks().length && wantCam;
       preVid.srcObject = hasVid ? previewStream : null;
       preVid.hidden = !hasVid;
       preAv.hidden = hasVid;
+      if (hasVid) preVid.play().catch(() => { });
       preMic.textContent = wantMic ? "Mikrofon Açık" : "Mikrofon Kapalı";
       preMic.classList.toggle("is-on", wantMic);
       preMic.classList.toggle("is-off", !wantMic);
@@ -417,6 +459,7 @@ export async function canliDersOdaView(ctx, rawCode = "") {
     await new Promise((resolve) => {
       $("#cdPreForm").onsubmit = (e) => {
         e.preventDefault();
+        preJoinDone = true;
         myName = ($("#cdPreName").value || "").trim() || "Öğrenci";
         localStream = previewStream;
         previewStream = null;
@@ -460,6 +503,7 @@ export async function canliDersOdaView(ctx, rawCode = "") {
         <span class="cd-cap-txt" id="cdCapTxt">1/${maxPeers}</span>
       </div>
       <div class="cd-top-right">
+        <button type="button" class="cd-top-btn is-gold" id="cdAudioUnlockBtn" hidden>🔊 Sesi Aç</button>
         <button type="button" class="cd-top-btn" id="cdMiniCamBtn" hidden>Kameraları Küçült</button>
         <button type="button" class="cd-top-btn" id="cdMiniStageBtn" hidden>Ekranı Küçült</button>
         <button type="button" class="cd-top-btn" id="cdLayoutBtn">Görünüm: Odak</button>
@@ -646,10 +690,24 @@ export async function canliDersOdaView(ctx, rawCode = "") {
     });
   }
 
+  function getCachedTrackStream(cache, key, tracks) {
+    const live = (tracks || []).filter((t) => t && t.readyState === "live");
+    if (!live.length) {
+      cache.delete(key);
+      return null;
+    }
+    const sig = live.map((t) => t.id).sort().join("|");
+    const prev = cache.get(key);
+    if (prev && prev.sig === sig) return prev.stream;
+    const stream = new MediaStream(live);
+    cache.set(key, { sig, stream });
+    return stream;
+  }
+
   function getPeerVideoStreams(peerId) {
     if (peerId === myUid) {
       return {
-        cam: wantCam && localStream?.getVideoTracks().length ? localStream : null,
+        cam: wantCam && localStream?.getVideoTracks().some((t) => t.readyState === "live") ? localStream : null,
         screen: isSharingScreen && screenStream ? screenStream : null,
       };
     }
@@ -657,24 +715,64 @@ export async function canliDersOdaView(ctx, rawCode = "") {
     const list = (remoteStreams.get(peerId) || []).filter((s) =>
       s.getVideoTracks().some((t) => t.readyState === "live")
     );
+    const camAllowed = peer ? peer.video !== false : true;
     if (peer?.sharing) {
       if (peer.screenStreamId) {
         const scr = list.find((s) => s.id === peer.screenStreamId) || null;
         const cam = list.find((s) => s.id !== peer.screenStreamId) || null;
-        if (scr) return { cam: peer.video ? cam : null, screen: scr };
+        if (scr) return { cam: camAllowed ? cam : null, screen: scr };
       }
-      if (list.length >= 2) return { cam: peer.video ? list[0] : null, screen: list[list.length - 1] };
+      if (list.length >= 2) return { cam: camAllowed ? list[0] : null, screen: list[list.length - 1] };
       if (list.length === 1) return { cam: null, screen: list[0] };
     }
-    return { cam: peer?.video ? (list[0] || null) : null, screen: null };
+    return { cam: camAllowed ? (list[0] || null) : null, screen: null };
   }
 
-  function attachVideoEl(videoEl, stream, muted) {
+  // Video öğeleri Safari/iPadOS autoplay kilidine takılmaması için her zaman muted oynatılır; uzak ses ayrı <audio> öğesinden gelir.
+  function attachVideoEl(videoEl, stream, cacheKey) {
     if (!videoEl) return;
-    videoEl.muted = !!muted;
-    if (videoEl.srcObject !== stream) {
-      videoEl.srcObject = stream || null;
-      if (stream) videoEl.play().catch(() => { });
+    videoEl.autoplay = true;
+    videoEl.playsInline = true;
+    videoEl.setAttribute("webkit-playsinline", "");
+    videoEl.muted = true;
+    const target = stream
+      ? (cacheKey ? getCachedTrackStream(videoStreamCache, cacheKey, stream.getVideoTracks()) : stream)
+      : null;
+    if (videoEl.srcObject !== target) {
+      videoEl.srcObject = target || null;
+      if (target) {
+        videoEl.onloadedmetadata = () => { videoEl.play().catch(() => { }); };
+        videoEl.play().catch(() => { });
+      } else {
+        videoEl.onloadedmetadata = null;
+      }
+    } else if (target && videoEl.paused) {
+      videoEl.play().catch(() => { });
+    }
+  }
+
+  function attachAudioEl(audioEl, stream, muted) {
+    if (!audioEl) return;
+    audioEl.autoplay = true;
+    audioEl.playsInline = true;
+    audioEl.muted = !!muted;
+    const tryPlay = () => {
+      const p = audioEl.play();
+      if (p && typeof p.then === "function") {
+        p.catch(() => {
+          if (!muted) {
+            audioBlocked = true;
+            const btn = $("#cdAudioUnlockBtn");
+            if (btn) btn.hidden = false;
+          }
+        });
+      }
+    };
+    if (audioEl.srcObject !== stream) {
+      audioEl.srcObject = stream || null;
+      if (stream && !muted) tryPlay();
+    } else if (stream && !muted && audioEl.paused) {
+      tryPlay();
     }
   }
 
@@ -733,7 +831,7 @@ export async function canliDersOdaView(ctx, rawCode = "") {
       const { screen } = getPeerVideoStreams(sharingPeer.id);
       let vid = spotHost.querySelector("video.cd-spot-vid");
       if (!vid) {
-        spotHost.innerHTML = `<video class="cd-spot-vid" autoplay playsinline></video>
+        spotHost.innerHTML = `<video class="cd-spot-vid" autoplay playsinline muted></video>
           <div class="cd-spot-caption">
             <span id="cdSpotLbl"></span>
             <button type="button" class="cd-unpin-btn" id="cdSpotMini">Ekranı Küçült</button>
@@ -744,21 +842,35 @@ export async function canliDersOdaView(ctx, rawCode = "") {
           renderStageAndTiles();
         };
       }
-      attachVideoEl(vid, screen, sharingPeer.id === myUid);
+      attachVideoEl(vid, screen, sharingPeer.id === myUid ? null : `scr:${sharingPeer.id}`);
       const lbl = spotHost.querySelector("#cdSpotLbl");
       if (lbl) lbl.textContent = `${sharingPeer.name} ekranını paylaşıyor`;
     } else if (showPinSpot) {
       const { cam } = getPeerVideoStreams(pinnedPeer.id);
-      spotHost.innerHTML = `<div class="cd-spot-tile">
-        ${cam ? `<video class="cd-spot-vid is-cam" autoplay playsinline></video>` : `<div class="cd-tile-av is-lg">${E(initialsOf(pinnedPeer.name))}</div>`}
-        <div class="cd-spot-caption">
-          <span>${E(pinnedPeer.name)}${pinnedPeer.role === "host" ? " · Öğretmen" : ""}</span>
-          <button type="button" class="cd-unpin-btn" id="cdUnpinBtn">Sabitlemeyi Kaldır</button>
-        </div>
-      </div>`;
-      if (cam) attachVideoEl(spotHost.querySelector("video"), cam, pinnedPeer.id === myUid);
-      const up = spotHost.querySelector("#cdUnpinBtn");
-      if (up) up.onclick = () => { pinnedPeerId = null; renderStageAndTiles(); };
+      let vid = spotHost.querySelector("video.cd-spot-vid.is-cam");
+      if (cam && !vid) {
+        spotHost.innerHTML = `<div class="cd-spot-tile">
+          <video class="cd-spot-vid is-cam" autoplay playsinline muted></video>
+          <div class="cd-spot-caption">
+            <span id="cdPinLbl"></span>
+            <button type="button" class="cd-unpin-btn" id="cdUnpinBtn">Sabitlemeyi Kaldır</button>
+          </div>
+        </div>`;
+        vid = spotHost.querySelector("video.cd-spot-vid.is-cam");
+        spotHost.querySelector("#cdUnpinBtn").onclick = () => { pinnedPeerId = null; renderStageAndTiles(); };
+      } else if (!cam) {
+        spotHost.innerHTML = `<div class="cd-spot-tile">
+          <div class="cd-tile-av is-lg">${E(initialsOf(pinnedPeer.name))}</div>
+          <div class="cd-spot-caption">
+            <span id="cdPinLbl"></span>
+            <button type="button" class="cd-unpin-btn" id="cdUnpinBtn">Sabitlemeyi Kaldır</button>
+          </div>
+        </div>`;
+        spotHost.querySelector("#cdUnpinBtn").onclick = () => { pinnedPeerId = null; renderStageAndTiles(); };
+      }
+      const lbl = spotHost.querySelector("#cdPinLbl");
+      if (lbl) lbl.textContent = `${pinnedPeer.name}${pinnedPeer.role === "host" ? " · Öğretmen" : ""}`;
+      if (cam && vid) attachVideoEl(vid, cam, pinnedPeer.id === myUid ? null : `pin:${pinnedPeer.id}`);
     }
 
     const count = allPeers.length;
@@ -777,7 +889,8 @@ export async function canliDersOdaView(ctx, rawCode = "") {
       const isMe = p.id === myUid;
       const { cam } = getPeerVideoStreams(p.id);
       const rStreams = isMe ? [] : (remoteStreams.get(p.id) || []);
-      const audioStream = !isMe ? rStreams.find((s) => s.getAudioTracks().some((t) => t.readyState === "live")) : null;
+      const remoteAudioTracks = isMe ? [] : rStreams.flatMap((s) => s.getAudioTracks().filter((t) => t.readyState === "live"));
+      const audioStream = !isMe ? getCachedTrackStream(audioStreamCache, p.id, remoteAudioTracks) : null;
 
       let tile = existingTiles.get(p.id);
       if (!tile) {
@@ -785,7 +898,7 @@ export async function canliDersOdaView(ctx, rawCode = "") {
         tile.className = "cd-tile";
         tile.dataset.tilePeer = p.id;
         tile.innerHTML = `
-          <video class="cd-tile-vid" autoplay playsinline></video>
+          <video class="cd-tile-vid" autoplay playsinline muted></video>
           <audio class="cd-tile-aud" autoplay playsinline></audio>
           <div class="cd-tile-av"></div>
           <div class="cd-tile-hand" hidden>✋ Söz istiyor</div>
@@ -819,15 +932,14 @@ export async function canliDersOdaView(ctx, rawCode = "") {
       if (cam) {
         vidEl.hidden = false;
         avEl.hidden = true;
-        attachVideoEl(vidEl, cam, isMe);
-        attachVideoEl(audEl, null, true);
+        attachVideoEl(vidEl, cam, isMe ? null : `cam:${p.id}`);
       } else {
         vidEl.hidden = true;
-        attachVideoEl(vidEl, null, true);
+        attachVideoEl(vidEl, null, null);
         avEl.hidden = false;
         avEl.textContent = initialsOf(p.name);
-        attachVideoEl(audEl, audioStream || null, isMe);
       }
+      attachAudioEl(audEl, isMe ? null : audioStream, isMe);
 
       handEl.hidden = !p.handRaised;
       nameEl.textContent = `${p.name}${isMe ? " (Sen)" : ""}${p.role === "host" ? " · Öğretmen" : ""}`;
@@ -996,7 +1108,7 @@ export async function canliDersOdaView(ctx, rawCode = "") {
           renderStageAndTiles();
         };
       }
-      if (stream.getAudioTracks().length && !speakMonitors.has(stream.id)) {
+      if (!isAppleTouch && stream.getAudioTracks().length && !speakMonitors.has(stream.id)) {
         const stop = createSpeakingMonitor(stream, (spk) => {
           const had = speakingPeers.has(peerId);
           if (spk !== had) {
@@ -1011,6 +1123,10 @@ export async function canliDersOdaView(ctx, rawCode = "") {
     },
     onPeerClosed(peerId) {
       remoteStreams.delete(peerId);
+      audioStreamCache.delete(peerId);
+      videoStreamCache.delete(`cam:${peerId}`);
+      videoStreamCache.delete(`scr:${peerId}`);
+      videoStreamCache.delete(`pin:${peerId}`);
       speakingPeers.delete(peerId);
       renderStageAndTiles();
     },
@@ -1157,6 +1273,11 @@ export async function canliDersOdaView(ctx, rawCode = "") {
   }
 
   /* ---------- KONTROL DÜĞMELERİ ---------- */
+  window.addEventListener("pointerdown", onRoomGesture);
+  $("#cdAudioUnlockBtn").onclick = () => {
+    unlockRoomMedia();
+    toast("Katılımcı sesleri açıldı.");
+  };
   $("#cdCopyCodeBtn").onclick = async () => {
     const ok = await copyText(inviteUrl());
     toast(ok ? `Davet bağlantısı kopyalandı (${roomCode}).` : "Kopyalanamadı.", ok ? "ok" : "err");
