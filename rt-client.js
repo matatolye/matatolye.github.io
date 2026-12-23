@@ -116,31 +116,74 @@ export function createPeerMesh({ getMyId, sendSignal, onRemoteStream, onPeerClos
     iceBuffers.delete(peerId);
   }
 
+  function applyAllVideoBitrates(entry) {
+    for (const [senderKey, sender] of entry.senders.entries()) {
+      if (!senderKey.endsWith(":video")) continue;
+      const isScreen = senderKey.startsWith("screen:");
+      applySenderBitrate(sender, isScreen ? RTC_CONFIG.maxScreenBitrate : RTC_CONFIG.maxCameraBitrate);
+    }
+  }
+
   function attachLocalTracks(entry) {
     const pc = entry.pc;
     for (const [key, stream] of localStreams.entries()) {
       if (!stream) continue;
       for (const track of stream.getTracks()) {
+        if (track.readyState === "ended") continue;
         const senderKey = `${key}:${track.kind}`;
         const existing = entry.senders.get(senderKey);
         if (existing) {
-          existing.replaceTrack(track).catch(() => { });
+          if (existing.track !== track) {
+            existing.replaceTrack(track).catch(() => { });
+          }
         } else {
           try {
             const sender = pc.addTrack(track, stream);
             entry.senders.set(senderKey, sender);
-            if (track.kind === "video") {
-              applySenderBitrate(sender, key === "screen" ? RTC_CONFIG.maxScreenBitrate : RTC_CONFIG.maxCameraBitrate);
-            }
           } catch { }
         }
       }
     }
   }
 
+  async function runOffer(peerId, entry, offerOpts) {
+    if (!conns.has(peerId)) return;
+    const pc = entry.pc;
+    if (pc.signalingState === "closed") return;
+    if (entry.makingOffer || pc.signalingState !== "stable") {
+      entry.pendingRenegotiate = true;
+      return;
+    }
+    try {
+      entry.makingOffer = true;
+      entry.pendingRenegotiate = false;
+      const offer = await pc.createOffer(offerOpts || undefined);
+      if (!conns.has(peerId) || pc.signalingState !== "stable") return;
+      await pc.setLocalDescription(offer);
+      entry.hasNegotiated = true;
+      sendSignal(peerId, "desc", {
+        description: pc.localDescription.toJSON ? pc.localDescription.toJSON() : {
+          type: pc.localDescription.type,
+          sdp: pc.localDescription.sdp,
+        },
+      });
+    } catch (err) {
+      console.warn("WebRTC negotiation error:", err);
+    } finally {
+      entry.makingOffer = false;
+    }
+  }
+
+  function scheduleOffer(peerId, entry, offerOpts) {
+    entry.queue = entry.queue
+      .then(() => runOffer(peerId, entry, offerOpts))
+      .catch(() => { });
+  }
+
   function ensurePeer(peerId) {
     if (conns.has(peerId)) return conns.get(peerId);
     const myId = getMyId();
+    // Küçük UID "polite" (ilk görüşmede teklif bekler), büyük UID "impolite" (ilk teklifi başlatır) -> sıfır çakışma.
     const polite = String(myId) < String(peerId);
     const pc = new RTCPeerConnection({ iceServers: RTC_CONFIG.iceServers });
 
@@ -149,8 +192,14 @@ export function createPeerMesh({ getMyId, sendSignal, onRemoteStream, onPeerClos
       polite,
       makingOffer: false,
       ignoreOffer: false,
+      isSettingRemoteAnswerPending: false,
+      hasNegotiated: false,
+      pendingRenegotiate: false,
+      fallbackTimer: null,
+      fallbackStream: null,
       senders: new Map(),
       pendingIce: [],
+      queue: Promise.resolve(),
     };
     conns.set(peerId, entry);
 
@@ -158,21 +207,36 @@ export function createPeerMesh({ getMyId, sendSignal, onRemoteStream, onPeerClos
       if (candidate) queueIce(peerId, candidate);
     };
 
-    pc.onnegotiationneeded = async () => {
-      try {
-        entry.makingOffer = true;
-        await pc.setLocalDescription();
-        sendSignal(peerId, "desc", { description: pc.localDescription.toJSON ? pc.localDescription.toJSON() : pc.localDescription });
-      } catch (err) {
-        console.warn("WebRTC negotiation error:", err);
-      } finally {
-        entry.makingOffer = false;
+    pc.onnegotiationneeded = () => {
+      if (!conns.has(peerId)) return;
+      // İlk bağlantıda sadece impolite taraf teklif başlatır; polite taraf çakışmayı önlemek için kısa süre bekler.
+      if (!entry.hasNegotiated && entry.polite) {
+        if (!entry.fallbackTimer) {
+          entry.fallbackTimer = setTimeout(() => {
+            entry.fallbackTimer = null;
+            if (conns.has(peerId) && !entry.hasNegotiated && pc.signalingState === "stable") {
+              scheduleOffer(peerId, entry);
+            }
+          }, 2600);
+        }
+        return;
       }
+      scheduleOffer(peerId, entry);
     };
 
     pc.ontrack = (ev) => {
-      const stream = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      let stream = ev.streams && ev.streams[0] ? ev.streams[0] : null;
+      if (!stream) {
+        if (!entry.fallbackStream) entry.fallbackStream = new MediaStream();
+        if (!entry.fallbackStream.getTracks().some((t) => t.id === ev.track.id)) {
+          entry.fallbackStream.addTrack(ev.track);
+        }
+        stream = entry.fallbackStream;
+      }
       if (onRemoteStream) onRemoteStream(peerId, stream, ev.track, false);
+      ev.track.onunmute = () => {
+        if (conns.has(peerId) && onRemoteStream) onRemoteStream(peerId, stream, ev.track, false);
+      };
       ev.track.onended = () => {
         if (onRemoteStream) onRemoteStream(peerId, stream, ev.track, true);
       };
@@ -180,51 +244,91 @@ export function createPeerMesh({ getMyId, sendSignal, onRemoteStream, onPeerClos
 
     pc.onconnectionstatechange = () => {
       if (onConnectionState) onConnectionState(peerId, pc.connectionState);
-      if (pc.connectionState === "failed") {
+      if (pc.connectionState === "connected") {
+        applyAllVideoBitrates(entry);
+      } else if (pc.connectionState === "failed") {
         try { pc.restartIce(); } catch { }
+        if (!entry.polite) scheduleOffer(peerId, entry, { iceRestart: true });
       }
     };
 
     attachLocalTracks(entry);
+
+    // İlk teklifi başlatacak taraf dinleyici modundaysa (kamera/mikrofon yoksa) yine de karşı tarafın görüntüsünü alabilsin.
+    if (!entry.polite && entry.senders.size === 0) {
+      scheduleOffer(peerId, entry, { offerToReceiveAudio: true, offerToReceiveVideo: true });
+    }
+
     return entry;
   }
 
-  async function handleSignal(fromId, kind, payload) {
+  function handleSignal(fromId, kind, payload) {
     if (!fromId || !payload) return;
     const entry = ensurePeer(fromId);
-    const { pc } = entry;
-    try {
-      if (kind === "desc" && payload.description) {
-        const desc = payload.description;
-        const offerCollision =
-          desc.type === "offer" && (entry.makingOffer || pc.signalingState !== "stable");
-        entry.ignoreOffer = !entry.polite && offerCollision;
-        if (entry.ignoreOffer) return;
+    entry.queue = entry.queue.then(async () => {
+      if (!conns.has(fromId)) return;
+      const { pc } = entry;
+      if (pc.signalingState === "closed") return;
+      try {
+        if (kind === "desc" && payload.description) {
+          if (entry.fallbackTimer) {
+            clearTimeout(entry.fallbackTimer);
+            entry.fallbackTimer = null;
+          }
+          const desc = payload.description;
+          const readyForOffer = !entry.makingOffer && (pc.signalingState === "stable" || entry.isSettingRemoteAnswerPending);
+          const offerCollision = desc.type === "offer" && !readyForOffer;
+          entry.ignoreOffer = !entry.polite && offerCollision;
+          if (entry.ignoreOffer) return;
 
-        await pc.setRemoteDescription(desc);
-        if (desc.type === "offer") {
-          await pc.setLocalDescription();
-          sendSignal(fromId, "desc", { description: pc.localDescription.toJSON ? pc.localDescription.toJSON() : pc.localDescription });
-        }
-        while (entry.pendingIce.length) {
-          const c = entry.pendingIce.shift();
-          try { await pc.addIceCandidate(c); } catch { }
-        }
-      } else if (kind === "ice") {
-        const list = Array.isArray(payload.candidates) ? payload.candidates : (payload.candidate ? [payload.candidate] : []);
-        for (const c of list) {
-          if (!pc.remoteDescription) {
-            entry.pendingIce.push(c);
-          } else {
-            try { await pc.addIceCandidate(c); } catch (err) {
-              if (!entry.ignoreOffer) console.warn("ICE add error:", err);
+          if (offerCollision && entry.polite && pc.signalingState !== "stable") {
+            try { await pc.setLocalDescription({ type: "rollback" }); } catch { }
+          }
+
+          entry.isSettingRemoteAnswerPending = desc.type === "answer";
+          await pc.setRemoteDescription(desc);
+          entry.isSettingRemoteAnswerPending = false;
+          entry.hasNegotiated = true;
+
+          while (entry.pendingIce.length) {
+            const c = entry.pendingIce.shift();
+            try { await pc.addIceCandidate(c); } catch { }
+          }
+
+          if (desc.type === "offer") {
+            attachLocalTracks(entry);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendSignal(fromId, "desc", {
+              description: pc.localDescription.toJSON ? pc.localDescription.toJSON() : {
+                type: pc.localDescription.type,
+                sdp: pc.localDescription.sdp,
+              },
+            });
+            if (typeof pc.getTransceivers === "function" && pc.getTransceivers().some((t) => !t.mid && t.sender?.track)) {
+              scheduleOffer(fromId, entry);
+            }
+          } else if (entry.pendingRenegotiate && pc.signalingState === "stable") {
+            entry.pendingRenegotiate = false;
+            await runOffer(fromId, entry);
+          }
+        } else if (kind === "ice") {
+          const list = Array.isArray(payload.candidates) ? payload.candidates : (payload.candidate ? [payload.candidate] : []);
+          for (const c of list) {
+            if (!pc.remoteDescription) {
+              entry.pendingIce.push(c);
+            } else {
+              try { await pc.addIceCandidate(c); } catch (err) {
+                if (!entry.ignoreOffer) console.warn("ICE add error:", err);
+              }
             }
           }
         }
+      } catch (err) {
+        entry.isSettingRemoteAnswerPending = false;
+        console.warn("WebRTC signal error:", err);
       }
-    } catch (err) {
-      console.warn("WebRTC signal error:", err);
-    }
+    });
   }
 
   function setLocalStream(key, stream) {
@@ -232,30 +336,33 @@ export function createPeerMesh({ getMyId, sendSignal, onRemoteStream, onPeerClos
     if (stream) localStreams.set(key, stream);
     else localStreams.delete(key);
 
-    for (const entry of conns.values()) {
+    for (const [peerId, entry] of conns.entries()) {
       const pc = entry.pc;
+      let addedOrRemoved = false;
       for (const kind of ["video", "audio"]) {
         const senderKey = `${key}:${kind}`;
         const existing = entry.senders.get(senderKey);
-        const newTrack = stream?.getTracks().find((t) => t.kind === kind) || null;
+        const newTrack = stream?.getTracks().find((t) => t.kind === kind && t.readyState !== "ended") || null;
         if (existing && newTrack) {
           existing.replaceTrack(newTrack).then(() => {
-            if (kind === "video") {
+            if (kind === "video" && pc.connectionState === "connected") {
               applySenderBitrate(existing, key === "screen" ? RTC_CONFIG.maxScreenBitrate : RTC_CONFIG.maxCameraBitrate);
             }
           }).catch(() => { });
         } else if (existing && !newTrack) {
           try { pc.removeTrack(existing); } catch { }
           entry.senders.delete(senderKey);
+          addedOrRemoved = true;
         } else if (!existing && newTrack && stream) {
           try {
             const s = pc.addTrack(newTrack, stream);
             entry.senders.set(senderKey, s);
-            if (kind === "video") {
-              applySenderBitrate(s, key === "screen" ? RTC_CONFIG.maxScreenBitrate : RTC_CONFIG.maxCameraBitrate);
-            }
+            addedOrRemoved = true;
           } catch { }
         }
+      }
+      if (addedOrRemoved && entry.hasNegotiated) {
+        scheduleOffer(peerId, entry);
       }
     }
     return old;
@@ -270,6 +377,7 @@ export function createPeerMesh({ getMyId, sendSignal, onRemoteStream, onPeerClos
     flushOrClearIce(peerId);
     const entry = conns.get(peerId);
     if (!entry) return;
+    if (entry.fallbackTimer) clearTimeout(entry.fallbackTimer);
     conns.delete(peerId);
     try { entry.pc.close(); } catch { }
     if (onPeerClosed) onPeerClosed(peerId);

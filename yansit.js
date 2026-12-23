@@ -303,15 +303,25 @@ export async function yansitAlView(ctx) {
     boardStage.hidden = !showBoard;
 
     if (showVideo && videoEl) {
+      videoEl.autoplay = true;
+      videoEl.playsInline = true;
+      videoEl.setAttribute("webkit-playsinline", "");
       if (videoEl.srcObject !== activeStream) {
         videoEl.srcObject = activeStream;
         videoEl.muted = mutedAudio;
+        videoEl.onloadedmetadata = () => { videoEl.play().catch(() => { }); };
         videoEl.play().catch(() => {
           videoEl.muted = true;
           mutedAudio = true;
           videoEl.play().catch(() => { });
           const mb = $("#ynMuteBtn");
           if (mb) mb.textContent = "Sesi Aç";
+        });
+      } else if (videoEl.paused) {
+        videoEl.play().catch(() => {
+          videoEl.muted = true;
+          mutedAudio = true;
+          videoEl.play().catch(() => { });
         });
       }
       const peer = peers.get(activeMediaPeerId);
