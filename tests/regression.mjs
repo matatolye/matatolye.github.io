@@ -60,7 +60,7 @@ test('Tüm yerel JS bağımlılıkları aynı sürümlü importmap içinde',()=>
  const imports=JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const f of readdirSync('.').filter(f=>f.endsWith('.js'))){
   const s=readFileSync(f,'utf8');
-  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=42',m[1]);
+  for(const m of s.matchAll(/from ["'](\.\/[\w.-]+\.js)["']/g))assert.equal(imports[m[1]],m[1]+'?v=43',m[1]);
  }
 });
 test('A4 soru yerleşimi: 480 kombinasyon, başlık/altbilgi sınırları ve en-boy oranı',()=>{
@@ -179,7 +179,7 @@ test('Girişte oyun ve PDF modülleri indirilmez; tüm dinamik yollar sürümlü
  assert.deepEqual(statics.sort(),['./admin.js','./config.js','./fb.js']);
  const imports=JSON.parse(readFileSync('index.html','utf8').match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
  for(const m of source.matchAll(/import\("([^"]+)"\), "([^"]+)"/g)){
-   assert.equal(imports[m[1]],m[1]+'?v=42');
+   assert.equal(imports[m[1]],m[1]+'?v=43');
    const mod=await import('../'+m[1].slice(2));
    assert.equal(typeof mod[m[2]],'function',m[2]);
  }
@@ -348,7 +348,8 @@ test('Açılış: aynı kimlik saklama sırası korunur, kullanılmayan popup/re
 });
 test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kutusu ana sayfadan ayrılır, yönetici listesi profille paralel başlar',async()=>{
  const {ADMIN_EMAIL}=await import('../config.js');
- document.body.innerHTML='<header class="top"><a class="brand" href="#/">MatAtölye</a><nav id="nav"></nav></header><main id="view"><p id="bootStatus">Uygulama hazırlanıyor…</p></main>';
+ document.body.classList.add('starting');
+ document.body.innerHTML='<header class="top"><a class="brand" href="#/">MatAtölye</a><nav id="nav"></nav></header><main id="view"><div class="startup"><p id="bootStatus">Uygulama hazırlanıyor…</p></div></main>';
  history.replaceState(null,'','/#/');
  let authCallback, hashCallback, user={uid:'t',email:'teacher@example.org',emailVerified:true}, releaseProfile, profileCalls=0, adminReads=0;
  const fake={
@@ -364,7 +365,11 @@ test('Açılış ve menü: oturum hazır olmadan giriş gösterilmez, destek kut
   src=src.replace(/(["'])(\.\/[\w.-]+\.js)\1/g,(_,q,path)=>q+new URL('../'+path.slice(2),import.meta.url).href+q);
   await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
   hashCallback();assert.equal(profileCalls,0);assert.match($('#view').textContent,/Oturum açılıyor/);
-  authCallback();await until(()=>document.querySelectorAll('.tile').length===4);
+  authCallback();
+  assert.ok(document.body.classList.contains('starting'));
+  assert.match($('#bootStatus').textContent,/Oturum doğrulanıyor/);
+  await until(()=>document.querySelectorAll('.tile').length===4);
+  assert.ok(!document.body.classList.contains('starting'));
   assert.deepEqual([...document.querySelectorAll('.desk .tile')].map(a=>a.getAttribute('href')),
     ['#/kes','#/banka','#/test','#/oyunlar']);
   assert.equal($('.welcome h1').textContent,'Hoş geldin, İpek Öztürk');
