@@ -317,6 +317,165 @@ export const fb = {
     }
     await deleteDoc(doc(db, "dosya", code));
   },
+  // ---------- Canlı Oda, WebRTC Sinyalleşme, Presence & Ortak Tahta: rooms/{code} ----------
+  roomCreate: (code, uid, data, ttlMs = 3 * 60 * 60 * 1000) => setDoc(doc(db, "rooms", code), {
+    owner: uid,
+    hostName: String(data.hostName || "Öğretmen").slice(0, 40),
+    kind: data.kind === "class" ? "class" : "cast",
+    title: String(data.title || "Canlı Ders").slice(0, 80),
+    open: true,
+    locked: false,
+    allowStudentDraw: !!data.allowStudentDraw,
+    boardActive: !!data.boardActive,
+    castMode: data.castMode || "idle",
+    maxPeers: Math.min(4, Math.max(2, Number(data.maxPeers) || 4)),
+    boardBg: "white",
+    pageKey: "default",
+    pageImg: null,
+    aspect: 16 / 10,
+    pageNum: 1,
+    pageTotal: 1,
+    docName: "",
+    laser: null,
+    reaction: null,
+    createdAt: serverTimestamp(),
+    expiresAt: new Date(Date.now() + ttlMs)
+  }),
+  roomGet: async code => {
+    const s = await getDocFromServer(doc(db, "rooms", code));
+    return s.exists() ? { id: s.id, ...s.data() } : null;
+  },
+  roomWatch: (code, cb, err) => onSnapshot(doc(db, "rooms", code), s => {
+    if (!s.exists()) return cb(null);
+    cb({ id: s.id, ...s.data({ serverTimestamps: "estimate" }) });
+  }, err),
+  roomUpdate: (code, patch) => updateDoc(doc(db, "rooms", code), patch),
+  roomEnd: async code => {
+    try { await updateDoc(doc(db, "rooms", code), { open: false }); } catch { }
+    for (const sub of ["signals", "peers", "strokes", "chat"]) {
+      try {
+        const ds = (await getDocsFromServer(collection(db, "rooms", code, sub))).docs;
+        for (let i = 0; i < ds.length; i += 200) {
+          const b = writeBatch(db);
+          ds.slice(i, i + 200).forEach(d => b.delete(d.ref));
+          await b.commit();
+        }
+      } catch { }
+    }
+    try { await deleteDoc(doc(db, "rooms", code)); } catch { }
+  },
+  roomPeersList: async code => (await getDocsFromServer(collection(db, "rooms", code, "peers"))).docs.map(d => {
+    const data = d.data();
+    return { id: d.id, ...data, beatMs: data.beat?.toMillis?.() || data.joinedAt || 0 };
+  }),
+  roomPeersWatch: (code, cb, err) => onSnapshot(collection(db, "rooms", code, "peers"), s => {
+    cb(s.docs.map(d => {
+      const data = d.data({ serverTimestamps: "estimate" });
+      return { id: d.id, ...data, beatMs: data.beat?.toMillis?.() || data.joinedAt || 0 };
+    }));
+  }, err),
+  roomPeerJoin: async (code, pid, data) => {
+    const ref = doc(db, "rooms", code, "peers", pid);
+    const base = {
+      name: String(data.name || "Katılımcı").slice(0, 40),
+      device: String(data.device || "desktop").slice(0, 20),
+      audio: !!data.audio,
+      video: !!data.video,
+      sharing: !!data.sharing,
+      shareKind: data.shareKind || null,
+      screenStreamId: null,
+      handRaised: false,
+      online: true,
+      beat: serverTimestamp(),
+      joinedAt: Date.now()
+    };
+    const existing = await getDocFromServer(ref).catch(() => null);
+    if (existing && existing.exists()) {
+      const prev = existing.data();
+      if (prev.kicked && data.role !== "host") throw new Error("Öğretmen bu cihazı odadan çıkardı.");
+      return updateDoc(ref, base);
+    }
+    return setDoc(ref, {
+      uid: pid,
+      role: data.role === "host" ? "host" : "guest",
+      canDraw: !!data.canDraw,
+      canShare: !!data.canShare,
+      forceMuteSeq: 0,
+      kicked: false,
+      ...base
+    });
+  },
+  roomPeerUpdate: (code, pid, patch) => updateDoc(doc(db, "rooms", code, "peers", pid), patch),
+  roomPeerBeat: (code, pid) => updateDoc(doc(db, "rooms", code, "peers", pid), { online: true, beat: serverTimestamp() }),
+  roomPeerLeave: (code, pid) => deleteDoc(doc(db, "rooms", code, "peers", pid)).catch(() => updateDoc(doc(db, "rooms", code, "peers", pid), { online: false }).catch(() => { })),
+  roomPeerLeaveBeacon: (code, pid) => {
+    if (!C.tok || !code || !pid) return;
+    try {
+      fetch(`https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/rooms/${encodeURIComponent(code)}/peers/${encodeURIComponent(pid)}?updateMask.fieldPaths=online&currentDocument.exists=true`,
+        {
+          method: "PATCH",
+          keepalive: true,
+          headers: { Authorization: "Bearer " + C.tok, "Content-Type": "application/json" },
+          body: JSON.stringify({ fields: { online: { booleanValue: false } } })
+        }).catch(() => { });
+    } catch { }
+  },
+  roomSignalSend: (code, toUid, fromUid, kind, payloadObj) => setDoc(doc(collection(db, "rooms", code, "signals")), {
+    to: toUid,
+    from: fromUid,
+    kind,
+    payload: JSON.stringify(payloadObj),
+    at: serverTimestamp()
+  }),
+  roomSignalsWatch: (code, myUid, onSignal, err) => onSnapshot(
+    query(collection(db, "rooms", code, "signals"), where("to", "==", myUid), limit(50)),
+    s => {
+      s.docChanges().forEach(ch => {
+        if (ch.type !== "added") return;
+        const d = ch.doc;
+        const data = d.data();
+        deleteDoc(d.ref).catch(() => { });
+        try {
+          onSignal({ id: d.id, from: data.from, kind: data.kind, payload: JSON.parse(data.payload || "{}") });
+        } catch { }
+      });
+    },
+    err
+  ),
+  roomStrokeAdd: (code, strokeId, data) => setDoc(doc(db, "rooms", code, "strokes", strokeId), {
+    ...data,
+    createdAt: Date.now()
+  }),
+  roomStrokeDelete: (code, strokeId) => deleteDoc(doc(db, "rooms", code, "strokes", strokeId)),
+  roomStrokesWatch: (code, pageKey, cb, err) => onSnapshot(
+    query(collection(db, "rooms", code, "strokes"), where("pageKey", "==", pageKey), limit(400)),
+    s => {
+      const list = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      cb(list);
+    },
+    err
+  ),
+  roomStrokesClear: async (code, pageKey) => {
+    const ds = (await getDocsFromServer(query(collection(db, "rooms", code, "strokes"), where("pageKey", "==", pageKey), limit(400)))).docs;
+    for (let i = 0; i < ds.length; i += 200) {
+      const b = writeBatch(db);
+      ds.slice(i, i + 200).forEach(d => b.delete(d.ref));
+      await b.commit();
+    }
+  },
+  roomChatSend: (code, senderUid, name, role, text) => setDoc(doc(collection(db, "rooms", code, "chat")), {
+    sender: senderUid,
+    name: String(name || "Katılımcı").slice(0, 40),
+    role: role === "host" ? "host" : "guest",
+    text: String(text || "").slice(0, 600),
+    ts: Date.now(),
+    at: serverTimestamp()
+  }),
+  roomChatWatch: (code, cb, err) => onSnapshot(
+    query(collection(db, "rooms", code, "chat"), orderBy("ts", "desc"), limit(60)),
+    s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })).reverse()),
+    err
+  ),
   setStatus: async (uid, status) => {
     const session = C;
     await updateDoc(doc(db, "users", uid), { status, decidedAt: serverTimestamp() });
