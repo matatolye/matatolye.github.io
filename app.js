@@ -74,6 +74,11 @@ function loginView() {
       </form>
       <button type="button" id="back-login" hidden>← Girişe dön</button>
       <p id="signup-link">Hesabın yok mu? <a href="#/kayit">Kayıt ol</a></p>
+      <div class="login-demo-links">
+        <a href="#/">← Tanıtım sayfası</a>
+        <span aria-hidden="true">·</span>
+        <a href="#/demo">Kayıt olmadan demoyu dene</a>
+      </div>
     </div>
   </section>`;
   const email = $("#login-email"), pw = $("#login-password"), reveal = $("#reveal"), go = $("#go");
@@ -160,6 +165,9 @@ function accountStep(verified) {
         <button class="btn primary" id="done">Doğruladım</button>
         <button class="btn" id="again">Bağlantıyı tekrar gönder</button>`}
       <button class="btn ghost" id="out">Çıkış yap</button>
+      <div class="login-demo-links">
+        <a href="#/demo">Onay beklerken demoyu incele →</a>
+      </div>
     </div>
   </section>`;
   $("#out").onclick = logout;
@@ -254,6 +262,14 @@ function homeView() {
     ["test", "Test oluşturucu", "A4 test ve cevap anahtarı hazırla."],
     ["oyunlar", "Oyunlar", "Sınıf içi etkinlikleri başlat."]
   ];
+  const quickLinks = [
+    ["odevler", "Ödevler", "calendar"],
+    ["siniflar", "Sınıflar & Gruplar", "users"],
+    ["hata-defteri", "Hata Defteri", "mistakes"],
+    ["dosya-al", "Dosya Al", "upload"],
+    ["yansit", "Tahtaya Yansıt", "cast"],
+    ["canli-ders", "Canlı Ders", "video"]
+  ];
   view.innerHTML = `<div class="desk">
     <div class="welcome">
       <div><h1>Hoş geldin, ${E(name)}</h1><p>${E(profile?.school)}</p></div>
@@ -267,6 +283,10 @@ function homeView() {
         ${icon("arrow")}
       </a>`).join("")}
     </div>
+    <nav class="desk-quick" aria-label="Diğer araçlar">
+      <span class="desk-quick-label">Diğer araçlar:</span>
+      ${quickLinks.map(([routeId, label, ic]) => `<a href="#/${routeId}">${icon(ic)}<span>${label}</span></a>`).join("")}
+    </nav>
   </div>`;
 }
 
@@ -289,9 +309,6 @@ function oyunlarView() {
       <div class="gm-hub-shortcuts">
         <a class="btn sm" href="#/siniflar">Sınıflar & Gruplar</a>
         <a class="btn sm" href="#/hata-defteri">Hata Defteri</a>
-        <a class="btn sm" href="#/dosya-al">QR Dosya Al</a>
-        <a class="btn sm" href="#/yansit">Tahtaya Yansıt</a>
-        <a class="btn sm primary" href="#/canli-ders">Canlı Ders</a>
       </div>
     </div>
     <div class="desk-grid" id="gamesGrid">${games.map(([id, title, description, img]) => `
@@ -323,10 +340,13 @@ function kvkkView() {
 /* ---------- Yönlendirme ---------- */
 const paths = {
   home: "M3 10 12 2l9 8v11h-6v-7H9v7H3Z",
+  scissors: "M6 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 4 8.5 15.5M14.5 14.5 20 20M8.5 8.5 12 12",
   bank: "m12 2 5 3v6l5 3v6l-5 3-5-3-5 3-5-3v-6l5-3V5ZM7 5l5 3 5-3m-5 3v6m-5-3 10 6 5-3m-5 3v6M2 14l5 3 10-6M7 17v6m5-9v6",
   book: "M12 6Q7 2 2 5v15q5-3 10 1 5-4 10-1V5q-5-3-10 1v15",
   test: "M9 5H5v17h14V5h-4M9 3h6v4H9ZM8 14l3 3 5-6",
   games: "M8 6h8q4 0 5 6l1 6q-1 5-6-2H8q-5 7-6 2l1-6q1-6 5-6ZM6 11h4m-2-2v4m7-1h.1m2-2h.1",
+  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  mistakes: "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Zm4 4h8m-8 4h5m-5 4h6",
   calendar: "M3 5h18v16H3ZM7 2v5m10-5v5M3 10h18",
   profile: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a8 6 0 0 1 16 0v2Z",
   chat: "M12 3a10 9 0 0 0-8 14l-1 5 6-2a10 9 0 1 0 3-17Z",
@@ -368,8 +388,8 @@ function nav() {
   const n = $("#nav");
   const h = location.hash || "#/";
   const approved = user?.emailVerified && profile?.status === "approved";
-  // Katılım, ödev çözümü, canlı ders ve oyun tahtalarında öğretmen çalışma alanını açma.
-  const desk = approved && !/^#\/(katil|dosya|odev|tahta|yansit-baglan|ders)(\/|$)/.test(h) && !h.endsWith("/tahta");
+  // Katılım, ödev çözümü, tanıtım, demo, canlı ders ve oyun tahtalarında öğretmen çalışma alanını açma.
+  const desk = approved && !/^#\/(katil|dosya|odev|tahta|yansit-baglan|ders|demo|tanitim)(\/|$)/.test(h) && !h.endsWith("/tahta");
   document.body.classList.toggle("teacher", !!desk);
   document.body.classList.remove("compact", "menu-open");
   const brand = document.querySelector(".top .brand");
@@ -394,16 +414,27 @@ function nav() {
   }
   function link(route, label, id) {
     const href = "#/" + route;
-    const active = h === href || (route && h.startsWith(href + "/"));
+    const active = route === "" ? (h === "#/" || h === "#") : (h === href || h.startsWith(href + "/"));
     return `<a href="${href}" class="${id === "chat" ? "support-link" : ""}${active ? " on" : ""}"
       title="${label}" ${active ? 'aria-current="page"' : ""}>${desk ? icon(id) : ""}<span>${label}</span></a>`;
   }
+  const groupLabel = label => desk ? `<div class="nav-group" role="presentation">${label}</div>` : "";
   n.innerHTML = `${isAdmin() ? link("yonetici", "Yönetici", "admin") : ""}
     ${approved ? [
-      link("", "Ana sayfa", "home"), link("banka", "Soru bankam", "bank"),
-      link("konular", "Konu dizini", "book"), link("test", "Testlerim", "test"),
-      link("oyunlar", "Oyunlar", "games"), link("odevler", "Ödevler", "calendar"),
-      link("dosya-al", "Dosya Al", "upload"), link("yansit", "Tahtaya Yansıt", "cast"),
+      link("", "Ana sayfa", "home"),
+      groupLabel("Hazırlık"),
+      link("kes", "Kesme aracı", "scissors"),
+      link("banka", "Soru bankam", "bank"),
+      link("konular", "Konu dizini", "book"),
+      link("test", "Testlerim", "test"),
+      link("odevler", "Ödevler", "calendar"),
+      groupLabel("Sınıf içi"),
+      link("oyunlar", "Oyunlar", "games"),
+      link("siniflar", "Sınıflar & Gruplar", "users"),
+      link("hata-defteri", "Hata Defteri", "mistakes"),
+      groupLabel("Tahta ve canlı"),
+      link("dosya-al", "Dosya Al", "upload"),
+      link("yansit", "Tahtaya Yansıt", "cast"),
       link("canli-ders", "Canlı Ders", "video")
     ].join("") : ""}
     <div class="nav-bottom">
@@ -439,7 +470,7 @@ async function route() {
     } catch (e) { if (current()) target.innerHTML = `<div class="card"><p class="err">${E(msg(e))}</p><button class="btn" id=routeRetry>Yeniden dene</button></div>`; if (current()) $("#routeRetry").onclick = route; }
   }
   const h = location.hash.replace(/^#/, "") || "/";
-  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "teacher-games", "menu-open", "jp-live", "cd-live");   // yarışma teması yalnızca tahta ve telefon ekranında
+  document.body.classList.remove("login", "yz", "tahta", "teacher-home", "teacher-games", "menu-open", "jp-live", "cd-live", "landing-page", "demo-page");   // yarışma teması yalnızca tahta ve telefon ekranında
   document.body.classList.toggle("tam", /\/tahta$/.test(h));   // oyun tahtaları kenar menüsüz, tam genişlik
   const gameScreen = /^\/(canli-ders|ders|yansit|yansit-baglan|siniflar|hata-defteri|dosya-al|dosya|carkifelek|milyoner|cikis|oyunlar|jeopardy|eslestirme|hafiza|kaydirma|yarisma|tahta|katil)(\/|$)/.test(h);
   document.body.classList.toggle("game-screen", gameScreen);
@@ -448,6 +479,9 @@ async function route() {
   user = fb.user();
   if (profUid !== user?.uid) profile = null;
   if (h === "/kvkk") { nav(); return kvkkView(); }
+  // Herkesin erişebileceği tanıtım ve etkileşimli demo ekranları
+  if (h === "/tanitim") { nav(); return openTool(() => import("./demo.js"), "landingView", scope); }
+  if (h === "/demo" || h.startsWith("/demo/")) { nav(); return openTool(() => import("./demo.js"), "demoView", scope, decodeURIComponent(h.slice(6))); }
   // Öğrenciler hesapsız (misafir) katılır
   if (h === "/katil" || h.startsWith("/katil/")) { nav(); return openTool(() => import("./yarisma.js"), "joinView", scope, decodeURIComponent(h.slice(7))); }
   // QR ile telefonda dosya gönderme: hesapsız anonim oturumla çalışır
@@ -458,8 +492,20 @@ async function route() {
   if (h === "/ders" || h.startsWith("/ders/")) { nav(); return openTool(() => import("./canli-ders.js"), "canliDersOdaView", { ...scope, profile }, decodeURIComponent(h.slice(6))); }
   // Ödev (öğrenci): hesapsız, anonim oturumla çözülür
   if (h.startsWith("/odev/")) { nav(); if (!fb.user()) { view.innerHTML = '<div class="card"><p class=mu>Yükleniyor…</p></div>'; fb.anon().catch(e => toast(msg(e), "err")); return; } return openTool(() => import("./odev.js"), "odevOgrenciView", scope, decodeURIComponent(h.slice(6))); }
-  if (user?.isAnonymous) { if (h === "/kayit") return registerView(); profile = null; nav(); return loginView(); }
-  if (!user) { profile = null; profUid = null; nav(); return h === "/kayit" ? registerView() : loginView() }
+  if (user?.isAnonymous) {
+    if (h === "/kayit") return registerView();
+    profile = null;
+    nav();
+    return h === "/giris" ? loginView() : openTool(() => import("./demo.js"), "landingView", scope);
+  }
+  if (!user) {
+    profile = null;
+    profUid = null;
+    nav();
+    if (h === "/kayit") return registerView();
+    if (h === "/giris") return loginView();
+    return openTool(() => import("./demo.js"), "landingView", scope);
+  }
   if (h === "/kayit" || h === "/giris") { location.hash = "#/"; return }
   if (!user.emailVerified) { nav(); return accountStep(false) }
   // Profil her sayfa geçişinde yeniden indirilmez: onaylı kullanıcıda oturum boyunca bellekte kalır
@@ -499,7 +545,7 @@ async function route() {
     try {
       classroomTools ||= await import("./araclar.js");
       if (!current()) return;
-      classroomTools.mountClassroomTools(user.uid);
+      classroomTools.mountClassroomTools(user.uid, fb);
       classroomTools.setClassroomToolsVisible(true);
     } catch (e) {
       if (!current()) return;

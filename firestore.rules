@@ -42,7 +42,7 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
 
-      // Öğretmenin soruları, klasörleri ve testleri (2. ve 3. adım): yalnızca onaylı sahibi erişir.
+      // Öğretmenin soruları, testleri, sınıfları ve hata defteri (folders/siniflar, folders/hata_defteri): yalnızca onaylı sahibi erişir.
       match /{bucket}/{item} {
         allow read, write: if isMe(uid) && isApproved()
           && bucket in ['questions','qimg','tests','comps','results','folders'];

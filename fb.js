@@ -25,7 +25,7 @@ try {
   db = getFirestore(app);
 }
 
-const cache = uid => ({ uid, qs: null, tests: null, comps: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), feedback: shortCache(), users: shortCache(), tok: null });
+const cache = uid => ({ uid, qs: null, tests: null, comps: null, classes: null, mistakes: null, fetching: memo({maxEntries:0}), img: memo({maxEntries:80,maxWeight:16000000,weight:s=>s.length}), scores: memo({maxEntries:1000}), feedback: shortCache(), users: shortCache(), tok: null });
 let C = cache(null);  // Her oturumun önbelleği ayrı; eski isteğin cevabı yeni oturuma yazılmaz.
 const reset = uid => { C = cache(uid); };
 onAuthStateChanged(auth, u => { if ((u?.uid || null) !== C.uid) reset(u?.uid || null); });
@@ -115,6 +115,56 @@ export const fb = {
   deleteComp: async (uid, id) => { await deleteDoc(doc(db, "users", uid, "comps", id)); if (C.uid === uid && C.comps) C.comps = C.comps.filter(x => x.id !== id); },
   saveResult: (uid, code, data) => setDoc(doc(db, "users", uid, "results", code), { ...data, at: serverTimestamp() }),
   listResults: async uid => (await getDocs(query(collection(db, "users", uid, "results"), orderBy("at", "desc")))).docs.map(d => ({ id: d.id, ...d.data() })),
+
+  // ---------- Sınıflar & Gruplar ve Hata Defteri (bulut senkronizasyonu: users/{uid}/folders) ----------
+  getClasses: async (uid, force = false) => {
+    if (C.uid !== uid) reset(uid);
+    const session = C;
+    if (!force && session.classes !== null) return structuredClone(session.classes);
+    const load = async () => {
+      const s = await getDocFromServer(doc(db, "users", uid, "folders", "siniflar"));
+      const items = s.exists() && Array.isArray(s.data()?.items) ? s.data().items : null;
+      if (C === session && C.uid === uid) session.classes = items;
+      return items ? structuredClone(items) : null;
+    };
+    return force ? load() : session.fetching.read("classes", load);
+  },
+  saveClasses: async (uid, items) => {
+    const clean = (Array.isArray(items) ? items : []).slice(0, 60).map(c => ({
+      id: String(c?.id || "").slice(0, 40),
+      name: String(c?.name || "").slice(0, 40),
+      students: (Array.isArray(c?.students) ? c.students : []).map(s => String(s).trim().slice(0, 40)).filter(Boolean).slice(0, 60)
+    })).filter(c => c.id && c.name && c.students.length);
+    await setDoc(doc(db, "users", uid, "folders", "siniflar"), { items: clean, updatedAt: serverTimestamp() });
+    if (C.uid === uid) C.classes = structuredClone(clean);
+    return clean;
+  },
+  getMistakes: async (uid, force = false) => {
+    if (C.uid !== uid) reset(uid);
+    const session = C;
+    if (!force && session.mistakes !== null) return structuredClone(session.mistakes);
+    const load = async () => {
+      const s = await getDocFromServer(doc(db, "users", uid, "folders", "hata_defteri"));
+      const items = s.exists() && Array.isArray(s.data()?.items) ? s.data().items : null;
+      if (C === session && C.uid === uid) session.mistakes = items;
+      return items ? structuredClone(items) : null;
+    };
+    return force ? load() : session.fetching.read("mistakes", load);
+  },
+  saveMistakes: async (uid, items) => {
+    const clean = (Array.isArray(items) ? items : []).slice(0, 200).map(m => ({
+      qid: String(m?.qid || "").slice(0, 80),
+      kod: String(m?.kod || "").slice(0, 40),
+      answer: String(m?.answer || "").slice(0, 80),
+      game: String(m?.game || "").slice(0, 40),
+      note: String(m?.note || "").slice(0, 200),
+      count: Math.max(1, Math.min(999, Number(m?.count) || 1)),
+      at: Number(m?.at) || Date.now()
+    })).filter(m => m.qid);
+    await setDoc(doc(db, "users", uid, "folders", "hata_defteri"), { items: clean, updatedAt: serverTimestamp() });
+    if (C.uid === uid) C.mistakes = structuredClone(clean);
+    return clean;
+  },
 
   // ---------- Canlı yarışma: live/{kod} ----------
   // Ödevler (dijital test): öğretmen yayınlar; öğrenci hesapsız çözer; cevap anahtarı yalnızca teslimden sonra okunur

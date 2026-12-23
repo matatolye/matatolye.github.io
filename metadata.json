@@ -1,0 +1,8 @@
+{
+  "name": "MatAtölye",
+  "description": "Matematik öğretmenleri için ücretsiz çalışma alanı: PDF'ten soru kesme, kişisel soru bankası, A4 test oluşturucu ve sınıf içi oyunlar.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

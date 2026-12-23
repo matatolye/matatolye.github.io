@@ -3,29 +3,124 @@ import { KONU, SINIFLAR, etiket } from "./konular.js";
 import { confirmGameDialog, openGameModal } from "./game-common.js";
 
 let CLASSES_KEY, MISTAKES_KEY;
-export function selectTeacher(uid) {
+let activeUid = null;
+let activeFb = null;
+let syncedUid = null;
+let syncPromise = null;
+const syncListeners = new Set();
+
+function notifySync() {
+  syncListeners.forEach(fn => { try { fn(); } catch { } });
+}
+
+export function onTeacherDataSync(fn) {
+  syncListeners.add(fn);
+  return () => syncListeners.delete(fn);
+}
+
+export function selectTeacher(uid, fbRef) {
+  if (!uid) return;
+  const changed = activeUid !== uid;
+  activeUid = uid;
+  if (fbRef) activeFb = fbRef;
   CLASSES_KEY = "mt_classes_v1_" + uid;
   MISTAKES_KEY = "mt_mistakes_v1_" + uid;
+  if (changed) {
+    syncedUid = null;
+    syncPromise = null;
+  }
+}
+
+function readLocal(key) {
+  if (!key) return [];
+  try {
+    const arr = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+function writeLocal(key, list) {
+  if (!key) return;
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { }
+}
+
+/** Öğretmenin sınıf listelerini ve hata defterini Firestore ile eşzamanlar. */
+export async function syncTeacherData(uid = activeUid, fbRef = activeFb, force = false) {
+  if (uid) selectTeacher(uid, fbRef);
+  const targetUid = activeUid;
+  const api = fbRef || activeFb;
+  if (!targetUid || !api?.getClasses || !api?.getMistakes) {
+    return { classes: loadClasses(), mistakes: loadMistakes(), synced: false };
+  }
+  if (!force && syncedUid === targetUid && !syncPromise) {
+    return { classes: loadClasses(), mistakes: loadMistakes(), synced: true };
+  }
+  if (syncPromise && !force) return syncPromise;
+
+  const task = (async () => {
+    try {
+      const [remoteClasses, remoteMistakes] = await Promise.all([
+        api.getClasses(targetUid, force),
+        api.getMistakes(targetUid, force)
+      ]);
+      if (activeUid !== targetUid) return { classes: [], mistakes: [], synced: false };
+
+      let finalClasses = readLocal(CLASSES_KEY);
+      if (remoteClasses !== null) {
+        finalClasses = remoteClasses;
+        writeLocal(CLASSES_KEY, finalClasses);
+      } else if (finalClasses.length > 0) {
+        // İlk bulut geçişi: mevcut cihazdaki sınıf listelerini otomatik olarak buluta aktar.
+        await api.saveClasses(targetUid, finalClasses).catch(() => { });
+      }
+
+      let finalMistakes = readLocal(MISTAKES_KEY);
+      if (remoteMistakes !== null) {
+        finalMistakes = remoteMistakes;
+        writeLocal(MISTAKES_KEY, finalMistakes);
+      } else if (finalMistakes.length > 0) {
+        // İlk bulut geçişi: mevcut cihazdaki hata defterini buluta aktar.
+        await api.saveMistakes(targetUid, finalMistakes).catch(() => { });
+      }
+
+      syncedUid = targetUid;
+      notifySync();
+      return { classes: finalClasses, mistakes: finalMistakes, synced: true };
+    } catch {
+      return { classes: loadClasses(), mistakes: loadMistakes(), synced: false };
+    } finally {
+      if (syncPromise === task) syncPromise = null;
+    }
+  })();
+
+  syncPromise = task;
+  return task;
 }
 
 export function loadClasses() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(CLASSES_KEY));
-    return Array.isArray(arr) ? arr : [];
-  } catch { return []; }
+  return readLocal(CLASSES_KEY);
 }
+
 export function saveClasses(list) {
-  try { localStorage.setItem(CLASSES_KEY, JSON.stringify(list)); } catch { }
+  const clean = Array.isArray(list) ? list : [];
+  writeLocal(CLASSES_KEY, clean);
+  if (activeUid && activeFb?.saveClasses) {
+    return activeFb.saveClasses(activeUid, clean).catch(() => null);
+  }
+  return Promise.resolve(clean);
 }
 
 export function loadMistakes() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(MISTAKES_KEY));
-    return Array.isArray(arr) ? arr : [];
-  } catch { return []; }
+  return readLocal(MISTAKES_KEY);
 }
+
 export function saveMistakes(list) {
-  try { localStorage.setItem(MISTAKES_KEY, JSON.stringify(list.slice(0, 200))); } catch { }
+  const clean = (Array.isArray(list) ? list : []).slice(0, 200);
+  writeLocal(MISTAKES_KEY, clean);
+  if (activeUid && activeFb?.saveMistakes) {
+    return activeFb.saveMistakes(activeUid, clean).catch(() => null);
+  }
+  return Promise.resolve(clean);
 }
 
 /** Oyun sırasında yanlış/pas yapılan soruyu Hata Defterine ekler (aynı qid varsa sayacı artırır). */
@@ -46,7 +141,7 @@ export function addMistake({ qid, kod = "", answer = "", game = "", note = "" })
 }
 
 export function removeMistake(qid) {
-  saveMistakes(loadMistakes().filter(x => x.qid !== qid));
+  return saveMistakes(loadMistakes().filter(x => x.qid !== qid));
 }
 
 /** Eşleştirme ve Hafıza oyunlarını A4 kesilebilir kartlar hâlinde yazdırır. */
@@ -163,12 +258,20 @@ export function mountCascadeTopicFilter({ container, bank = [], initial = {}, fi
 
 /* ====================== SINIF VE GRUP PROFİLLERİ ====================== */
 export async function siniflarView(ctx) {
-  const { view, $, E, toast, fb, uid } = ctx;
+  const { view, $, E, toast, fb, uid, current } = ctx;
+  selectTeacher(uid, fb);
   let classes = loadClasses();
   let editingId = null;
   let results = [];
+  let syncState = "syncing"; // syncing | cloud | offline
 
-  fb.listResults(uid).then(r => { results = r || []; renderSummary(); }).catch(() => { });
+  fb.listResults(uid).then(r => { results = r || []; if (!current || current()) renderSummary(); }).catch(() => { });
+  syncTeacherData(uid, fb, true).then(res => {
+    if (current && !current()) return;
+    classes = res.classes;
+    syncState = res.synced ? "cloud" : "offline";
+    render();
+  });
 
   function renderSummary() {
     const box = $("#sfResultsBox");
@@ -191,10 +294,14 @@ export async function siniflarView(ctx) {
 
   function render() {
     const ed = editingId ? classes.find(c => c.id === editingId) : null;
+    const syncNote = syncState === "cloud"
+      ? "Hesabınla bulutta eşzamanlı — evdeki bilgisayarından ve okul tahtasından aynı listelere erişebilirsin."
+      : syncState === "offline"
+        ? "Çevrimdışı çalışma: değişiklikler bu cihazda tutulur, bağlantı geldiğinde buluta aktarılır."
+        : "Bulutla eşzamanlanıyor…";
     view.innerHTML = `<div class="jp-workspace">
       <div class="jp-page-head">
         <div>
-          <a class="jp-back-link" href="#/oyunlar" style="margin-bottom:6px">← Oyunlar</a>
           <h1>Sınıflar ve Gruplar</h1>
           <p class="jp-page-sub">Sınıf listelerini bir kez kaydet; Tahta Araçları’ndaki rastgele öğrenci seçicide ve Çarkıfelek oyununda tek tıkla kullan.</p>
         </div>
@@ -213,7 +320,7 @@ export async function siniflarView(ctx) {
             <button type="button" class="btn primary" id="sfSave">${ed ? "Güncelle" : "Sınıfı kaydet"}</button>
             ${ed ? `<button type="button" class="btn" id="sfCancel">Vazgeç</button>` : ""}
           </div>
-          <p class="mu sm" style="margin:10px 0 0">Bu listeler yalnızca bu cihazda saklanır; internetsiz ortamda da çalışır.</p>
+          <p class="mu sm" style="margin:10px 0 0">${E(syncNote)}</p>
         </section>
 
         <section class="mt-panel-card">
@@ -228,7 +335,7 @@ export async function siniflarView(ctx) {
             ${classes.map(c => `<article class="mt-class-card">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                 <h3>${E(c.name)}</h3>
-                <span class="jp-readiness ready">${c.students.length} isim</span>
+                <span class="mu sm" style="font-weight:700">${c.students.length} isim</span>
               </div>
               <div class="mt-student-chips">
                 ${c.students.slice(0, 18).map(s => `<span class="mt-student-chip">${E(s)}</span>`).join("")}
@@ -244,22 +351,24 @@ export async function siniflarView(ctx) {
 
     renderSummary();
 
-    $("#sfSave").onclick = () => {
+    $("#sfSave").onclick = async () => {
       const name = $("#sfName").value.trim().slice(0, 40);
       const students = $("#sfStudents").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 60);
       if (!name) return toast("Sınıf adı yaz.", "err");
       if (!students.length) return toast("En az bir isim ekle.", "err");
+      const wasEdit = !!editingId;
       if (editingId) {
         const target = classes.find(c => c.id === editingId);
         if (target) { target.name = name; target.students = students; }
         editingId = null;
-        toast("Sınıf güncellendi.");
       } else {
         classes.unshift({ id: "cls_" + Date.now().toString(36), name, students });
-        toast("Sınıf eklendi.");
       }
-      saveClasses(classes);
       render();
+      const saved = await saveClasses(classes);
+      syncState = saved ? "cloud" : "offline";
+      toast(wasEdit ? "Sınıf güncellendi." : "Sınıf kaydedildi.");
+      if (!current || current()) render();
     };
     const cancel = $("#sfCancel");
     if (cancel) cancel.onclick = () => { editingId = null; render(); };
@@ -274,7 +383,7 @@ export async function siniflarView(ctx) {
       if (!cls) return;
       const ok = await confirmGameDialog({
         title: "Sınıfı sil",
-        text: `"${cls.name}" listesi bu cihazdan silinecek.`,
+        text: `"${cls.name}" listesi hesabından ve bu cihazdan silinecek.`,
         confirmLabel: "Sil",
         danger: true,
         root: view
@@ -282,9 +391,11 @@ export async function siniflarView(ctx) {
       if (!ok) return;
       classes = classes.filter(c => c.id !== cls.id);
       if (editingId === cls.id) editingId = null;
-      saveClasses(classes);
-      toast("Sınıf silindi.");
       render();
+      const saved = await saveClasses(classes);
+      syncState = saved ? "cloud" : "offline";
+      toast("Sınıf silindi.");
+      if (!current || current()) render();
     });
   }
 
@@ -293,15 +404,25 @@ export async function siniflarView(ctx) {
 
 /* ====================== HATA DEFTERİ & KONU ISI HARİTASI ====================== */
 export async function hataDefteriView(ctx) {
-  const { view, $, E, fb, uid, toast } = ctx;
+  const { view, $, E, fb, uid, toast, current } = ctx;
+  selectTeacher(uid, fb);
   let list = loadMistakes();
   let filterKod = "";
   let bankMap = new Map();
+  let syncState = "syncing";
 
   fb.listQuestions(uid).then(bank => {
+    if (current && !current()) return;
     bankMap = new Map(bank.map(q => [q.id, q]));
     render();
   }).catch(() => { });
+
+  syncTeacherData(uid, fb, true).then(res => {
+    if (current && !current()) return;
+    list = res.mistakes;
+    syncState = res.synced ? "cloud" : "offline";
+    render();
+  });
 
   function render() {
     const topicCounts = new Map();
@@ -312,21 +433,25 @@ export async function hataDefteriView(ctx) {
     const sortedTopics = [...topicCounts.entries()].sort((a, b) => b[1] - a[1]);
     const maxCount = sortedTopics[0]?.[1] || 1;
     const shown = filterKod ? list.filter(m => (m.kod || "konusuz") === filterKod) : list;
+    const syncNote = syncState === "cloud"
+      ? "Bulutta eşzamanlı — tüm cihazlarından erişebilirsin."
+      : syncState === "offline"
+        ? "Çevrimdışı — bağlantı kurulduğunda eşzamanlanır."
+        : "Bulutla eşzamanlanıyor…";
 
     view.innerHTML = `<div class="jp-workspace">
       <div class="jp-page-head">
         <div>
-          <a class="jp-back-link" href="#/oyunlar" style="margin-bottom:6px">← Oyunlar</a>
           <h1>Hata Defteri</h1>
-          <p class="jp-page-sub">Oyunlarda sınıfta zorlanılan veya yanlış yapılan sorular burada toplanır; en çok takılınan konuları anında görebilirsiniz.</p>
+          <p class="jp-page-sub">Oyunlarda sınıfta zorlanılan veya yanlış yapılan sorular burada toplanır; en çok takılınan konuları anında görebilirsin. · ${E(syncNote)}</p>
         </div>
         ${list.length ? `<button type="button" class="btn danger" id="hdClear">Tümünü temizle</button>` : ""}
       </div>
 
       ${list.length === 0 ? `<div class="jp-empty">
         <h2>Hata defteri tertemiz</h2>
-        <p>Jeopardy, Çarkıfelek, Kim Milyoner veya Çıkış Bileti oyunlarında bir soru yanlış yapıldığında “Hata defterine ekle” düğmesiyle buraya kaydedebilirsiniz.</p>
-        <a class="btn primary" href="#/oyunlar">Oyunlara dön</a>
+        <p>Jeopardy, Çarkıfelek, Kim Milyoner veya Çıkış Bileti oyunlarında bir soru yanlış yapıldığında “Hata defterine ekle” düğmesiyle buraya kaydedebilirsin.</p>
+        <a class="btn primary" href="#/oyunlar">Oyunlara git</a>
       </div>` : `
       <div class="mt-two-col" style="grid-template-columns:minmax(240px,320px) 1fr;align-items:start">
         <section class="mt-panel-card">
@@ -377,22 +502,22 @@ export async function hataDefteriView(ctx) {
     if (clr) clr.onclick = async () => {
       const ok = await confirmGameDialog({
         title: "Hata defterini temizle",
-        text: "Kaydedilen tüm tekrar soruları bu cihazdan kaldırılacak.",
+        text: "Kaydedilen tüm tekrar soruları hesabından ve bu cihazdan kaldırılacak.",
         confirmLabel: "Temizle",
         danger: true,
         root: view
       });
       if (!ok) return;
       list = [];
-      saveMistakes(list);
+      await saveMistakes(list);
       toast("Hata defteri temizlendi.");
-      render();
+      if (!current || current()) render();
     };
-    view.querySelectorAll("[data-done]").forEach(b => b.onclick = () => {
-      removeMistake(b.dataset.done);
+    view.querySelectorAll("[data-done]").forEach(b => b.onclick = async () => {
+      await removeMistake(b.dataset.done);
       list = loadMistakes();
       toast("Soru öğrenildi olarak kaldırıldı.");
-      render();
+      if (!current || current()) render();
     });
     view.querySelectorAll("[data-view]").forEach(b => b.onclick = async () => {
       const qid = b.dataset.view;
@@ -417,12 +542,12 @@ export async function hataDefteriView(ctx) {
       });
       modal.box.querySelector("[data-x]").onclick = modal.close;
       modal.box.querySelector("[data-x2]").onclick = modal.close;
-      modal.box.querySelector("#hdMarkOk").onclick = () => {
-        removeMistake(qid);
+      modal.box.querySelector("#hdMarkOk").onclick = async () => {
+        await removeMistake(qid);
         list = loadMistakes();
         modal.close();
         toast("Soru öğrenildi olarak işaretlendi.");
-        render();
+        if (!current || current()) render();
       };
       const src = await fb.getQuestionImg(uid, qid).catch(() => null);
       const frame = modal.box.querySelector("#hdFrame");

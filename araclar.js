@@ -1,6 +1,6 @@
 // MatAtölye · Akıllı Tahta Ders Araçları Çekmecesi (kronometre, rastgele seçici, 3D zar/yazı-tura, karalama tahtası, koyu mod)
 import { createGameAudio } from "./game-common.js";
-import { loadClasses, selectTeacher } from "./sinif.js";
+import { loadClasses, selectTeacher, syncTeacherData, onTeacherDataSync } from "./sinif.js";
 
 const DARK_KEY = "mt_dark_board";
 let mounted = false, resetPicker = () => {};
@@ -123,11 +123,13 @@ function openWhiteboard() {
 }
 
 /* ---------- Çekmece Arayüzü ---------- */
-export function mountClassroomTools(uid) {
-  selectTeacher(uid);
+export function mountClassroomTools(uid, fbRef) {
+  selectTeacher(uid, fbRef);
+  syncTeacherData(uid, fbRef).catch(() => { });
   applyDarkBoard(isDarkBoard());
   if (mounted) { resetPicker(uid); return; }
   mounted = true;
+  onTeacherDataSync(() => { if (open && tab === "pick") renderBody(); });
 
   const audio = createGameAudio();
   let open = false;
