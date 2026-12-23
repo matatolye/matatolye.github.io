@@ -239,5 +239,100 @@ service cloud.firestore {
         allow delete: if owner();
       }
     }
+
+    // ---------- Canlı Ders & Tahtaya Yansıt: rooms/{code} (maks. 4 kişi P2P WebRTC + Ortak Tahta) ----------
+    // Öğretmen odayı açar; öğrenciler ve yansıtma cihazları anonim oturumla koda katılır.
+    match /rooms/{code} {
+      function rm() { return get(/databases/$(database)/documents/rooms/$(code)).data; }
+      function isHost() { return signedIn() && rm().owner == request.auth.uid && isApproved(); }
+      function roomActive() { return signedIn() && rm().open == true && request.time <= rm().expiresAt; }
+      function isPeer() { return roomActive() && myPeer().kicked == false; }
+      function myPeer() { return get(/databases/$(database)/documents/rooms/$(code)/peers/$(request.auth.uid)).data; }
+      function canBoardWrite() {
+        return isHost() || (roomActive() && isPeer() && (rm().kind == 'cast' || rm().allowStudentDraw == true || myPeer().canDraw == true));
+      }
+
+      allow get: if signedIn();
+      allow create: if isApproved() && code.matches('[A-Z2-9]{6}')
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(181, 'm')
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.open == true
+        && request.resource.data.kind in ['cast', 'class']
+        && okText(request.resource.data.title, 80)
+        && okText(request.resource.data.hostName, 40)
+        && request.resource.data.maxPeers is int && request.resource.data.maxPeers >= 2 && request.resource.data.maxPeers <= 4
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp;
+      allow update: if (isHost() && request.resource.data.owner == resource.data.owner && request.resource.data.kind == resource.data.kind && request.resource.data.expiresAt == resource.data.expiresAt)
+        || (roomActive() && isPeer() && rm().kind == 'cast'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['castMode', 'boardBg', 'pageKey', 'pageImg', 'aspect', 'pageNum', 'pageTotal', 'docName', 'laser']))
+        || (roomActive() && isPeer()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reaction']))
+        || (canBoardWrite()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['laser', 'boardBg']));
+      allow delete: if isHost();
+
+      // Katılımcı listesi & presence (online + beat)
+      match /peers/{pid} {
+        allow read: if signedIn() && (isHost() || roomActive());
+        allow create: if isMe(pid) && roomActive()
+          && (isHost() || rm().locked != true)
+          && request.resource.data.uid == request.auth.uid
+          && okText(request.resource.data.name, 40)
+          && (request.resource.data.role == 'guest' || (request.resource.data.role == 'host' && isHost()))
+          && (isHost() || rm().kind == 'cast' || (request.resource.data.canDraw == false && request.resource.data.canShare == false && request.resource.data.sharing == false))
+          && request.resource.data.kicked == false
+          && request.resource.data.forceMuteSeq == 0;
+        allow update: if isHost()
+          || (isMe(pid) && roomActive()
+              && resource.data.kicked == false
+              && (request.resource.data.sharing == false || resource.data.canShare == true)
+              && request.resource.data.uid == resource.data.uid
+              && request.resource.data.role == resource.data.role
+              && request.resource.data.kicked == resource.data.kicked
+              && request.resource.data.forceMuteSeq == resource.data.forceMuteSeq
+              && request.resource.data.canDraw == resource.data.canDraw
+              && request.resource.data.canShare == resource.data.canShare
+              && okText(request.resource.data.name, 40));
+        allow delete: if isHost() || (isMe(pid) && resource.data.kicked == false);
+      }
+
+      // WebRTC sinyalleşme posta kutusu (SDP offer/answer ve paketlenmiş ICE adayları)
+      match /signals/{sid} {
+        allow read: if signedIn() && ((resource.data.to == request.auth.uid && isPeer()) || isHost());
+        allow create: if roomActive() && isPeer()
+          && request.resource.data.from == request.auth.uid
+          && okText(request.resource.data.to, 128)
+          && request.resource.data.kind in ['desc', 'ice']
+          && request.resource.data.payload is string && request.resource.data.payload.size() <= 60000
+          && request.resource.data.at == request.time;
+        allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid || isHost());
+      }
+
+      // Ortak tahta çizimleri (kalem kalkınca tek belge yazılır; kota dostu)
+      match /strokes/{strokeId} {
+        allow read: if signedIn() && (isHost() || isPeer());
+        allow create: if canBoardWrite()
+          && request.resource.data.author == request.auth.uid
+          && okText(request.resource.data.pageKey, 64)
+          && request.resource.data.tool in ['pen', 'highlighter', 'eraser', 'line', 'rect', 'circle']
+          && okText(request.resource.data.color, 16)
+          && request.resource.data.width is number && request.resource.data.width > 0 && request.resource.data.width <= 0.1;
+        allow delete: if isHost() || (canBoardWrite() && (rm().kind == 'cast' || resource.data.author == request.auth.uid));
+      }
+
+      // Canlı ders sohbeti
+      match /chat/{mid} {
+        allow read: if signedIn() && (isHost() || isPeer());
+        allow create: if roomActive() && isPeer()
+          && request.resource.data.sender == request.auth.uid && request.resource.data.name == myPeer().name
+          && okText(request.resource.data.name, 40)
+          && (request.resource.data.role == 'guest' || (request.resource.data.role == 'host' && isHost()))
+          && okText(request.resource.data.text, 600)
+          && request.resource.data.at == request.time;
+        allow delete: if isHost();
+      }
+    }
   }
 }

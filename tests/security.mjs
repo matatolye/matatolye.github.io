@@ -155,4 +155,24 @@ try {
   await check(false,updateDoc(T(session),{open:true}));
   await check(false,setDoc(S(session+'/files/f_closed'),{sender:'s',name:'test.txt',note:'',size:3,type:'text/plain',chunks:1,createdAt:serverTimestamp()}));
   await check(true,deleteDoc(T(chunk)));
+  const room='rooms/ABC234', peer=room+'/peers/s';
+  const settings={owner:'t',kind:'class',open:true,locked:false,allowStudentDraw:false,title:'Ders',hostName:'Öğretmen',maxPeers:4,createdAt:serverTimestamp(),expiresAt:future};
+  const guest={uid:'s',role:'guest',name:'Öğrenci',canDraw:false,canShare:false,sharing:false,kicked:false,forceMuteSeq:0};
+  await check(false,setDoc(S(room),settings));
+  await check(true,setDoc(T(room),settings));
+  await check(false,setDoc(S(peer),{...guest,canShare:true}));
+  await check(false,setDoc(S(peer),{...guest,canDraw:true}));
+  await check(true,setDoc(S(peer),guest));
+  await check(false,updateDoc(S(peer),{sharing:true}));
+  await check(false,updateDoc(S(room),{boardBg:'dark'}));
+  await check(true,updateDoc(T(peer),{canDraw:true,canShare:true}));
+  await check(true,updateDoc(S(peer),{sharing:true}));
+  await check(true,updateDoc(S(room),{boardBg:'dark'}));
+  await check(true,updateDoc(T(peer),{kicked:true}));
+  await check(false,deleteDoc(S(peer)));
+  await check(false,updateDoc(S(room),{boardBg:'white'}));
+  await check(false,getDocs(collection(student,room+'/chat')));
+  await check(true,updateDoc(T(room),{open:false}));
+  await check(true,deleteDoc(T(peer)));
+  await check(false,setDoc(S(peer),guest));
 } finally {await env.cleanup();}
